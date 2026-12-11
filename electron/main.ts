@@ -1,7 +1,7 @@
 // Electron main process: the triage window, the always-on-top focus strip, and
 // the IPC surface behind `window.intendwtr` (bridge.ts). The Mindwtr token
 // stays here; the page only sees API responses.
-import { app, BrowserWindow, ipcMain, screen, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, screen, shell } from 'electron';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { IPC, type RawRequest, type WindowName } from './bridge';
@@ -129,6 +129,17 @@ function registerIpc(gcal: GoogleCalendar) {
   ipcMain.handle(IPC.gcalStatus, () => gcal.status());
   ipcMain.handle(IPC.gcalSignIn, () => gcal.signIn());
   ipcMain.handle(IPC.gcalSignOut, () => gcal.signOut());
+  ipcMain.handle(IPC.gcalImportCredentials, async (event) => {
+    const parent = BrowserWindow.fromWebContents(event.sender);
+    const options: Electron.OpenDialogOptions = {
+      title: 'Choose the Google OAuth client file',
+      filters: [{ name: 'JSON', extensions: ['json'] }],
+      properties: ['openFile'],
+    };
+    const picked = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options);
+    if (picked.canceled || !picked.filePaths[0]) return null;
+    return gcal.importCredentials(picked.filePaths[0]);
+  });
   ipcMain.handle(IPC.gcalCalendars, () => gcal.calendars());
   ipcMain.handle(IPC.gcalEvents, (_e, ids: string[], from: string, to: string) => gcal.events(ids, from, to));
   ipcMain.handle(IPC.gcalUpdate, (_e, calendarId: string, eventId: string, change: { title?: string; start?: string; end?: string }) =>

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useSettings } from '../state/settings';
 import { PlacePicker } from './Weather';
+import { CalendarSettings } from './CalendarSettings';
 
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const showNext = useSettings((s) => s.showNext);
@@ -35,6 +36,10 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             <button className="link-button" onClick={() => setChangingPlace(true)}>Change</button>
           </span>
         )}
+      </div>
+      <div className="settings-row stacked">
+        <span>Google Calendar</span>
+        <CalendarSettings />
       </div>
     </div>
   );

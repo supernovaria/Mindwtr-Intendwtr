@@ -15,6 +15,7 @@ const bridge: IntendwtrBridge = {
     status: () => ipcRenderer.invoke(IPC.gcalStatus),
     signIn: () => ipcRenderer.invoke(IPC.gcalSignIn),
     signOut: () => ipcRenderer.invoke(IPC.gcalSignOut),
+    importCredentials: () => ipcRenderer.invoke(IPC.gcalImportCredentials),
     calendars: () => ipcRenderer.invoke(IPC.gcalCalendars),
     events: (ids, from, to) => ipcRenderer.invoke(IPC.gcalEvents, ids, from, to),
     update: (calendarId, eventId, change) => ipcRenderer.invoke(IPC.gcalUpdate, calendarId, eventId, change),

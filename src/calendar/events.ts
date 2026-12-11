@@ -74,6 +74,11 @@ export type { GoogleCalendarInfo, GoogleStatus };
 
 const CALENDARS_KEY = 'intendwtr.calendars';
 
+function message(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error);
+  return text.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+}
+
 function gcal() {
   if (!bridge) throw new Error('Google Calendar works in the desktop app only');
   return bridge.gcal;
@@ -124,7 +129,8 @@ export function createGoogleProvider(calendars: GoogleCalendarInfo[], chosen: st
 }
 
 interface CalendarState {
-  provider: CalendarProvider;
+  /** Null on desktop until Google Calendar is connected: the calendar is hidden then. The browser dev build uses a sample day. */
+  provider: CalendarProvider | null;
   events: CalEvent[];
   error: string | null;
   google: GoogleStatus | null;
@@ -133,6 +139,8 @@ interface CalendarState {
   /** Looks for credentials/sign-in and picks the provider. */
   init: () => Promise<void>;
   signIn: () => Promise<void>;
+  /** Picks the downloaded OAuth client file (desktop only). */
+  importCredentials: () => Promise<void>;
   signOut: () => Promise<void>;
   setChosen: (ids: string[]) => Promise<void>;
   load: () => Promise<void>;
@@ -150,7 +158,7 @@ function readChosen(): string[] | null {
 }
 
 export const useCalendar = create<CalendarState>((set, get) => ({
-  provider: createStubProvider(),
+  provider: bridge ? null : createStubProvider(),
   events: [],
   error: null,
   google: null,
@@ -167,7 +175,7 @@ export const useCalendar = create<CalendarState>((set, get) => ({
       set({ calendars, chosen, provider: createGoogleProvider(calendars, chosen) });
       await get().load();
     } catch (error) {
-      set({ error: String(error) });
+      set({ error: message(error) });
     }
   },
   async signIn() {
@@ -176,13 +184,21 @@ export const useCalendar = create<CalendarState>((set, get) => ({
       await gcal().signIn();
       await get().init();
     } catch (error) {
-      set({ error: String(error) });
+      set({ error: message(error) });
+    }
+  },
+  async importCredentials() {
+    try {
+      set({ error: null });
+      const google = await gcal().importCredentials();
+      if (google) set({ google, provider: null, calendars: [], events: [] });
+    } catch (error) {
+      set({ error: message(error) });
     }
   },
   async signOut() {
     await gcal().signOut();
-    set({ provider: createStubProvider(), calendars: [], google: get().google && { ...get().google!, signedIn: false } });
-    await get().load();
+    set({ provider: null, events: [], calendars: [], google: get().google && { ...get().google!, signedIn: false } });
   },
   async setChosen(ids) {
     localStorage.setItem(CALENDARS_KEY, JSON.stringify(ids));
@@ -190,26 +206,28 @@ export const useCalendar = create<CalendarState>((set, get) => ({
     await get().load();
   },
   async load() {
+    const provider = get().provider;
+    if (!provider) return;
     try {
-      set({ events: await get().provider.listToday(), error: null });
+      set({ events: await provider.listToday(), error: null });
     } catch (error) {
-      set({ error: String(error) });
+      set({ error: message(error) });
     }
   },
   async update(id, change) {
     try {
-      await get().provider.update(id, change);
+      await get().provider?.update(id, change);
       await get().load();
     } catch (error) {
-      set({ error: String(error) });
+      set({ error: message(error) });
     }
   },
   async split(id, when) {
     try {
-      await get().provider.split(id, when);
+      await get().provider?.split(id, when);
       await get().load();
     } catch (error) {
-      set({ error: String(error) });
+      set({ error: message(error) });
     }
   },
 }));

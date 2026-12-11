@@ -28,6 +28,7 @@ html.layout-triage #root { height: 100vh; }
   gap: 16px;
   padding: 0 24px 20px;
 }
+.triage-grid.no-calendar { grid-template-columns: minmax(320px, 1.3fr) minmax(300px, 1fr); }
 .column {
   min-height: 0;
   overflow-y: auto;
@@ -183,7 +184,7 @@ html.web .strip { height: auto; }
 .settings-head { display: flex; justify-content: space-between; align-items: center; }
 .settings-row { display: flex; gap: 8px; align-items: center; }
 .settings-row.stacked { flex-direction: column; align-items: flex-start; gap: 4px; }
-.settings-popover { position: absolute; top: calc(100% + 6px); right: 0; width: 300px; z-index: 20; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); border-radius: 8px; }
+.settings-popover { position: absolute; top: calc(100% + 6px); right: 0; width: 340px; z-index: 20; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); border-radius: 8px; }
 
 /* Weather */
 .header-sub { display: flex; align-items: center; gap: 14px; }
@@ -210,3 +211,10 @@ html.web .strip { height: auto; }
 .strip .checklist-item.done { opacity: 0.45; }
 .strip-cal .cal-title { font-weight: 400; }
 .strip .checklist-item input { margin-top: 3.5px; } /* centres the box on the first 20px line */
+
+/* Google Calendar setup in Settings */
+.gcal-setup { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; }
+.gcal-setup p { margin: 0; }
+.gcal-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; color: var(--muted-foreground); }
+.gcal-steps a { color: var(--primary); }
+.settings-panel .small { font-size: 12px; line-height: 17px; }

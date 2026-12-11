@@ -11,7 +11,7 @@ Tasks for initial setup
 - [ ] Under **Audience**, choose **External** and add your own Google account as a test user.
 - [ ] Under **Data Access**, add the scope `https://www.googleapis.com/auth/calendar.events` (read and edit events). Add `calendar.calendarlist.readonly` too, so the app can list your calendars.
 - [ ] Go to **Google Auth Platform → Clients → Create Client**, choose **Desktop app**, give it a name, and click Create.
-- [ ] Download the JSON file with the client ID and secret, and save it as `credentials.json`. Give it to Claude Code, and keep it out of any public repo or git history.
+- [ ] Download the JSON file with the client ID and secret. In Intendwtr, open ⚙ Settings → Google Calendar → **Choose the downloaded file…**, then **Connect Google Calendar**. Keep the file out of any public repo or git history.
 - [ ] Back under **Audience**, click **Publish app** to set it to "In production". In "Testing" mode, Google expires your login every 7 days. You don't need to submit it for verification. When you first log in, you'll see an "unverified app" warning: click Advanced → continue.
 
 ### Dropbox (later, for mobile)

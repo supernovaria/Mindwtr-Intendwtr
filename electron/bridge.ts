@@ -65,6 +65,8 @@ export interface IntendwtrBridge {
     status: () => Promise<GoogleStatus>;
     signIn: () => Promise<void>;
     signOut: () => Promise<void>;
+    /** Asks for the downloaded OAuth client file and keeps a copy. Null if cancelled. */
+    importCredentials: () => Promise<GoogleStatus | null>;
     calendars: () => Promise<GoogleCalendarInfo[]>;
     events: (calendarIds: string[], from: string, to: string) => Promise<GoogleEvent[]>;
     update: (calendarId: string, eventId: string, change: { title?: string; start?: string; end?: string }) => Promise<void>;
@@ -81,6 +83,7 @@ export const IPC = {
   gcalStatus: 'gcal:status',
   gcalSignIn: 'gcal:sign-in',
   gcalSignOut: 'gcal:sign-out',
+  gcalImportCredentials: 'gcal:import-credentials',
   gcalCalendars: 'gcal:calendars',
   gcalEvents: 'gcal:events',
   gcalUpdate: 'gcal:update',

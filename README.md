@@ -42,7 +42,7 @@ npm run typecheck
 
 ## Google Calendar
 
-Put the OAuth client file as `credentials.json` in `%APPDATA%\intendwtr\` (the app shows the exact path), restart, and click **Connect Google Calendar** in triage. Then choose which calendars count.
+Open ⚙ Settings → Google Calendar, choose the downloaded OAuth client file (a "Desktop app" client; steps in `emily-tasks.md`), and click **Connect Google Calendar**. Then choose which calendars to show. The calendar is hidden until it is connected. The file is kept as `credentials.json` in `%APPDATA%\intendwtr\`.
 
 ## Installer
 

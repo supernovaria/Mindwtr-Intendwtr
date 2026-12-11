@@ -9,7 +9,7 @@ import { useStore } from '../state/store';
 import { dueBucket, isAvailable, isoDate, SKIP_PROMPT_THRESHOLD } from '../state/logic';
 import type { Area, Project, Task } from '../types';
 import { QuickAddBox } from '../components/QuickAddBox';
-import { CalendarPanel } from '../components/CalendarPanel';
+import { CalendarPanel, useCalendarShown, useCalendarSync } from '../components/CalendarPanel';
 import { ConnectionBanner } from '../components/ConnectionBanner';
 import { TaskMeta } from '../components/TaskMeta';
 import { switchTo } from '../backend/windows';
@@ -19,6 +19,8 @@ import { SettingsPanel } from '../components/SettingsPanel';
 const BROWSE_STATUSES = new Set(['next', 'inbox', 'waiting']);
 
 export function TriageView() {
+  useCalendarSync();
+  const calendarShown = useCalendarShown();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const tasks = useStore((s) => s.tasks);
   const projects = useStore((s) => s.projects);
@@ -78,7 +80,7 @@ export function TriageView() {
         </div>
       </header>
       <ConnectionBanner />
-      <div className="triage-grid">
+      <div className={`triage-grid${calendarShown ? '' : ' no-calendar'}`}>
         <section className="column candidates" aria-label="Tasks to choose from">
           {askAbout.length > 0 && (
             <div className="group ask-group">
@@ -120,9 +122,11 @@ export function TriageView() {
           </div>
         </section>
         <PickColumn />
-        <section className="column calendar-column" aria-label="Today's calendar">
-          <CalendarPanel editable />
-        </section>
+        {calendarShown && (
+          <section className="column calendar-column" aria-label="Today's calendar">
+            <CalendarPanel editable />
+          </section>
+        )}
       </div>
     </div>
   );

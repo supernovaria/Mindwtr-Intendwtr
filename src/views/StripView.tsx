@@ -8,7 +8,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { useStore } from '../state/store';
 import { activePick, isoDate } from '../state/logic';
 import { switchTo } from '../backend/windows';
-import { CalendarPanel } from '../components/CalendarPanel';
+import { CalendarPanel, useCalendarShown, useCalendarSync } from '../components/CalendarPanel';
 import { ConnectionBanner } from '../components/ConnectionBanner';
 import { QuickAddBox } from '../components/QuickAddBox';
 import { TaskMeta } from '../components/TaskMeta';
@@ -30,6 +30,8 @@ export function StripView() {
   const [showAll, setShowAll] = useState(false);
   const [adding, setAdding] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  useCalendarSync();
+  const calendarShown = useCalendarShown();
   const showNext = useSettings((s) => s.showNext);
   const toggleChecklistItem = useStore((s) => s.toggleChecklistItem);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
@@ -99,10 +101,12 @@ export function StripView() {
             )}
           </div>
         )}
-        <div className="strip-cal">
-          <span className="section-label">Calendar</span>
-          <CalendarPanel compact />
-        </div>
+        {calendarShown && (
+          <div className="strip-cal">
+            <span className="section-label">Calendar</span>
+            <CalendarPanel compact />
+          </div>
+        )}
       </div>
     </div>
   );

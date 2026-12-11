@@ -117,6 +117,22 @@ export class GoogleCalendar {
     this.saveToken(await this.tokenRequest(c, form));
   }
 
+  /** Checks a downloaded OAuth client file and copies it in as credentials.json. */
+  importCredentials(source: string): GoogleStatus {
+    let file: { installed?: Client; web?: Client };
+    try {
+      file = JSON.parse(readFileSync(source, 'utf8'));
+    } catch {
+      throw new Error('That file is not valid JSON.');
+    }
+    const c = file.installed ?? file.web;
+    if (!c?.client_id) throw new Error('That file has no OAuth client in it. Download the JSON of a "Desktop app" OAuth client.');
+    mkdirSync(this.dir, { recursive: true });
+    writeFileSync(this.credentialsPath, JSON.stringify(file, null, 2));
+    rmSync(this.tokenPath, { force: true }); // a sign-in belongs to the old client
+    return this.status();
+  }
+
   signOut(): void {
     rmSync(this.tokenPath, { force: true });
   }
