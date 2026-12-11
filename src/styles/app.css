@@ -228,3 +228,9 @@ html.layout-strip:not(.web) .strip { height: 100vh; border: 0; border-radius: 0;
 .strip .task-details { flex: 1 1 auto; min-height: 0; }
 .strip .task-description { flex: 1 1 auto; min-height: 60px; max-height: none; }
 .pick-footer { display: flex; flex-direction: column; gap: 8px; }
+
+/* Inline rename */
+.title-input { font: inherit; color: inherit; width: 100%; min-width: 0; padding: 0 4px; margin: 0 -4px; border: 1px solid var(--primary); border-radius: 4px; background: var(--card); outline: none; box-sizing: content-box; }
+.candidate { text-align: left; }
+.cal-time-button { border: 0; background: transparent; padding: 0; cursor: pointer; text-align: left; }
+.cal-time-button:hover { color: var(--primary); text-decoration: underline; }

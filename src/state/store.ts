@@ -64,6 +64,8 @@ interface Actions {
   /** Ticks or unticks one checklist item (Mindwtr's subtasks) of a task. */
   toggleChecklistItem: (taskId: string, itemId: string) => Promise<void>;
   moveToSomeday: (id: string) => Promise<void>;
+  /** Renames a task in Mindwtr (If-Match, re-read and retried on conflict). */
+  renameTask: (id: string, title: string) => Promise<void>;
   clearWriteError: () => void;
 }
 
@@ -398,6 +400,20 @@ export const useStore = create<Store>((set, get) => {
 
     keepSkipped(id) {
       saveSkips({ ...get().skips, [id]: 0 });
+    },
+
+    async renameTask(id, title) {
+      const next = title.trim();
+      const before = get().tasks.find((t) => t.id === id)?.title;
+      if (!next || next === before) return;
+      const base = known(id); // before the optimistic change below, so the write isn't skipped
+      set({ tasks: get().tasks.map((t) => (t.id === id ? { ...t, title: next } : t)) });
+      try {
+        const result = await serial(() => updateTask(mindwtr, id, (task) => (task.title === next ? null : { title: next }), base));
+        applyVersioned(result);
+      } catch (error) {
+        set({ writeError: message(error), tasks: get().tasks.map((t) => (t.id === id && before !== undefined ? { ...t, title: before } : t)) });
+      }
     },
 
     async moveToSomeday(id) {

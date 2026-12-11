@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { formatTime, nowAndNext, useCalendar, type CalEvent } from '../calendar/events';
+import { EditableTitle } from './EditableTitle';
 
 function toTimeInput(d: Date): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -96,10 +97,16 @@ function EventRow({ event, editable, past, now }: { event: CalEvent; editable: b
     <div className={`cal-event${past ? ' past' : ''}${now ? ' now' : ''}${editable ? ' editable' : ''}`}>
       <span className="cal-bar" style={{ background: event.color ?? 'var(--primary)' }} />
       {!editing ? (
-        <button className="cal-main" onClick={editable ? open : undefined} disabled={!editable} title={editable ? 'Edit work block' : undefined}>
-          <span className="cal-time">{formatTime(event.start)} – {formatTime(event.end)}</span>
-          <span className="cal-title">{event.title}</span>
-        </button>
+        <div className="cal-main">
+          {editable ? (
+            <button className="cal-time cal-time-button" onClick={open} title="Move, resize or split this work block">
+              {formatTime(event.start)} – {formatTime(event.end)}
+            </button>
+          ) : (
+            <span className="cal-time">{formatTime(event.start)} – {formatTime(event.end)}</span>
+          )}
+          <EditableTitle className="cal-title" value={event.title} disabled={!editable} onSave={(next) => void update(event.id, { title: next })} />
+        </div>
       ) : (
         <div className="cal-edit">
           <input className="text-input" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Title" />

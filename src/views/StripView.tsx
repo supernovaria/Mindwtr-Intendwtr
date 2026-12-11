@@ -13,6 +13,7 @@ import { ConnectionBanner } from '../components/ConnectionBanner';
 import { QuickAddBox } from '../components/QuickAddBox';
 import { TaskMeta } from '../components/TaskMeta';
 import { SettingsPanel } from '../components/SettingsPanel';
+import { EditableTitle } from '../components/EditableTitle';
 import { useSettings } from '../state/settings';
 import type { Task } from '../types';
 
@@ -34,6 +35,7 @@ export function StripView() {
   const calendarShown = useCalendarShown();
   const showNext = useSettings((s) => s.showNext);
   const toggleChecklistItem = useStore((s) => s.toggleChecklistItem);
+  const renameTask = useStore((s) => s.renameTask);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const today = isoDate(new Date());
   const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -68,7 +70,7 @@ export function StripView() {
         {current ? (
           <div className="now-card">
             {showNext && rest.length > 0 && <span className="now-label">Now</span>}
-            <p className="now-title">{current.title}</p>
+            <EditableTitle as="p" className="now-title" value={current.title} disabled={!online} onSave={(title) => void renameTask(current.id, title)} />
             <TaskMeta task={current} projects={projects} areas={areas} today={today} />
             <TaskDetails task={current} canEdit={online} onToggle={(itemId) => void toggleChecklistItem(current.id, itemId)} />
             <div className="now-actions">
@@ -90,7 +92,14 @@ export function StripView() {
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
               <SortableContext items={queue} strategy={verticalListSortingStrategy}>
                 {queue.map((id) => (
-                  <NextItem key={id} id={id} title={byId.get(id)?.title ?? '(not found in Mindwtr)'} onDoNow={() => doNow(id)} />
+                  <NextItem
+                    key={id}
+                    id={id}
+                    title={byId.get(id)?.title ?? '(not found in Mindwtr)'}
+                    canRename={online && byId.has(id)}
+                    onRename={(title) => void renameTask(id, title)}
+                    onDoNow={() => doNow(id)}
+                  />
                 ))}
               </SortableContext>
             </DndContext>
@@ -149,7 +158,7 @@ function TaskDetails({ task, canEdit, onToggle }: { task: Task; canEdit: boolean
   );
 }
 
-function NextItem({ id, title, onDoNow }: { id: string; title: string; onDoNow: () => void }) {
+function NextItem({ id, title, canRename, onRename, onDoNow }: { id: string; title: string; canRename: boolean; onRename: (title: string) => void; onDoNow: () => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   return (
     <div
@@ -160,7 +169,7 @@ function NextItem({ id, title, onDoNow }: { id: string; title: string; onDoNow: 
       {...listeners}
     >
       <span className="grip" aria-hidden>⋮⋮</span>
-      <span className="next-title">{title}</span>
+      <EditableTitle className="next-title" value={title} disabled={!canRename} onSave={onRename} />
       <button className="icon-button small" title="Do this now" aria-label="Do this now" onPointerDown={(e) => e.stopPropagation()} onClick={onDoNow}>↑</button>
     </div>
   );

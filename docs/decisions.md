@@ -70,3 +70,8 @@
 - The strip window is opaque, not transparent: transparent frameless windows on Windows can stop painting after minimize/restore.
 - Double-clicking the strip's top bar minimizes it (taskbar or "Focus strip →" brings it back). The current task fills the strip's free space; long notes scroll inside it.
 - The calendar is hidden (no sample day) until Google Calendar is connected. Setup is in Settings: pick the downloaded OAuth client file (copied in as `credentials.json`), connect, choose calendars, disconnect.
+
+## D12. Inline rename (Emily, 2026-12-11)
+- Double-click any task title (triage lists, today's pick, the strip's Now and Next) to rename it in place: Enter or clicking away saves to Mindwtr (If-Match on the task's version, re-read and retried on conflict); Esc cancels. Off while Mindwtr is read-only or unreachable.
+- In triage a single click on a title waits ~¼ s before picking, so a double-click doesn't also pick or unpick.
+- Calendar work blocks: double-click the name to rename it; click the time to move, resize or split the block.

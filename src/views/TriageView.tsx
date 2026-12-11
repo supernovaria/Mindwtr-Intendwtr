@@ -14,6 +14,7 @@ import { ConnectionBanner } from '../components/ConnectionBanner';
 import { TaskMeta } from '../components/TaskMeta';
 import { switchTo } from '../backend/windows';
 import { WeatherBadge } from '../components/Weather';
+import { EditableTitle } from '../components/EditableTitle';
 import { SettingsPanel } from '../components/SettingsPanel';
 
 const BROWSE_STATUSES = new Set(['next', 'inbox', 'waiting']);
@@ -87,7 +88,7 @@ export function TriageView() {
               <h2>Still want these?</h2>
               {askAbout.map((t) => (
                 <div className="ask-row" key={t.id}>
-                  <span className="task-title">{t.title}</span>
+                  <TaskTitle task={t} />
                   <span className="muted small">Picked {skips[t.id]} days without getting to it. Still want this, or move it to someday?</span>
                   <div className="ask-actions">
                     <button className="btn btn-muted btn-sm" onClick={() => keepSkipped(t.id)}>Keep</button>
@@ -132,17 +133,49 @@ export function TriageView() {
   );
 }
 
+/** A task title you can rename by double-clicking it (saved to Mindwtr). */
+function TaskTitle({ task }: { task: Task }) {
+  const renameTask = useStore((s) => s.renameTask);
+  const online = useStore((s) => s.connection === 'online');
+  return <EditableTitle className="task-title" value={task.title} disabled={!online} onSave={(title) => void renameTask(task.id, title)} />;
+}
+
 function CandidateRow({ task, picked, onToggle, projects, areas, today }: {
   task: Task; picked: boolean; onToggle: () => void; projects: Project[]; areas: Area[]; today: string;
 }) {
+  const pending = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+  // A click on the title waits a moment, so a double-click (rename) doesn't also pick or unpick.
+  const onClick = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).tagName === 'INPUT') return;
+    clearTimeout(pending.current);
+    if ((e.target as HTMLElement).closest('.task-title')) {
+      if (e.detail > 1) return;
+      pending.current = setTimeout(onToggle, 250);
+    } else {
+      onToggle();
+    }
+  };
   return (
-    <button className={`candidate${picked ? ' picked' : ''}`} onClick={onToggle} aria-pressed={picked}>
+    <div
+      className={`candidate${picked ? ' picked' : ''}`}
+      role="button"
+      tabIndex={0}
+      aria-pressed={picked}
+      onClick={onClick}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onToggle();
+        }
+      }}
+    >
       <span className="pick-mark" aria-hidden>{picked ? '✓' : '+'}</span>
       <span className="candidate-body">
-        <span className="task-title">{task.title}</span>
+        <TaskTitle task={task} />
         <TaskMeta task={task} projects={projects} areas={areas} today={today} />
       </span>
-    </button>
+    </div>
   );
 }
 
@@ -239,7 +272,7 @@ function PickColumn() {
               return (
                 <SortablePick key={id} id={id} index={i}>
                   <span className="pick-body">
-                    <span className="task-title">{task?.title ?? '(not found in Mindwtr)'}</span>
+                    {task ? <TaskTitle task={task} /> : <span className="task-title">(not found in Mindwtr)</span>}
                     {task && <TaskMeta task={task} projects={projects} areas={areas} today={today} />}
                   </span>
                   <button className="icon-button" aria-label="Remove from today" title="Remove from today" onClick={() => void removeFromPick(id)}>×</button>
