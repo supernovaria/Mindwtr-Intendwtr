@@ -35,13 +35,13 @@ describe('sync target', () => {
     t('e'),
   ];
 
-  it('morning reset: tags the pick, untags the rest, focuses the top N', () => {
+  it('morning reset: tags the pick, untags the rest, stars the top N', () => {
     const target = syncTarget(['a', 'e', 'b'], [], 2, true);
     const pick = new Set(['a', 'e', 'b']);
     expect(patchFor(tasks[0], target, pick)).toEqual({ tags: ['#today'], isFocusedToday: true, focusOrder: 0 });
     expect(patchFor(tasks[1], target, pick)).toBeNull(); // tagged, third in line, not focused
-    expect(patchFor(tasks[2], target, pick)).toEqual({ isFocusedToday: false });
-    expect(patchFor(tasks[3], target, pick)).toEqual({ tags: [], isFocusedToday: false });
+    expect(patchFor(tasks[2], target, pick)).toBeNull(); // stars outside the pick stay
+    expect(patchFor(tasks[3], target, pick)).toEqual({ tags: [] });
     expect(patchFor(tasks[4], target, pick)).toEqual({ tags: ['#today'], isFocusedToday: true, focusOrder: 1 });
   });
 
@@ -59,8 +59,10 @@ describe('sync target', () => {
   });
 
   it('writes unfocus first, then focus in pick order', () => {
-    const target = syncTarget(['a', 'e'], [], 2, true);
-    expect(plannedWrites(tasks, target, ['a', 'e'])).toEqual(['c', 'd', 'a', 'e', 'b']);
+    const target = syncTarget(['b', 'a', 'e'], [], 2, true, []);
+    const withStar = [...tasks, t('f', { tags: ['#today'], isFocusedToday: true })];
+    expect(plannedWrites(withStar, syncTarget(['a', 'f'], [], 1, true), ['a', 'f'])).toEqual(['f', 'a', 'b', 'd']);
+    expect(plannedWrites(tasks, target, ['b', 'a', 'e'])).toEqual(['b', 'a', 'd', 'e']);
   });
 });
 
@@ -68,5 +70,27 @@ describe('skip counter', () => {
   it('counts picked-but-not-done, clears done and gone tasks', () => {
     const open = new Set(['a', 'b']);
     expect(rollSkips({ a: 2, z: 5 }, ['a', 'b', 'c'], ['c'], open)).toEqual({ a: 3, b: 1 });
+  });
+});
+
+describe('skip', () => {
+  it('moves down one, then passes over already-skipped tasks', async () => {
+    const { skipCurrent } = await import('./logic');
+    let s = skipCurrent(['A', 'B', 'C', 'D'], []);
+    expect(s.active).toEqual(['B', 'A', 'C', 'D']);
+    s = skipCurrent(s.active, s.skipped);
+    expect(s.active[0]).toBe('C'); // not back to A
+    s = skipCurrent(s.active, s.skipped);
+    expect(s.active[0]).toBe('D');
+    s = skipCurrent(s.active, s.skipped); // everything skipped: new round
+    expect(s.skipped).toEqual(['D']);
+    expect(s.active[1]).toBe('D');
+  });
+});
+
+describe('pick follows the tag', () => {
+  it('adds newly tagged, drops untagged, keeps done and order', async () => {
+    const { reconcilePick } = await import('./logic');
+    expect(reconcilePick(['a', 'b', 'c'], ['c'], ['b', 'a', 'x'])).toEqual(['a', 'b', 'c', 'x']);
   });
 });

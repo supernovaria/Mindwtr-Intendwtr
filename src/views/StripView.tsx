@@ -60,7 +60,7 @@ export function StripView() {
             <TaskMeta task={current} projects={projects} areas={areas} today={today} />
             <div className="now-actions">
               <button className="btn btn-primary" onClick={() => void complete(current.id)}>✓ Done</button>
-              <button className="btn btn-muted" onClick={() => void skip(current.id)} disabled={rest.length === 0} title="Move to the end of today's list">
+              <button className="btn btn-muted" onClick={() => void skip(current.id)} disabled={rest.length === 0} title="Move down one (passes over tasks you already skipped)">
                 Skip
               </button>
             </div>

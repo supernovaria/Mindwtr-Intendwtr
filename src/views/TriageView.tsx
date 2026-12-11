@@ -39,6 +39,8 @@ export function TriageView() {
   const dueWeek = visible.filter((t) => dueBucket(t, today) === 'week');
   dueToday.sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
   dueWeek.sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
+  const starred = visible.filter((t) => t.isFocusedToday);
+  starred.sort((a, b) => (a.focusOrder ?? 99) - (b.focusOrder ?? 99));
   const askAbout = visible.filter((t) => (skips[t.id] ?? 0) >= SKIP_PROMPT_THRESHOLD && t.status !== 'someday');
 
   const q = query.trim().toLowerCase();
@@ -79,6 +81,12 @@ export function TriageView() {
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+          {starred.length > 0 && (
+            <div className="group">
+              <h2>Starred in Mindwtr <span className="count">{starred.length}</span></h2>
+              {starred.map(row)}
             </div>
           )}
           <div className="group">
@@ -184,7 +192,6 @@ function PickColumn() {
   const startDay = useStore((s) => s.startDay);
   const busy = useStore((s) => s.busy);
   const online = useStore((s) => s.connection === 'online');
-  const completedTitles = useStore((s) => s.completedTitles);
   const [finishing, setFinishing] = useState(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const today = isoDate(new Date());
@@ -231,7 +238,7 @@ function PickColumn() {
       {day.done.length > 0 && (
         <ul className="done-list">
           {day.done.map((id) => (
-            <li key={id}>✓ {byId.get(id)?.title ?? completedTitles[id] ?? 'Done'}</li>
+            <li key={id}>✓ {byId.get(id)?.title ?? day.doneTitles?.[id] ?? 'Done'}</li>
           ))}
         </ul>
       )}

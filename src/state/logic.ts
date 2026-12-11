@@ -66,8 +66,9 @@ export interface SyncTarget {
   /** Tasks that should carry Mindwtr's focus flag, with their focusOrder. */
   focused: Map<string, number>;
   /**
-   * Focused tasks outside the pick: unfocused only in "reset" mode (morning
-   * triage). During the day, stars set in Mindwtr itself are left alone.
+   * Morning reset: the `today` tag is taken off every task outside the pick.
+   * Mid-day only tasks just removed from the pick lose it. Focus stars on tasks
+   * outside the pick are never touched (Emily, 2026-12-11): triage lists them first instead.
    */
   resetOthers: boolean;
   /** Tasks just taken out of the pick: lose the tag and the focus flag even mid-day. */
@@ -107,7 +108,7 @@ export function patchFor(task: Task, target: SyncTarget, pickIds: Set<string>): 
   if (order !== undefined) {
     if (!isFocused) patch.isFocusedToday = true;
     if (task.focusOrder !== order) patch.focusOrder = order;
-  } else if (isFocused && (pickIds.has(task.id) || owned)) {
+  } else if (isFocused && (pickIds.has(task.id) || target.removed.has(task.id))) {
     patch.isFocusedToday = false;
   }
   return Object.keys(patch).length ? patch : null;
@@ -160,3 +161,38 @@ export function rollSkips(
 }
 
 export const SKIP_PROMPT_THRESHOLD = 3;
+
+/**
+ * Skip the current task: it moves down one, behind the next task. Tasks
+ * already skipped this round are passed over, so two skipped tasks never
+ * just swap back and forth; once everything has been skipped the round starts
+ * over. Returns the new active order and the skipped set.
+ */
+export function skipCurrent(active: string[], skipped: string[]): { active: string[]; skipped: string[] } {
+  const [current] = active;
+  if (!current || active.length < 2) return { active, skipped };
+  let round = new Set([...skipped, current]);
+  let candidates = active.filter((id) => id !== current && !round.has(id));
+  if (!candidates.length) {
+    round = new Set([current]);
+    candidates = active.filter((id) => id !== current);
+  }
+  const next = candidates[0];
+  return {
+    active: [next, current, ...active.filter((id) => id !== next && id !== current)],
+    skipped: [...round].filter((id) => active.includes(id)),
+  };
+}
+
+/**
+ * Today's list follows the `#today` tag in Mindwtr: tasks tagged elsewhere
+ * (e.g. Mindwtr mobile) join at the end, tasks whose tag was removed leave.
+ * Done tasks stay. Local order is kept.
+ */
+export function reconcilePick(pick: string[], done: string[], taggedOpen: string[]): string[] {
+  const tagged = new Set(taggedOpen);
+  const doneSet = new Set(done);
+  const kept = pick.filter((id) => tagged.has(id) || doneSet.has(id));
+  const added = taggedOpen.filter((id) => !kept.includes(id));
+  return [...kept, ...added];
+}

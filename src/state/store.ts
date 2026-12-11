@@ -9,7 +9,7 @@ import { create } from 'zustand';
 import { ApiError, mindwtr, newIdempotencyKey, UnreachableError, updateTask, type VersionedTask } from '../backend/mindwtr';
 import { focusTaskLimit } from '../backend/transport';
 import type { Area, Project, Task } from '../types';
-import { activePick, isoDate, isOpen, plannedWrites, patchFor, rollSkips, syncTarget, TODAY_TAG } from './logic';
+import { activePick, hasTodayTag, isoDate, isOpen, plannedWrites, patchFor, reconcilePick, rollSkips, skipCurrent, syncTarget, TODAY_TAG } from './logic';
 
 const POLL_MS = 4000;
 const DAY_KEY = 'intendwtr.day';
@@ -23,6 +23,10 @@ export interface DayState {
   done: string[];
   /** Set once morning triage was finished today. */
   started: boolean;
+  /** Titles of done tasks: Mindwtr's open-task list no longer has them. */
+  doneTitles?: Record<string, string>;
+  /** Tasks skipped since the last check-off; skipping passes over them. */
+  skipped?: string[];
 }
 
 export type Connection = 'connecting' | 'online' | 'offline';
@@ -41,8 +45,6 @@ interface State {
   /** Last write problem, shown as a dismissable banner. */
   writeError: string | null;
   busy: boolean;
-  /** Tasks finished in this app, in case the poll hasn't caught up yet. */
-  completedTitles: Record<string, string>;
 }
 
 interface Actions {
@@ -90,6 +92,10 @@ function message(error: unknown): string {
   if (error instanceof ApiError || error instanceof UnreachableError) return error.message;
   return String(error);
 }
+
+// While our own writes are pending, the poll must not "correct" the pick from
+// tags that haven't been written yet.
+let syncing = 0;
 
 // One write at a time, in order, across all actions of this window.
 let writeChain: Promise<unknown> = Promise.resolve();
@@ -139,8 +145,9 @@ export const useStore = create<Store>((set, get) => {
   };
 
   /** Bring Mindwtr's `today` tag and focus flags in line with the pick. */
-  const syncToMindwtr = (resetOthers: boolean, removed: string[] = []) =>
-    serial(async () => {
+  const syncToMindwtr = (resetOthers: boolean, removed: string[] = []) => {
+    syncing += 1;
+    return serial(async () => {
       const { day, focusLimit } = get();
       const target = syncTarget(day.pick, day.done, focusLimit, resetOthers, removed);
       const pickIds = new Set(day.pick);
@@ -160,7 +167,10 @@ export const useStore = create<Store>((set, get) => {
         }
       }
       set({ writeError: problems.length ? problems.join(' ') : null });
+    }).finally(() => {
+      syncing -= 1;
     });
+  };
 
   return {
     connection: 'connecting',
@@ -175,7 +185,6 @@ export const useStore = create<Store>((set, get) => {
     skips: readJson<Record<string, number>>(SKIPS_KEY, {}),
     writeError: null,
     busy: false,
-    completedTitles: {},
 
     start() {
       let stopped = false;
@@ -208,6 +217,7 @@ export const useStore = create<Store>((set, get) => {
       try {
         const etag = full ? null : get().etag;
         const list = await mindwtr.listTasks(etag);
+        const before = get().tasks;
         const updates: Partial<State> = { connection: 'online', connectionError: null };
         if (list) Object.assign(updates, { tasks: list.tasks, versions: list.versions, etag: list.etag });
         if (full || get().projects.length === 0) {
@@ -215,12 +225,25 @@ export const useStore = create<Store>((set, get) => {
           Object.assign(updates, { projects, areas, ...(limit ? { focusLimit: limit } : {}) });
         }
         set(updates);
-        // Tasks completed in Mindwtr itself count as done here too.
+        // Tasks completed in Mindwtr itself count as done here too, and once
+        // the day has started the list follows the `today` tag.
         if (list) {
-          const { day } = get();
+          let { day } = get();
+          if (day.started && day.date === today() && syncing === 0) {
+            const tagged = list.tasks.filter((t) => hasTodayTag(t) && isOpen(t)).map((t) => t.id);
+            const pick = reconcilePick(day.pick, day.done, tagged);
+            if (pick.join() !== day.pick.join()) {
+              saveDay({ ...day, pick });
+              day = get().day;
+            }
+          }
           const open = new Set(list.tasks.map((t) => t.id));
           const finished = day.pick.filter((id) => !open.has(id) && !day.done.includes(id));
-          if (finished.length) saveDay({ ...day, done: [...day.done, ...finished] });
+          if (finished.length) {
+            const titles = { ...(day.doneTitles ?? {}) };
+            for (const id of finished) titles[id] ??= before.find((t) => t.id === id)?.title ?? '';
+            saveDay({ ...day, done: [...day.done, ...finished], doneTitles: titles });
+          }
         }
       } catch (error) {
         set({ connection: 'offline', connectionError: message(error) });
@@ -233,7 +256,9 @@ export const useStore = create<Store>((set, get) => {
 
     togglePick(id) {
       const { day } = get();
-      saveDay({ ...day, pick: day.pick.includes(id) ? day.pick.filter((x) => x !== id) : [...day.pick, id] });
+      const removing = day.pick.includes(id);
+      saveDay({ ...day, pick: removing ? day.pick.filter((x) => x !== id) : [...day.pick, id] });
+      if (day.started) void syncToMindwtr(false, removing ? [id] : []);
     },
 
     async startDay() {
@@ -249,8 +274,12 @@ export const useStore = create<Store>((set, get) => {
     async complete(id) {
       const title = get().tasks.find((t) => t.id === id)?.title ?? '';
       const { day } = get();
-      saveDay({ ...day, done: day.done.includes(id) ? day.done : [...day.done, id] });
-      set({ completedTitles: { ...get().completedTitles, [id]: title } });
+      saveDay({
+        ...day,
+        done: day.done.includes(id) ? day.done : [...day.done, id],
+        doneTitles: { ...(day.doneTitles ?? {}), [id]: title },
+        skipped: [],
+      });
       const { [id]: _cleared, ...rest } = get().skips;
       saveSkips(rest);
       try {
@@ -279,9 +308,10 @@ export const useStore = create<Store>((set, get) => {
     async skip(id) {
       const { day } = get();
       const active = activePick(day.pick, day.done);
-      if (active.length < 2) return;
-      const pick = [...day.pick.filter((x) => x !== id), id];
-      saveDay({ ...day, pick });
+      if (active.length < 2 || active[0] !== id) return;
+      const next = skipCurrent(active, day.skipped ?? []);
+      const doneSet = new Set(day.done);
+      saveDay({ ...day, pick: [...next.active, ...day.pick.filter((x) => doneSet.has(x))], skipped: next.skipped });
       await syncToMindwtr(false);
     },
 
