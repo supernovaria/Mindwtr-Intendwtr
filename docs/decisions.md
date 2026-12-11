@@ -87,3 +87,23 @@
 - Planning lives in the app's day state (task → event id), like the pick; it isn't written to Mindwtr.
 - Optional (Settings → Google Calendar, off by default): write each block's tasks (☐/✓ title) into its event description between `— Intendwtr tasks —` and `— end —`; the rest of the description is kept. Written from the triage window only, debounced; a failed write is not retried until something changes. Turning it off leaves lists already written.
 - The browser dev build's sample day is relative to the current hour (a past, a running and an upcoming block), for testing.
+
+## D15. Audit fixes (Emily, 2026-12-11)
+Kept as-is (Emily):
+- Stars from earlier days stay; a task loses its star when it's done. The app doesn't track which stars it set.
+- Quick add moving inbox tasks to `next` is fine.
+
+Changed:
+- **Strip height** follows its content (grows for checklist, notes, the Switch list; shrinks back), up to the screen height, then it scrolls. Only the width is resizable.
+- **Repeating tasks:** before completing one, Intendwtr removes `#today` from it, because Mindwtr copies tags onto the next instance.
+- **Move to someday** also removes `#today`.
+- **One owner of the pick:** only the triage window rebuilds the pick from Mindwtr's tags; the strip follows via shared storage. While either window writes to Mindwtr, a shared write lock (`intendwtr.writing`, expires after 60 s) stops the rebuild.
+- **Offline:** pick changes made while Mindwtr is unreachable are kept (the day is marked unsynced, removed tasks remembered) and written when it's back; until then the poll doesn't rebuild the pick from stale tags. A failed write is retried every minute. A banner says changes are waiting.
+- **Day reset:** the planning day starts at 04:00, so working past midnight keeps the pick. Skip counts add one per day since that pick, including days the app wasn't open.
+- **Errors:** a list of dismissable messages instead of one banner that the next error replaces.
+- **Calendar:** split creates the second half before shortening the original, and checks end-after-start and that the split time is inside the block (sample and Google paths share the rules). Only work blocks are editable or can hold tasks: your own timed events with no other guests (rooms don't count). Calendar changes reach the other window at once.
+- **Strip:** "Switch" opens the rest of the list (pick ↑ or drag to reorder) without turning on Next. Keys: D done, S skip, A add.
+- **Desktop:** closing a window hides it; the app lives in the tray (Quit is there). Global quick-add shortcut (default Ctrl+Alt+Space, changeable in Settings). Start with Windows (Settings or tray); run from source it starts this electron.exe with the last build, so it's off for `npm run dev`.
+- **Google sign-in** is stored encrypted with Electron safeStorage (Windows DPAPI); an old plain-text token is encrypted on first use and the plain file removed.
+- Quick add removes the project it just created if creating the task then fails (Mindwtr's project delete is a soft delete). Ticking checklist items keeps fields Intendwtr doesn't know.
+- **Installer:** Smart App Control (On here) blocks the unsigned NSIS installer; it even stops `npm run dist`, which runs the installer stub to extract the uninstaller (Code Integrity event 3077). Electron's own exe isn't signed either; 45.0.0 runs only because its exact file has a reputation, so any changed exe is blocked too. Options are Emily's: keep running from source; sign builds with a code-signing certificate (e.g. Azure Trusted Signing); or turn off Smart App Control, which Windows can't turn back on without a reset. Nothing is signed.

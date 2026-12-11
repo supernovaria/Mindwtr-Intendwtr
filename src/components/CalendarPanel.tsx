@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { formatTime, nowAndNext, useCalendar, type CalEvent } from '../calendar/events';
+import { CALENDAR_CHANGED_KEY, formatTime, nowAndNext, useCalendar, type CalEvent } from '../calendar/events';
 import { EditableTitle } from './EditableTitle';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { useStore } from '../state/store';
@@ -29,7 +29,15 @@ export function useCalendarSync() {
   useEffect(() => {
     void init();
     const id = setInterval(() => void load(), 5 * 60_000);
-    return () => clearInterval(id);
+    // The other window changed something (an edit, sign-in, chosen calendars): catch up now.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === CALENDAR_CHANGED_KEY || event.key === 'intendwtr.calendars') void init();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener('storage', onStorage);
+    };
   }, [load, init]);
 }
 

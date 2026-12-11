@@ -1,5 +1,7 @@
 // Settings shared by both windows (stored on this machine only).
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { AppSettings } from '../../electron/bridge';
+import { bridge } from '../backend/transport';
 import { useSettings } from '../state/settings';
 import { PlacePicker } from './Weather';
 import { CalendarSettings } from './CalendarSettings';
@@ -40,6 +42,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           </span>
         )}
       </div>
+      {bridge && <DesktopSettings />}
       <div className="settings-row stacked">
         <span>Google Calendar</span>
         <CalendarSettings />
@@ -51,5 +54,56 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** Desktop app only: start with Windows, and the global quick-add shortcut. */
+function DesktopSettings() {
+  const [app, setApp] = useState<AppSettings | null>(null);
+  const [hotkey, setHotkey] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    void bridge?.app.settings().then((s) => {
+      setApp(s);
+      setHotkey(s.quickAddHotkey);
+    });
+  }, []);
+  if (!app || !bridge) return null;
+  const saveHotkey = async () => {
+    if (hotkey.trim() === app.quickAddHotkey) return;
+    try {
+      setError(null);
+      setApp(await bridge!.app.setQuickAddHotkey(hotkey.trim()));
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
+      setHotkey(app.quickAddHotkey);
+    }
+  };
+  return (
+    <>
+      <label className="settings-row" title={app.canOpenAtLogin ? undefined : 'Not in a dev run (npm run dev); use npm start'}>
+        <input
+          type="checkbox"
+          checked={app.openAtLogin}
+          disabled={!app.canOpenAtLogin}
+          onChange={async (e) => setApp(await bridge!.app.setOpenAtLogin(e.target.checked))}
+        />
+        <span>Start with Windows{app.canOpenAtLogin ? '' : ' (not in a dev run)'}</span>
+      </label>
+      <div className="settings-row stacked">
+        <span>Quick add from anywhere</span>
+        <input
+          className="text-input"
+          value={hotkey}
+          placeholder="e.g. Control+Alt+Space (empty: off)"
+          aria-label="Quick add shortcut"
+          onChange={(e) => setHotkey(e.target.value)}
+          onBlur={() => void saveHotkey()}
+          onKeyDown={(e) => e.key === 'Enter' && void saveHotkey()}
+        />
+        <span className="muted small">In the strip: D done, S skip, A add.</span>
+        {error && <span className="error-text small">{error}</span>}
+      </div>
+    </>
   );
 }

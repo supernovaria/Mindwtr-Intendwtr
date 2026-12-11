@@ -148,10 +148,11 @@ html.web .strip { height: auto; }
 /* Desktop: the strip window itself is the card (opaque window, no margin or shadow). */
 html.layout-strip:not(.web), html.layout-strip:not(.web) body { background: var(--card); }
 html.layout-strip:not(.web) body { padding: 0; }
-html.layout-strip:not(.web) .strip { height: 100vh; border: 0; border-radius: 0; box-shadow: none; }
+html.layout-strip:not(.web) .strip { height: auto; max-height: 100vh; border: 0; border-radius: 0; box-shadow: none; }
 .strip .titlebar { padding: 6px 6px 6px 14px; }
 .strip > .banner { margin: 8px 10px 0; }
-.strip-body { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px 14px; overflow-y: auto; flex: 1; }
+.strip-body { padding: 12px 14px 14px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.strip-content { display: flex; flex-direction: column; gap: 12px; }
 .now-card { display: flex; flex-direction: column; gap: 6px; }
 .now-label, .section-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--primary); }
 .section-label { color: var(--muted-foreground); }
@@ -223,10 +224,8 @@ html.layout-strip:not(.web) .strip { height: 100vh; border: 0; border-radius: 0;
 .gcal-steps a { color: var(--primary); }
 .settings-panel .small { font-size: 12px; line-height: 17px; }
 
-/* Strip: the current task takes all the room left; long notes scroll inside it. */
-.strip .now-card { flex: 1 1 auto; min-height: 0; }
-.strip .task-details { flex: 1 1 auto; min-height: 0; }
-.strip .task-description { flex: 1 1 auto; min-height: 60px; max-height: none; }
+/* Strip: the window grows with the task's notes; past the screen height the body scrolls. */
+.strip .task-description { max-height: none; }
 .pick-footer { display: flex; flex-direction: column; gap: 8px; }
 
 /* Inline rename */

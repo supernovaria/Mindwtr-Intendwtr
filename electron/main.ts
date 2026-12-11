@@ -1,16 +1,65 @@
 // Electron main process: the triage window, the always-on-top focus strip, and
 // the IPC surface behind `window.intendwtr` (bridge.ts). The Mindwtr token
 // stays here; the page only sees API responses.
-import { app, BrowserWindow, dialog, ipcMain, screen, shell } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, screen, shell, Tray } from 'electron';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { IPC, type RawRequest, type WindowName } from './bridge';
+import { IPC, type AppSettings, type RawRequest, type WindowName } from './bridge';
 import { GoogleCalendar } from './gcal';
 import * as mindwtr from './mindwtr';
 
 const devUrl = process.env.VITE_DEV_SERVER_URL;
 const windows: Partial<Record<WindowName, BrowserWindow>> = {};
 let quitting = false;
+let tray: Tray | null = null;
+let toldAboutTray = false;
+
+// Settings the main process needs before any window loads (the page keeps the rest).
+const DEFAULT_HOTKEY = 'Control+Alt+Space';
+const settingsPath = () => join(app.getPath('userData'), 'app-settings.json');
+function readMainSettings(): { quickAddHotkey: string } {
+  try {
+    const raw = JSON.parse(readFileSync(settingsPath(), 'utf8')) as { quickAddHotkey?: unknown };
+    return { quickAddHotkey: typeof raw.quickAddHotkey === 'string' ? raw.quickAddHotkey : DEFAULT_HOTKEY };
+  } catch {
+    return { quickAddHotkey: DEFAULT_HOTKEY };
+  }
+}
+/**
+ * Start with Windows. Run from source (no installer: Smart App Control blocks
+ * unsigned installers), the login item starts this electron.exe with the app
+ * folder, which loads the last build (`npm run build`).
+ */
+const loginItem = () => (app.isPackaged || devUrl ? {} : { path: process.execPath, args: [app.getAppPath()] });
+function openAtLogin(): boolean {
+  return !devUrl && app.getLoginItemSettings(loginItem()).openAtLogin;
+}
+function setOpenAtLogin(on: boolean) {
+  if (!devUrl) app.setLoginItemSettings({ openAtLogin: on, ...loginItem() });
+}
+function appSettings(): AppSettings {
+  return {
+    quickAddHotkey: readMainSettings().quickAddHotkey,
+    openAtLogin: openAtLogin(),
+    canOpenAtLogin: !devUrl,
+  };
+}
+function registerHotkey(accelerator: string): void {
+  globalShortcut.unregisterAll();
+  if (!accelerator) return;
+  let ok = false;
+  try {
+    ok = globalShortcut.register(accelerator, openQuickAdd);
+  } catch {
+    ok = false;
+  }
+  if (!ok) throw new Error(`Couldn't use ${accelerator}: it's not a valid shortcut, or another app already uses it.`);
+}
+/** Global shortcut / tray: show the strip with quick add open. */
+function openQuickAdd() {
+  switchTo('strip');
+  windows.strip?.webContents.send(IPC.quickAdd);
+}
 
 // Separate profile for tests, so a test run doesn't touch the real pick.
 if (process.env.INTENDWTR_USER_DATA) app.setPath('userData', process.env.INTENDWTR_USER_DATA);
@@ -80,7 +129,7 @@ function createWindows() {
     y: work.y + 80,
     ...visibleBounds(state.strip),
     minWidth: 260,
-    minHeight: 220,
+    minHeight: 60, // the page sets the exact height to fit its content
     title: 'Intendwtr focus',
     frame: false,
     // Opaque on purpose: transparent frameless windows on Windows can stop
@@ -104,11 +153,14 @@ function createWindows() {
     load(win, name);
     win.on('moved', () => saveBounds(name, win));
     win.on('resized', () => saveBounds(name, win));
-    // Closing either window quits: a hidden other window would otherwise keep the app alive.
-    win.on('close', () => {
-      if (!quitting) {
-        quitting = true;
-        app.quit();
+    // Closing a window hides it; the app keeps running in the tray (Quit is in the tray menu).
+    win.on('close', (event) => {
+      if (quitting) return;
+      event.preventDefault();
+      win.hide();
+      if (!toldAboutTray && tray && process.platform === 'win32') {
+        toldAboutTray = true;
+        tray.displayBalloon({ title: 'Intendwtr is still running', content: 'Find it in the tray. Quit from its menu there.', iconType: 'info' });
       }
     });
     win.webContents.setWindowOpenHandler(({ url }) => {
@@ -117,6 +169,41 @@ function createWindows() {
     });
   }
   triage.once('ready-to-show', () => triage.show());
+}
+
+/** The strip is exactly as tall as its content (up to the screen); only its width is the user's. */
+function fitStripHeight(win: BrowserWindow, contentHeight: number) {
+  const bounds = win.getBounds();
+  const area = screen.getDisplayMatching(bounds).workArea;
+  const height = Math.max(60, Math.min(Math.ceil(contentHeight), area.height - 16));
+  win.setMinimumSize(260, height);
+  win.setMaximumSize(10_000, height);
+  if (bounds.height !== height) {
+    // Keep it on screen when it grows near the bottom edge.
+    const y = Math.min(bounds.y, area.y + area.height - height);
+    win.setBounds({ x: bounds.x, y: Math.max(area.y, y), width: bounds.width, height });
+  }
+}
+
+function createTray() {
+  const icon = nativeImage.createFromPath(join(__dirname, '..', '..', devUrl ? 'src/public' : 'dist', 'icon.png')).resize({ width: 16, height: 16 });
+  tray = new Tray(icon);
+  tray.setToolTip('Intendwtr');
+  const menu = () =>
+    Menu.buildFromTemplate([
+      { label: 'Focus strip', click: () => switchTo('strip') },
+      { label: 'Plan today (triage)', click: () => switchTo('triage') },
+      { label: 'Quick add…', accelerator: readMainSettings().quickAddHotkey || undefined, click: openQuickAdd },
+      { type: 'separator' },
+      ...(devUrl ? [] : [{ label: 'Start with Windows', type: 'checkbox' as const, checked: openAtLogin(), click: (item: Electron.MenuItem) => setOpenAtLogin(item.checked) }]),
+      { label: 'Quit Intendwtr', click: () => { quitting = true; app.quit(); } },
+    ]);
+  tray.on('click', () => {
+    const visible = Object.values(windows).find((w) => w?.isVisible() && !w.isMinimized());
+    if (visible) visible.focus();
+    else switchTo('triage');
+  });
+  tray.on('right-click', () => tray?.popUpContextMenu(menu()));
 }
 
 function switchTo(to: WindowName) {
@@ -135,6 +222,27 @@ function registerIpc(gcal: GoogleCalendar) {
   ipcMain.handle(IPC.focusLimit, () => mindwtr.focusLimit());
   ipcMain.handle(IPC.snapshot, () => mindwtr.snapshot());
   ipcMain.handle(IPC.switchTo, (_e, to: WindowName) => switchTo(to === 'strip' ? 'strip' : 'triage'));
+  ipcMain.on(IPC.fitHeight, (event, height: unknown) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win || win !== windows.strip || typeof height !== 'number' || !Number.isFinite(height)) return;
+    fitStripHeight(win, height);
+  });
+  ipcMain.handle(IPC.appSettings, () => appSettings());
+  ipcMain.handle(IPC.setOpenAtLogin, (_e, on: unknown) => {
+    setOpenAtLogin(on === true);
+    return appSettings();
+  });
+  ipcMain.handle(IPC.setQuickAddHotkey, (_e, accelerator: unknown) => {
+    const next = typeof accelerator === 'string' ? accelerator.trim() : '';
+    try {
+      registerHotkey(next);
+    } catch (error) {
+      registerHotkey(readMainSettings().quickAddHotkey); // keep the old one working
+      throw error;
+    }
+    writeFileSync(settingsPath(), JSON.stringify({ quickAddHotkey: next }));
+    return appSettings();
+  });
   ipcMain.handle(IPC.gcalStatus, () => gcal.status());
   ipcMain.handle(IPC.gcalSignIn, () => gcal.signIn());
   ipcMain.handle(IPC.gcalSignOut, () => gcal.signOut());
@@ -174,9 +282,17 @@ if (!app.requestSingleInstanceLock()) {
     app.setAppUserModelId('com.supernovaria.intendwtr');
     registerIpc(new GoogleCalendar(app.getPath('userData'), (url) => shell.openExternal(url)));
     createWindows();
+    createTray();
+    try {
+      registerHotkey(readMainSettings().quickAddHotkey);
+    } catch {
+      // taken by another app: Settings shows it and lets Emily pick another
+    }
   });
   app.on('before-quit', () => {
     quitting = true;
   });
+  app.on('will-quit', () => globalShortcut.unregisterAll());
+  // Windows only hide on close, so this only happens on quit.
   app.on('window-all-closed', () => app.quit());
 }

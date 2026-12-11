@@ -2,13 +2,13 @@
 // @context, #tag, due:…), parsed by QuickAdd's parser. Each task goes to
 // Mindwtr right away with today as start date and the `today` tag, and joins
 // today's pick.
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { chipsFor, safeParse } from '../capture';
 import { useStore } from '../state/store';
 import { HighlightedField, type CompletionSource, type HighlightedFieldHandle } from './HighlightedField';
 import { PreviewChips } from './PreviewChips';
 
-export function QuickAddBox({ placeholder, compact }: { placeholder?: string; compact?: boolean }) {
+export function QuickAddBox({ placeholder, compact, autoFocus }: { placeholder?: string; compact?: boolean; autoFocus?: boolean }) {
   const projects = useStore((s) => s.projects);
   const areas = useStore((s) => s.areas);
   const tasks = useStore((s) => s.tasks);
@@ -19,6 +19,9 @@ export function QuickAddBox({ placeholder, compact }: { placeholder?: string; co
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState<string | null>(null);
   const field = useRef<HighlightedFieldHandle>(null);
+  useEffect(() => {
+    if (autoFocus) field.current?.focus();
+  }, [autoFocus]);
 
   const known = useMemo(() => {
     const contexts = new Set<string>();

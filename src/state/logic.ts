@@ -150,12 +150,14 @@ export function rollSkips(
   pick: string[],
   done: string[],
   openIds: Set<string>,
+  /** Days since that pick: days the app wasn't open count too. */
+  days = 1,
 ): Record<string, number> {
   const next = { ...skips };
   const doneSet = new Set(done);
   for (const id of pick) {
     if (doneSet.has(id)) delete next[id];
-    else if (openIds.has(id)) next[id] = (next[id] ?? 0) + 1;
+    else if (openIds.has(id)) next[id] = (next[id] ?? 0) + Math.max(1, days);
   }
   for (const id of Object.keys(next)) if (!openIds.has(id)) delete next[id];
   return next;
@@ -243,3 +245,30 @@ export function mergeSubset(list: string[], subset: string[]): string[] {
 }
 
 export { withTaskList } from '../shared/taskList';
+
+// ---- Day and sync rules ----
+
+/** The planning day starts at this hour, so working past midnight keeps today's pick. */
+export const DAY_STARTS_AT_HOUR = 4;
+
+/** Today's planning day: before 04:00 it is still yesterday. */
+export function planningDay(now: Date = new Date()): string {
+  return isoDate(new Date(now.getTime() - DAY_STARTS_AT_HOUR * 60 * 60 * 1000));
+}
+
+/** Whole days from one YYYY-MM-DD to a later one. */
+export function daysBetween(from: string, to: string): number {
+  const a = Date.UTC(+from.slice(0, 4), +from.slice(5, 7) - 1, +from.slice(8, 10));
+  const b = Date.UTC(+to.slice(0, 4), +to.slice(5, 7) - 1, +to.slice(8, 10));
+  return Math.round((b - a) / 86_400_000);
+}
+
+/**
+ * May the poll rebuild the pick from Mindwtr's `today` tags? Only in the one
+ * window that owns it, once the day has started, and never while this app's
+ * own pick changes haven't reached Mindwtr yet (a write running in either
+ * window, or changes made while Mindwtr was unreachable).
+ */
+export function mayReconcile(state: { owner: boolean; started: boolean; sameDay: boolean; unsynced: boolean; writing: boolean }): boolean {
+  return state.owner && state.started && state.sameDay && !state.unsynced && !state.writing;
+}

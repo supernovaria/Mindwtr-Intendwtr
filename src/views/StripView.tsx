@@ -1,7 +1,7 @@
 // The focus strip: a narrow always-on-top window. The current task big, with
 // its notes and checklist; the next tasks only if turned on in settings; the
 // calendar's now/next, dimmed; and quick add.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -9,6 +9,7 @@ import { useStore } from '../state/store';
 import { activePick, blockQueue, isoDate, type BlockQueue } from '../state/logic';
 import { formatTime, useCalendar } from '../calendar/events';
 import { switchTo } from '../backend/windows';
+import { bridge } from '../backend/transport';
 import { CalendarPanel, useCalendarShown, useCalendarSync } from '../components/CalendarPanel';
 import { ConnectionBanner } from '../components/ConnectionBanner';
 import { QuickAddBox } from '../components/QuickAddBox';
@@ -32,6 +33,12 @@ export function StripView() {
   const [showAll, setShowAll] = useState(false);
   const [adding, setAdding] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  useFitWindowHeight(stripRef, bodyRef, contentRef);
+  useEffect(() => bridge?.onQuickAdd(() => setAdding(true)), []);
   useCalendarSync();
   const calendarShown = useCalendarShown();
   const showNext = useSettings((s) => s.showNext);
@@ -54,7 +61,32 @@ export function StripView() {
   const queue = showAll ? rest : rest.slice(0, NEXT_SHOWN);
   const total = day.pick.length;
 
-  const doNow = (id: string) => void reorder([id, ...day.pick.filter((x) => x !== id)]);
+  const doNow = (id: string) => {
+    setSwitching(false);
+    void reorder([id, ...day.pick.filter((x) => x !== id)]);
+  };
+  const listOpen = (showNext || switching) && rest.length > 0;
+
+  // Keys: D done, S skip, A add (not while typing).
+  const keys = useRef({ done: () => {}, skip: () => {} });
+  keys.current = {
+    done: () => current && online && void complete(current.id),
+    skip: () => current && online && rest.length > 0 && void skip(current.id, focus.ids),
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.altKey || e.metaKey || el?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      const key = e.key.toLowerCase();
+      if (key === 'd') keys.current.done();
+      else if (key === 's') keys.current.skip();
+      else if (key === 'a') setAdding(true);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const onDragEnd = (event: DragEndEvent) => {
     const { active: a, over } = event;
     if (!over || a.id === over.id) return;
@@ -62,7 +94,7 @@ export function StripView() {
   };
 
   return (
-    <div className="strip card">
+    <div className="strip card" ref={stripRef}>
       <div className="titlebar">
         <span className="titlebar-title">
           Today <span className="muted">{day.done.length}/{total}</span>
@@ -73,9 +105,10 @@ export function StripView() {
         <button className="icon-button" title="Back to triage" aria-label="Back to triage" onClick={() => void switchTo('triage')}>⤢</button>
       </div>
       <ConnectionBanner />
-      <div className="strip-body">
+      <div className="strip-body" ref={bodyRef}>
+        <div className="strip-content" ref={contentRef}>
         {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
-        {adding && <QuickAddBox compact placeholder="Add for today…" />}
+        {adding && <QuickAddBox compact autoFocus placeholder="Add for today…" />}
         {current ? (
           <div className="now-card">
             <BlockLine queue={focus} title={(id) => events.find((e) => e.id === id)?.title ?? 'Work block'} />
@@ -84,10 +117,15 @@ export function StripView() {
             <TaskMeta task={current} projects={projects} areas={areas} today={today} />
             <TaskDetails task={current} canEdit={online} onToggle={(itemId) => void toggleChecklistItem(current.id, itemId)} />
             <div className="now-actions">
-              <button className="btn btn-primary" disabled={!online} onClick={() => void complete(current.id)}>✓ Done</button>
-              <button className="btn btn-muted" onClick={() => void skip(current.id, focus.ids)} disabled={!online || rest.length === 0} title="Move down one (passes over tasks you already skipped)">
+              <button className="btn btn-primary" disabled={!online} onClick={() => void complete(current.id)} title="Done (D)">✓ Done</button>
+              <button className="btn btn-muted" onClick={() => void skip(current.id, focus.ids)} disabled={!online || rest.length === 0} title="Move down one, passing over tasks you already skipped (S)">
                 Skip
               </button>
+              {!showNext && rest.length > 0 && (
+                <button className="btn btn-muted" aria-expanded={switching} onClick={() => setSwitching(!switching)} title="Pick another task to do now, or reorder">
+                  Switch
+                </button>
+              )}
             </div>
           </div>
         ) : (
@@ -96,9 +134,9 @@ export function StripView() {
             <button className="btn btn-muted" onClick={() => void switchTo('triage')}>Pick more tasks</button>
           </div>
         )}
-        {showNext && rest.length > 0 && (
+        {listOpen && (
           <div className="next-list">
-            <span className="section-label">Next</span>
+            <span className="section-label">{showNext ? 'Next' : 'Switch to'}</span>
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
               <SortableContext items={queue} strategy={verticalListSortingStrategy}>
                 {queue.map((id) => (
@@ -126,9 +164,49 @@ export function StripView() {
             <CalendarPanel compact />
           </div>
         )}
+        </div>
       </div>
     </div>
   );
+}
+
+/**
+ * Desktop: the strip window is exactly as tall as its content (up to the
+ * screen, then the body scrolls). The main process sets the height.
+ */
+function useFitWindowHeight(
+  strip: React.RefObject<HTMLDivElement | null>,
+  body: React.RefObject<HTMLDivElement | null>,
+  content: React.RefObject<HTMLDivElement | null>,
+) {
+  useEffect(() => {
+    if (!bridge) return;
+    const s = strip.current;
+    const b = body.current;
+    const c = content.current;
+    if (!s || !b || !c) return;
+    let last = 0;
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const style = getComputedStyle(b);
+        const bodyNeeds = c.offsetHeight + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+        const needed = Math.ceil(s.offsetHeight - b.offsetHeight + bodyNeeds);
+        if (Math.abs(needed - last) < 2) return;
+        last = needed;
+        bridge?.fitHeight(needed);
+      });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(c);
+    for (const child of Array.from(s.children)) observer.observe(child);
+    measure();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [strip, body, content]);
 }
 
 /** Time blocks: which block the strip is working through. */

@@ -3,8 +3,9 @@ import { useStore } from '../state/store';
 export function ConnectionBanner() {
   const connection = useStore((s) => s.connection);
   const error = useStore((s) => s.connectionError);
-  const writeError = useStore((s) => s.writeError);
-  const clear = useStore((s) => s.clearWriteError);
+  const errors = useStore((s) => s.errors);
+  const dismiss = useStore((s) => s.dismissError);
+  const unsynced = useStore((s) => s.day.started && s.day.unsynced && s.connection !== 'online');
   return (
     <>
       {connection === 'offline' && (
@@ -20,12 +21,17 @@ export function ConnectionBanner() {
           <span>Mindwtr isn't running, so this is a read-only view of your tasks. Open Mindwtr to tick off, add or pick tasks.</span>
         </div>
       )}
-      {writeError && (
-        <div className="banner banner-error" role="alert">
-          <span>{writeError}</span>
-          <button className="link-button" onClick={clear}>Dismiss</button>
+      {unsynced && (
+        <div className="banner banner-warning" role="status">
+          <span>Your changes to today's list will be saved to Mindwtr when it's back.</span>
         </div>
       )}
+      {errors.map((e) => (
+        <div key={e.id} className="banner banner-error" role="alert">
+          <span>{e.text}</span>
+          <button className="link-button" onClick={() => dismiss(e.id)}>Dismiss</button>
+        </div>
+      ))}
     </>
   );
 }

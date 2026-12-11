@@ -49,9 +49,20 @@ export interface GoogleEvent {
   end: string;
   allDay: boolean;
   recurring: boolean;
+  /** Made by you with no other guests: a work block, not a meeting. */
+  ownBlock: boolean;
 }
 
 export type WindowName = 'triage' | 'strip';
+
+export interface AppSettings {
+  /** Global shortcut that opens quick add (Electron accelerator), '' for none. */
+  quickAddHotkey: string;
+  /** Start with Windows. */
+  openAtLogin: boolean;
+  /** False with the Vite dev server (`npm run dev`), which won't be running at login. */
+  canOpenAtLogin: boolean;
+}
 
 export interface IntendwtrBridge {
   /** Which window this page is in. */
@@ -61,6 +72,16 @@ export interface IntendwtrBridge {
   focusLimit: () => Promise<number | null>;
   snapshot: () => Promise<Snapshot | null>;
   switchTo: (to: WindowName) => Promise<void>;
+  /** Strip: make the window exactly this tall (CSS px), within the screen. */
+  fitHeight: (height: number) => void;
+  /** Main asks the page to open quick add (global shortcut, tray). Returns an unsubscribe. */
+  onQuickAdd: (listener: () => void) => () => void;
+  app: {
+    settings: () => Promise<AppSettings>;
+    setOpenAtLogin: (on: boolean) => Promise<AppSettings>;
+    /** Registers the shortcut; throws if Windows or another app already has it. */
+    setQuickAddHotkey: (accelerator: string) => Promise<AppSettings>;
+  };
   gcal: {
     status: () => Promise<GoogleStatus>;
     signIn: () => Promise<void>;
@@ -81,6 +102,11 @@ export const IPC = {
   focusLimit: 'mindwtr:focus-limit',
   snapshot: 'mindwtr:snapshot',
   switchTo: 'window:switch-to',
+  fitHeight: 'window:fit-height',
+  quickAdd: 'app:quick-add',
+  appSettings: 'app:settings',
+  setOpenAtLogin: 'app:set-open-at-login',
+  setQuickAddHotkey: 'app:set-quick-add-hotkey',
   gcalStatus: 'gcal:status',
   gcalSignIn: 'gcal:sign-in',
   gcalSignOut: 'gcal:sign-out',

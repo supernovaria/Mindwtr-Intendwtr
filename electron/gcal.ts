@@ -3,7 +3,8 @@
 //
 // Files in the app's userData folder, never in the repo:
 //   credentials.json   the "Desktop app" OAuth client Emily downloads
-//   google-token.json  refresh + access token after signing in
+//   google-token.bin   refresh + access token after signing in, encrypted with
+//                      Windows DPAPI via Electron safeStorage
 //
 // Recurring events are listed with singleEvents=true, so every occurrence has
 // its own id; editing that id changes only that occurrence.
@@ -13,7 +14,9 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import type { GoogleCalendarInfo, GoogleEvent, GoogleStatus } from './bridge';
+import { safeStorage } from 'electron';
 import { withTaskList } from '../src/shared/taskList';
+import { checkSplit, checkTimes, isOwnBlock, type EventPeople } from '../src/shared/blockRules';
 
 const SCOPES = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly';
 const API = 'https://www.googleapis.com/calendar/v3';
@@ -45,11 +48,15 @@ export class GoogleCalendar {
     return join(this.dir, 'credentials.json');
   }
   private get tokenPath() {
+    return join(this.dir, 'google-token.bin');
+  }
+  /** Plain-text token file from before encryption; read once, then replaced. */
+  private get legacyTokenPath() {
     return join(this.dir, 'google-token.json');
   }
 
   status(): GoogleStatus {
-    return { hasCredentials: existsSync(this.credentialsPath), signedIn: existsSync(this.tokenPath), credentialsPath: this.credentialsPath };
+    return { hasCredentials: existsSync(this.credentialsPath), signedIn: existsSync(this.tokenPath) || existsSync(this.legacyTokenPath), credentialsPath: this.credentialsPath };
   }
 
   private client(): Client {
@@ -130,12 +137,14 @@ export class GoogleCalendar {
     if (!c?.client_id) throw new Error('That file has no OAuth client in it. Download the JSON of a "Desktop app" OAuth client.');
     mkdirSync(this.dir, { recursive: true });
     writeFileSync(this.credentialsPath, JSON.stringify(file, null, 2));
-    rmSync(this.tokenPath, { force: true }); // a sign-in belongs to the old client
+    rmSync(this.tokenPath, { force: true });
+    rmSync(this.legacyTokenPath, { force: true }); // a sign-in belongs to the old client
     return this.status();
   }
 
   signOut(): void {
     rmSync(this.tokenPath, { force: true });
+    rmSync(this.legacyTokenPath, { force: true });
   }
 
   private async tokenRequest(c: Client, form: Record<string, string>, oldRefresh?: string): Promise<Token> {
@@ -154,14 +163,23 @@ export class GoogleCalendar {
   }
 
   private saveToken(token: Token) {
+    if (!safeStorage.isEncryptionAvailable()) throw new Error("Can't store the Google sign-in securely on this computer");
     mkdirSync(this.dir, { recursive: true });
-    writeFileSync(this.tokenPath, JSON.stringify(token, null, 2));
+    writeFileSync(this.tokenPath, safeStorage.encryptString(JSON.stringify(token)));
+    rmSync(this.legacyTokenPath, { force: true });
+  }
+
+  private readToken(): Token {
+    if (existsSync(this.tokenPath)) return JSON.parse(safeStorage.decryptString(readFileSync(this.tokenPath)));
+    const legacy = JSON.parse(readFileSync(this.legacyTokenPath, 'utf8')) as Token;
+    this.saveToken(legacy); // encrypt it and remove the plain copy
+    return legacy;
   }
 
   private async accessToken(): Promise<string> {
     let token: Token;
     try {
-      token = JSON.parse(readFileSync(this.tokenPath, 'utf8'));
+      token = this.readToken();
     } catch {
       throw new Error('Not signed in to Google');
     }
@@ -200,7 +218,7 @@ export class GoogleCalendar {
   }
 
   async events(calendarIds: string[], from: string, to: string): Promise<GoogleEvent[]> {
-    type Item = { id: string; status?: string; summary?: string; recurringEventId?: string; start: { dateTime?: string; date?: string }; end: { dateTime?: string; date?: string } };
+    type Item = EventPeople & { id: string; status?: string; summary?: string; recurringEventId?: string; start: { dateTime?: string; date?: string }; end: { dateTime?: string; date?: string } };
     const out: GoogleEvent[] = [];
     for (const id of calendarIds) {
       const q = new URLSearchParams({ singleEvents: 'true', orderBy: 'startTime', timeMin: from, timeMax: to, maxResults: '100' });
@@ -215,6 +233,7 @@ export class GoogleCalendar {
           end: e.end.dateTime ?? e.end.date ?? '',
           allDay: Boolean(e.start.date),
           recurring: Boolean(e.recurringEventId),
+          ownBlock: isOwnBlock(e),
         });
       }
     }
@@ -239,6 +258,10 @@ export class GoogleCalendar {
     if (change.title) body.summary = change.title;
     if (change.start) body.start = { dateTime: change.start };
     if (change.end) body.end = { dateTime: change.end };
+    if (change.start || change.end) {
+      const current = await this.call<{ start: { dateTime?: string }; end: { dateTime?: string } }>('GET', this.eventUrl(calendarId, eventId));
+      checkTimes(new Date(change.start ?? current.start.dateTime ?? ''), new Date(change.end ?? current.end.dateTime ?? ''));
+    }
     await this.call('PATCH', this.eventUrl(calendarId, eventId), body);
   }
 
@@ -248,8 +271,10 @@ export class GoogleCalendar {
    * this occurrence is shortened, and the copy is a one-off event.
    */
   async split(calendarId: string, eventId: string, at: string): Promise<void> {
-    type Ev = Record<string, unknown> & { start: { timeZone?: string }; end: { timeZone?: string; dateTime?: string } };
+    type Ev = Record<string, unknown> & { start: { timeZone?: string; dateTime?: string }; end: { timeZone?: string; dateTime?: string } };
     const original = await this.call<Ev>('GET', this.eventUrl(calendarId, eventId));
+    if (!original.start.dateTime || !original.end.dateTime) throw new Error("All-day events can't be split");
+    checkSplit(new Date(original.start.dateTime), new Date(original.end.dateTime), new Date(at));
     const atTime = (tz?: string) => ({ dateTime: at, ...(tz ? { timeZone: tz } : {}) });
     const copy: Record<string, unknown> = {};
     for (const key of ['summary', 'description', 'colorId', 'location', 'transparency', 'visibility']) {
@@ -257,7 +282,9 @@ export class GoogleCalendar {
     }
     copy.start = atTime(original.start.timeZone);
     copy.end = original.end;
-    await this.call('PATCH', this.eventUrl(calendarId, eventId), { end: atTime(original.end.timeZone) });
+    // Second half first: if that fails, nothing has changed. Shortening the
+    // original only after the copy exists means a failure can't lose time.
     await this.call('POST', `${API}/calendars/${encodeURIComponent(calendarId)}/events`, copy);
+    await this.call('PATCH', this.eventUrl(calendarId, eventId), { end: atTime(original.end.timeZone) });
   }
 }

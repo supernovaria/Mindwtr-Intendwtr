@@ -14,7 +14,7 @@ export interface CalEvent {
   end: Date;
   allDay: boolean;
   color?: string;
-  /** Only work blocks (events on an editable calendar) can be moved/renamed/split. */
+  /** Only work blocks (your own timed events with no other guests, on a calendar you can write to) can be moved/renamed/split or hold tasks. */
   editable: boolean;
 }
 
@@ -58,13 +58,13 @@ export function createStubProvider(): CalendarProvider {
     },
     async update(id, change) {
       const e = { ...find(id), ...change };
-      if (e.end <= e.start) throw new Error('End must be after start');
+      checkTimes(e.start, e.end);
       events = events.map((x) => (x.id === id ? e : x));
       return e;
     },
     async split(id, when) {
       const e = find(id);
-      if (when <= e.start || when >= e.end) throw new Error('Split time must be inside the block');
+      checkSplit(e.start, e.end, when);
       const first = { ...e, end: when };
       const second = { ...e, id: `${e.id}-s${++n}`, start: when };
       events = events.flatMap((x) => (x.id === id ? [first, second] : [x]));
@@ -79,10 +79,20 @@ export function createStubProvider(): CalendarProvider {
 
 import type { GoogleCalendarInfo, GoogleEvent, GoogleStatus } from '../../electron/bridge';
 import { bridge } from '../backend/transport';
+import { checkSplit, checkTimes } from '../shared/blockRules';
 
 export type { GoogleCalendarInfo, GoogleStatus };
 
 const CALENDARS_KEY = 'intendwtr.calendars';
+/** Bumped after any calendar change, so the other window reloads at once. */
+export const CALENDAR_CHANGED_KEY = 'intendwtr.calendar-changed';
+function announce() {
+  try {
+    localStorage.setItem(CALENDAR_CHANGED_KEY, String(Date.now()));
+  } catch {
+    // only a hint for the other window
+  }
+}
 
 function message(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error);
@@ -112,7 +122,8 @@ export function createGoogleProvider(calendars: GoogleCalendarInfo[], chosen: st
       end: date(raw.end),
       allDay: raw.allDay,
       color: cal?.color,
-      editable: Boolean(cal?.writable) && !raw.allDay,
+      // Work blocks only: your own events, not meetings with others, even on a calendar you can write to.
+      editable: Boolean(cal?.writable) && !raw.allDay && raw.ownBlock,
     };
   };
   return {
@@ -186,7 +197,10 @@ export const useCalendar = create<CalendarState>((set, get) => ({
     try {
       const google = await gcal().status();
       set({ google });
-      if (!google.signedIn) return;
+      if (!google.signedIn) {
+        set({ provider: null, events: [], calendars: [] });
+        return;
+      }
       const calendars = await gcal().calendars();
       const chosen = (readChosen() ?? calendars.filter((c) => c.primary).map((c) => c.id)).filter((id) => calendars.some((c) => c.id === id));
       set({ calendars, chosen, provider: createGoogleProvider(calendars, chosen) });
@@ -200,6 +214,7 @@ export const useCalendar = create<CalendarState>((set, get) => ({
       set({ error: null });
       await gcal().signIn();
       await get().init();
+      announce();
     } catch (error) {
       set({ error: message(error) });
     }
@@ -208,7 +223,10 @@ export const useCalendar = create<CalendarState>((set, get) => ({
     try {
       set({ error: null });
       const google = await gcal().importCredentials();
-      if (google) set({ google, provider: null, calendars: [], events: [] });
+      if (google) {
+        set({ google, provider: null, calendars: [], events: [] });
+        announce();
+      }
     } catch (error) {
       set({ error: message(error) });
     }
@@ -216,6 +234,7 @@ export const useCalendar = create<CalendarState>((set, get) => ({
   async signOut() {
     await gcal().signOut();
     set({ provider: null, events: [], calendars: [], google: get().google && { ...get().google!, signedIn: false } });
+    announce();
   },
   async setChosen(ids) {
     localStorage.setItem(CALENDARS_KEY, JSON.stringify(ids));
@@ -235,6 +254,7 @@ export const useCalendar = create<CalendarState>((set, get) => ({
     try {
       await get().provider?.update(id, change);
       await get().load();
+      announce();
     } catch (error) {
       set({ error: message(error) });
     }
@@ -243,6 +263,7 @@ export const useCalendar = create<CalendarState>((set, get) => ({
     try {
       await get().provider?.split(id, when);
       await get().load();
+      announce();
     } catch (error) {
       set({ error: message(error) });
     }

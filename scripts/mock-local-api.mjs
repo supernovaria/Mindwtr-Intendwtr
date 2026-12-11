@@ -213,6 +213,12 @@ const server = createServer((req, res) => {
         log(201, `  ${raw}`);
         return send(res, 201, taskResponse(t), etagOf(version(t)));
       }
+      if (method === 'DELETE' && parts[0] === 'projects' && parts.length === 2) {
+        const i = projects.findIndex((p) => p.id === parts[1]);
+        if (i < 0) return send(res, 404, { error: 'Project not found' });
+        projects.splice(i, 1);
+        return send(res, 200, { ok: true });
+      }
       if (method === 'POST' && url.pathname === '/projects') {
         const b = body();
         const title = typeof b.title === 'string' ? b.title.trim() : '';

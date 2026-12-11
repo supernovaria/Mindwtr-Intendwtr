@@ -4,9 +4,13 @@ import { bridge } from './transport';
 
 export type Layout = 'triage' | 'strip';
 
-export async function currentLayout(): Promise<Layout> {
+export function layoutNow(): Layout {
   if (bridge) return bridge.window;
   return location.hash === '#strip' ? 'strip' : 'triage';
+}
+
+export async function currentLayout(): Promise<Layout> {
+  return layoutNow();
 }
 
 export async function switchTo(layout: Layout): Promise<void> {

@@ -291,8 +291,8 @@ function PickColumn() {
   };
 
   const start = async () => {
-    await startDay();
-    if (!useStore.getState().writeError) void switchTo('strip');
+    const ok = await startDay();
+    if (ok) void switchTo('strip');
   };
 
   return (
