@@ -1,0 +1,17 @@
+# Secrets — never commit
+credentials.json
+token.json
+*.secret*
+.env
+.env.*
+
+# Build / deps
+node_modules/
+out/
+dist/
+release/
+build/
+
+# Local
+.claude/settings.local.json
+*.log
