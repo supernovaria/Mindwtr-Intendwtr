@@ -1,0 +1,275 @@
+// Morning triage, full screen: candidates on the left (due today, due this
+// week, then everything by area and project), today's ordered pick in the
+// middle, today's calendar on the right.
+import React, { useMemo, useState } from 'react';
+import { DndContext, PointerSensor, KeyboardSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { useStore } from '../state/store';
+import { dueBucket, isAvailable, isoDate, SKIP_PROMPT_THRESHOLD } from '../state/logic';
+import type { Area, Project, Task } from '../types';
+import { QuickAddBox } from '../components/QuickAddBox';
+import { CalendarPanel } from '../components/CalendarPanel';
+import { ConnectionBanner } from '../components/ConnectionBanner';
+import { TaskMeta } from '../components/TaskMeta';
+import { switchTo } from '../backend/windows';
+
+const BROWSE_STATUSES = new Set(['next', 'inbox', 'waiting']);
+
+export function TriageView() {
+  const tasks = useStore((s) => s.tasks);
+  const projects = useStore((s) => s.projects);
+  const areas = useStore((s) => s.areas);
+  const day = useStore((s) => s.day);
+  const skips = useStore((s) => s.skips);
+  const togglePick = useStore((s) => s.togglePick);
+  const keepSkipped = useStore((s) => s.keepSkipped);
+  const moveToSomeday = useStore((s) => s.moveToSomeday);
+  const [weekOpen, setWeekOpen] = useState(true);
+  const [query, setQuery] = useState('');
+
+  const today = isoDate(new Date());
+  const picked = useMemo(() => new Set(day.pick), [day.pick]);
+  const visible = useMemo(() => tasks.filter((t) => t.status !== 'reference'), [tasks]);
+
+  const dueToday = visible.filter((t) => {
+    const b = dueBucket(t, today);
+    return b === 'today' || b === 'overdue';
+  });
+  const dueWeek = visible.filter((t) => dueBucket(t, today) === 'week');
+  dueToday.sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
+  dueWeek.sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
+  const askAbout = visible.filter((t) => (skips[t.id] ?? 0) >= SKIP_PROMPT_THRESHOLD && t.status !== 'someday');
+
+  const q = query.trim().toLowerCase();
+  const browse = visible.filter(
+    (t) => BROWSE_STATUSES.has(t.status) && isAvailable(t, today) && (!q || t.title.toLowerCase().includes(q)),
+  );
+
+  const row = (t: Task) => (
+    <CandidateRow key={t.id} task={t} picked={picked.has(t.id)} onToggle={() => togglePick(t.id)} projects={projects} areas={areas} today={today} />
+  );
+
+  return (
+    <div className="triage">
+      <header className="triage-header">
+        <div>
+          <h1>What do you want to do today?</h1>
+          <p className="muted">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        </div>
+        <div className="header-actions">
+          <button className="btn btn-muted" onClick={() => void switchTo('strip')} disabled={!day.started}>
+            Focus strip →
+          </button>
+        </div>
+      </header>
+      <ConnectionBanner />
+      <div className="triage-grid">
+        <section className="column candidates" aria-label="Tasks to choose from">
+          {askAbout.length > 0 && (
+            <div className="group ask-group">
+              <h2>Still want these?</h2>
+              {askAbout.map((t) => (
+                <div className="ask-row" key={t.id}>
+                  <span className="task-title">{t.title}</span>
+                  <span className="muted small">Picked {skips[t.id]} days without getting to it. Still want this, or move it to someday?</span>
+                  <div className="ask-actions">
+                    <button className="btn btn-muted btn-sm" onClick={() => keepSkipped(t.id)}>Keep</button>
+                    <button className="btn btn-muted btn-sm" onClick={() => void moveToSomeday(t.id)}>Move to someday</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="group">
+            <h2>Due today {dueToday.length > 0 && <span className="count">{dueToday.length}</span>}</h2>
+            {dueToday.length ? dueToday.map(row) : <p className="muted small empty">Nothing due today.</p>}
+          </div>
+          <div className="group">
+            <button className="group-toggle" aria-expanded={weekOpen} onClick={() => setWeekOpen(!weekOpen)}>
+              <span className="disclosure-caret">▶</span> Due this week {dueWeek.length > 0 && <span className="count">{dueWeek.length}</span>}
+            </button>
+            {weekOpen && (dueWeek.length ? dueWeek.map(row) : <p className="muted small empty">Nothing else due this week.</p>)}
+          </div>
+          <div className="group">
+            <div className="browse-head">
+              <h2>All tasks</h2>
+              <input className="text-input search" placeholder="Filter…" value={query} onChange={(e) => setQuery(e.target.value)} />
+            </div>
+            <BrowseTree tasks={browse} projects={projects} areas={areas} renderRow={row} forceOpen={Boolean(q)} />
+          </div>
+        </section>
+        <PickColumn />
+        <section className="column calendar-column" aria-label="Today's calendar">
+          <CalendarPanel editable />
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function CandidateRow({ task, picked, onToggle, projects, areas, today }: {
+  task: Task; picked: boolean; onToggle: () => void; projects: Project[]; areas: Area[]; today: string;
+}) {
+  return (
+    <button className={`candidate${picked ? ' picked' : ''}`} onClick={onToggle} aria-pressed={picked}>
+      <span className="pick-mark" aria-hidden>{picked ? '✓' : '+'}</span>
+      <span className="candidate-body">
+        <span className="task-title">{task.title}</span>
+        <TaskMeta task={task} projects={projects} areas={areas} today={today} />
+      </span>
+    </button>
+  );
+}
+
+function BrowseTree({ tasks, projects, areas, renderRow, forceOpen }: {
+  tasks: Task[]; projects: Project[]; areas: Area[]; renderRow: (t: Task) => React.ReactElement; forceOpen: boolean;
+}) {
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const projectById = new Map(projects.map((p) => [p.id, p]));
+  const areaOf = (t: Task) => (t.projectId ? projectById.get(t.projectId)?.areaId : undefined) ?? t.areaId ?? '';
+  const groups = [...areas.map((a) => ({ id: a.id, name: a.name, color: a.color })), { id: '', name: 'No area', color: undefined }];
+
+  return (
+    <div className="tree">
+      {groups.map((area) => {
+        const inArea = tasks.filter((t) => areaOf(t) === area.id);
+        if (!inArea.length) return null;
+        const key = `a:${area.id}`;
+        const isOpen = forceOpen || (open[key] ?? false);
+        const byProject = new Map<string, Task[]>();
+        for (const t of inArea) {
+          const k = t.projectId && projectById.has(t.projectId) ? t.projectId : '';
+          byProject.set(k, [...(byProject.get(k) ?? []), t]);
+        }
+        const projectIds = [...byProject.keys()].sort((a, b) =>
+          a === '' ? 1 : b === '' ? -1 : (projectById.get(a)?.order ?? 0) - (projectById.get(b)?.order ?? 0),
+        );
+        return (
+          <div key={key} className="tree-area">
+            <button className="group-toggle" aria-expanded={isOpen} onClick={() => setOpen({ ...open, [key]: !isOpen })}>
+              <span className="disclosure-caret">▶</span>
+              {area.color && <span className="dot" style={{ background: area.color }} />}
+              {area.name} <span className="count">{inArea.length}</span>
+            </button>
+            {isOpen &&
+              projectIds.map((pid) => {
+                const list = byProject.get(pid) ?? [];
+                const pkey = `p:${area.id}:${pid}`;
+                const pOpen = forceOpen || (open[pkey] ?? true);
+                return (
+                  <div key={pkey} className="tree-project">
+                    <button className="group-toggle sub" aria-expanded={pOpen} onClick={() => setOpen({ ...open, [pkey]: !pOpen })}>
+                      <span className="disclosure-caret">▶</span>
+                      {pid ? projectById.get(pid)?.title : 'Loose tasks'} <span className="count">{list.length}</span>
+                    </button>
+                    {pOpen && list.map(renderRow)}
+                  </div>
+                );
+              })}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function PickColumn() {
+  const tasks = useStore((s) => s.tasks);
+  const projects = useStore((s) => s.projects);
+  const areas = useStore((s) => s.areas);
+  const day = useStore((s) => s.day);
+  const reorder = useStore((s) => s.reorder);
+  const removeFromPick = useStore((s) => s.removeFromPick);
+  const startDay = useStore((s) => s.startDay);
+  const busy = useStore((s) => s.busy);
+  const online = useStore((s) => s.connection === 'online');
+  const completedTitles = useStore((s) => s.completedTitles);
+  const [finishing, setFinishing] = useState(false);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const today = isoDate(new Date());
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const done = new Set(day.done);
+  const active = day.pick.filter((id) => !done.has(id));
+
+  const onDragEnd = (event: DragEndEvent) => {
+    const { active: a, over } = event;
+    if (!over || a.id === over.id) return;
+    const from = day.pick.indexOf(String(a.id));
+    const to = day.pick.indexOf(String(over.id));
+    void reorder(arrayMove(day.pick, from, to));
+  };
+
+  const start = async () => {
+    await startDay();
+    setFinishing(false);
+    if (!useStore.getState().writeError) void switchTo('strip');
+  };
+
+  return (
+    <section className="column pick-column" aria-label="Today's pick">
+      <h2>Today <span className="count">{active.length}</span></h2>
+      {day.pick.length === 0 && <p className="muted small empty">Click tasks on the left to pick them. Drag to put them in order.</p>}
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <SortableContext items={active} strategy={verticalListSortingStrategy}>
+          <ol className="pick-list">
+            {active.map((id, i) => {
+              const task = byId.get(id);
+              return (
+                <SortablePick key={id} id={id} index={i}>
+                  <span className="pick-body">
+                    <span className="task-title">{task?.title ?? '(not found in Mindwtr)'}</span>
+                    {task && <TaskMeta task={task} projects={projects} areas={areas} today={today} />}
+                  </span>
+                  <button className="icon-button" aria-label="Remove from today" title="Remove from today" onClick={() => void removeFromPick(id)}>×</button>
+                </SortablePick>
+              );
+            })}
+          </ol>
+        </SortableContext>
+      </DndContext>
+      {day.done.length > 0 && (
+        <ul className="done-list">
+          {day.done.map((id) => (
+            <li key={id}>✓ {byId.get(id)?.title ?? completedTitles[id] ?? 'Done'}</li>
+          ))}
+        </ul>
+      )}
+      {!finishing ? (
+        <div className="pick-footer">
+          <button className="btn btn-primary btn-block" disabled={!online || day.pick.length === 0} onClick={() => setFinishing(true)}>
+            {day.started ? 'Update today' : 'Start my day'}
+          </button>
+        </div>
+      ) : (
+        <div className="finish-step">
+          <h3>Anything else you want to add?</h3>
+          <p className="muted small">New tasks go to Mindwtr with today as start date, and join the pick.</p>
+          <QuickAddBox placeholder="e.g. Tidy the room @home" />
+          <div className="actions">
+            <button className="btn btn-muted" onClick={() => setFinishing(false)}>Back</button>
+            <button className="btn btn-primary" disabled={busy} onClick={() => void start()}>
+              {busy ? 'Saving to Mindwtr…' : day.started ? 'Save' : 'No, start my day'}
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function SortablePick({ id, index, children }: { id: string; index: number; children: React.ReactNode }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  return (
+    <li
+      ref={setNodeRef}
+      className={`pick-item${index === 0 ? ' first' : ''}${isDragging ? ' dragging' : ''}`}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      {...attributes}
+      {...listeners}
+    >
+      <span className="pick-index">{index + 1}</span>
+      {children}
+    </li>
+  );
+}
