@@ -208,7 +208,6 @@ function PickColumn() {
   const startDay = useStore((s) => s.startDay);
   const busy = useStore((s) => s.busy);
   const online = useStore((s) => s.connection === 'online');
-  const [finishing, setFinishing] = useState(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const today = isoDate(new Date());
   const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -225,7 +224,6 @@ function PickColumn() {
 
   const start = async () => {
     await startDay();
-    setFinishing(false);
     if (!useStore.getState().writeError) void switchTo('strip');
   };
 
@@ -258,25 +256,14 @@ function PickColumn() {
           ))}
         </ul>
       )}
-      {!finishing ? (
-        <div className="pick-footer">
-          <button className="btn btn-primary btn-block" disabled={!online || day.pick.length === 0} onClick={() => setFinishing(true)}>
-            {day.started ? 'Update today' : 'Start my day'}
-          </button>
+      <div className="pick-footer">
+        <div className="pick-add" title="New tasks go to Mindwtr with today as start date, and join the pick.">
+          <QuickAddBox placeholder="Add a task for today, e.g. Tidy the room @home" />
         </div>
-      ) : (
-        <div className="finish-step">
-          <h3>Anything else you want to add?</h3>
-          <p className="muted small">New tasks go to Mindwtr with today as start date, and join the pick.</p>
-          <QuickAddBox placeholder="e.g. Tidy the room @home" />
-          <div className="actions">
-            <button className="btn btn-muted" onClick={() => setFinishing(false)}>Back</button>
-            <button className="btn btn-primary" disabled={busy} onClick={() => void start()}>
-              {busy ? 'Saving to Mindwtr…' : day.started ? 'Save' : 'No, start my day'}
-            </button>
-          </div>
-        </div>
-      )}
+        <button className="btn btn-primary btn-block" disabled={!online || busy || day.pick.length === 0} onClick={() => void start()}>
+          {busy ? 'Saving to Mindwtr…' : day.started ? 'Update today' : 'Start my day'}
+        </button>
+      </div>
     </section>
   );
 }

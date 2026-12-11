@@ -82,7 +82,9 @@ function createWindows() {
     minHeight: 220,
     title: 'Intendwtr focus',
     frame: false,
-    transparent: true,
+    // Opaque on purpose: transparent frameless windows on Windows can stop
+    // painting after minimize/restore and turn invisible.
+    backgroundColor: '#ffffff',
     alwaysOnTop: true,
     show: false,
     resizable: true,

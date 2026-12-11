@@ -145,6 +145,10 @@ html.web.layout-strip #root { width: 340px; margin: 4vh auto 0; }
 
 .strip { display: flex; flex-direction: column; height: calc(100vh - 12px); overflow: hidden; }
 html.web .strip { height: auto; }
+/* Desktop: the strip window itself is the card (opaque window, no margin or shadow). */
+html.layout-strip:not(.web), html.layout-strip:not(.web) body { background: var(--card); }
+html.layout-strip:not(.web) body { padding: 0; }
+html.layout-strip:not(.web) .strip { height: 100vh; border: 0; border-radius: 0; box-shadow: none; }
 .strip .titlebar { padding: 6px 6px 6px 14px; }
 .strip > .banner { margin: 8px 10px 0; }
 .strip-body { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px 14px; overflow-y: auto; flex: 1; }
@@ -223,3 +227,4 @@ html.web .strip { height: auto; }
 .strip .now-card { flex: 1 1 auto; min-height: 0; }
 .strip .task-details { flex: 1 1 auto; min-height: 0; }
 .strip .task-description { flex: 1 1 auto; min-height: 60px; max-height: none; }
+.pick-footer { display: flex; flex-direction: column; gap: 8px; }
