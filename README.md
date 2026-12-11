@@ -42,7 +42,7 @@ npm run typecheck
 
 ## Google Calendar
 
-Put the OAuth client file as `credentials.json` in `%APPDATA%\\intendwtr\\` (the app shows the exact path), restart, and click **Connect Google Calendar** in triage. Then choose which calendars count.
+Put the OAuth client file as `credentials.json` in `%APPDATA%\intendwtr\` (the app shows the exact path), restart, and click **Connect Google Calendar** in triage. Then choose which calendars count.
 
 ## Installer
 
