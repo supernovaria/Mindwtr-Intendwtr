@@ -1,4 +1,4 @@
-// Typed client for Mindwtr's Local API v2 (apps/desktop/src-tauri/src/local_api.rs).
+// Typed client for Mindwtr's Local API v2 (Mindwtr's apps/desktop/src-tauri/src/local_api.rs).
 //
 // Concurrency rules followed here:
 // - Every task in a list or single response carries a version ("sha256-…").

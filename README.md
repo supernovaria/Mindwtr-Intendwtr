@@ -6,11 +6,13 @@ See `project-description.md` (product spec) and `docs/decisions.md` (settled dec
 
 ## Run
 
-Needs Node 20+, Rust (rustup), and on Windows the MSVC C++ Build Tools. WebView2 ships with Windows 11.
+Electron app (React + TypeScript). Needs Node 20+.
+
+Electron is pinned to 45.0.0 on purpose: Smart App Control on Windows blocks Electron builds it doesn't know yet (see docs/decisions.md, D10).
 
 ```powershell
 npm install
-npm run dev          # Tauri app, talks to your running Mindwtr
+npm run dev          # desktop app, talks to your running Mindwtr
 ```
 
 Mindwtr must be running with **Settings → Advanced → Enable local API server** turned on. Intendwtr finds the port and token in Mindwtr's own config, so there is nothing to set up.
@@ -18,8 +20,7 @@ Mindwtr must be running with **Settings → Advanced → Enable local API server
 ### Against the mock (no real data touched)
 
 ```powershell
-npm run mock-api                                                # terminal 1: fake Mindwtr on :3457
-$env:INTENDWTR_API_PORT=3457; $env:INTENDWTR_API_TOKEN='dev-token'; npm run dev   # terminal 2
+npm run dev:mock     # fake Mindwtr on :3457 + the desktop app with its own profile
 ```
 
 Or just the UI in a browser: `npm run mock-api` and `npm run dev:web`, then open http://localhost:1420 (triage) or http://localhost:1420/#strip (strip).
@@ -29,7 +30,6 @@ Or just the UI in a browser: `npm run mock-api` and `npm run dev:web`, then open
 ```powershell
 npm test             # parser + sync rules
 npm run typecheck
-cd src-tauri; cargo test
 ```
 
 ## How it talks to Mindwtr
@@ -38,7 +38,17 @@ cd src-tauri; cargo test
 - Edits send the task's version as `If-Match`; a stale version is rejected by Mindwtr and re-read, never overwritten.
 - Creates send an `Idempotency-Key`, so a retry can't make a duplicate.
 - The task list is polled every 4 s with `If-None-Match` (cheap 304 when nothing changed).
-- Never writes `data.json`, the SQLite store or Dropbox. The focus limit is read from Mindwtr's settings, read-only.
+- Never writes `data.json`, the SQLite store or Dropbox. The focus limit and the read-only fallback (Mindwtr closed) come from the `data.json` mirror, read only.
+
+## Google Calendar
+
+Put the OAuth client file as `credentials.json` in `%APPDATA%\\intendwtr\\` (the app shows the exact path), restart, and click **Connect Google Calendar** in triage. Then choose which calendars count.
+
+## Installer
+
+```powershell
+npm run dist         # release/Intendwtr-Setup-0.1.0.exe
+```
 
 ## License
 

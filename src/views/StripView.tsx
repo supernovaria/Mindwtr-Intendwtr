@@ -43,11 +43,11 @@ export function StripView() {
 
   return (
     <div className="strip card">
-      <div className="titlebar" data-tauri-drag-region>
-        <span className="titlebar-title" data-tauri-drag-region>
+      <div className="titlebar">
+        <span className="titlebar-title">
           Today <span className="muted">{day.done.length}/{total}</span>
         </span>
-        <span className="titlebar-spacer" data-tauri-drag-region />
+        <span className="titlebar-spacer" />
         <button className="icon-button" title="Quick add" aria-label="Quick add" aria-expanded={adding} onClick={() => setAdding(!adding)}>＋</button>
         <button className="icon-button" title="Back to triage" aria-label="Back to triage" onClick={() => void switchTo('triage')}>⤢</button>
       </div>

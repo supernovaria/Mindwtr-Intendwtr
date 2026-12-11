@@ -67,35 +67,26 @@ export function createStubProvider(): CalendarProvider {
   };
 }
 
-export interface GoogleCalendarInfo {
-  id: string;
-  name: string;
-  color?: string;
-  primary: boolean;
-  writable: boolean;
-}
+import type { GoogleCalendarInfo, GoogleEvent, GoogleStatus } from '../../electron/bridge';
+import { bridge } from '../backend/transport';
 
-export interface GoogleStatus {
-  hasCredentials: boolean;
-  signedIn: boolean;
-  credentialsPath: string;
-}
+export type { GoogleCalendarInfo, GoogleStatus };
 
 const CALENDARS_KEY = 'intendwtr.calendars';
 
-async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  const core = await import('@tauri-apps/api/core');
-  return core.invoke<T>(cmd, args);
+function gcal() {
+  if (!bridge) throw new Error('Google Calendar works in the desktop app only');
+  return bridge.gcal;
 }
 
-/** Google Calendar through the Rust side. Ids are "calendarId|eventId". */
+/** Google Calendar through the main process. Ids are "calendarId|eventId". */
 export function createGoogleProvider(calendars: GoogleCalendarInfo[], chosen: string[]): CalendarProvider {
   const byId = new Map(calendars.map((c) => [c.id, c]));
   const split = (id: string) => {
     const i = id.indexOf('|');
     return { calendarId: id.slice(0, i), eventId: id.slice(i + 1) };
   };
-  const toEvent = (raw: { id: string; calendarId: string; title: string; start: string; end: string; allDay: boolean }): CalEvent => {
+  const toEvent = (raw: GoogleEvent): CalEvent => {
     const cal = byId.get(raw.calendarId);
     const date = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T00:00:00`) : new Date(v));
     return {
@@ -116,28 +107,18 @@ export function createGoogleProvider(calendars: GoogleCalendarInfo[], chosen: st
       from.setHours(0, 0, 0, 0);
       const to = new Date(from);
       to.setDate(to.getDate() + 1);
-      const raw = await invoke<Parameters<typeof toEvent>[0][]>('gcal_events', {
-        calendarIds: chosen,
-        from: from.toISOString(),
-        to: to.toISOString(),
-      });
+      const raw = await gcal().events(chosen, from.toISOString(), to.toISOString());
       return raw.map(toEvent).sort((a, b) => a.start.getTime() - b.start.getTime());
     },
     async update(id, change) {
       const { calendarId, eventId } = split(id);
-      const raw = await invoke<{ id: string; summary?: string }>('gcal_update', {
-        calendarId,
-        eventId,
-        title: change.title ?? null,
-        start: change.start?.toISOString() ?? null,
-        end: change.end?.toISOString() ?? null,
-      });
-      return { id: raw.id } as unknown as CalEvent;
+      await gcal().update(calendarId, eventId, { title: change.title, start: change.start?.toISOString(), end: change.end?.toISOString() });
+      return { id } as CalEvent; // the caller reloads the list
     },
     async split(id, at) {
       const { calendarId, eventId } = split(id);
-      await invoke('gcal_split', { calendarId, eventId, at: at.toISOString() });
-      return [] as unknown as [CalEvent, CalEvent];
+      await gcal().split(calendarId, eventId, at.toISOString());
+      return [] as unknown as [CalEvent, CalEvent]; // the caller reloads the list
     },
   };
 }
@@ -176,12 +157,12 @@ export const useCalendar = create<CalendarState>((set, get) => ({
   calendars: [],
   chosen: readChosen() ?? [],
   async init() {
-    if (!('__TAURI_INTERNALS__' in window)) return;
+    if (!bridge) return;
     try {
-      const google = await invoke<GoogleStatus>('gcal_status');
+      const google = await gcal().status();
       set({ google });
       if (!google.signedIn) return;
-      const calendars = await invoke<GoogleCalendarInfo[]>('gcal_calendars');
+      const calendars = await gcal().calendars();
       const chosen = (readChosen() ?? calendars.filter((c) => c.primary).map((c) => c.id)).filter((id) => calendars.some((c) => c.id === id));
       set({ calendars, chosen, provider: createGoogleProvider(calendars, chosen) });
       await get().load();
@@ -192,14 +173,14 @@ export const useCalendar = create<CalendarState>((set, get) => ({
   async signIn() {
     try {
       set({ error: null });
-      await invoke('gcal_sign_in');
+      await gcal().signIn();
       await get().init();
     } catch (error) {
       set({ error: String(error) });
     }
   },
   async signOut() {
-    await invoke('gcal_sign_out');
+    await gcal().signOut();
     set({ provider: createStubProvider(), calendars: [], google: get().google && { ...get().google!, signedIn: false } });
     await get().load();
   },

@@ -1,51 +1,25 @@
 // How requests reach Mindwtr's Local API.
-// - In the Tauri app: through the Rust command `mindwtr_request`, which finds
-//   the port and bearer token in Mindwtr's config. The token never reaches the page,
-//   and the Local API sends no CORS headers, so browser fetch would fail anyway.
+// - In the desktop app: through the Electron main process (window.intendwtr),
+//   which finds the port and bearer token in Mindwtr's config. The token never
+//   reaches the page, and the Local API sends no CORS headers anyway.
 // - In a browser tab (`npm run dev:web`): through Vite's /mindwtr proxy, which
 //   adds the token (mock API by default).
+import type { ConnectionInfo, IntendwtrBridge, RawRequest, RawResponse, Snapshot } from '../../electron/bridge';
 
-export interface RawResponse {
-  status: number;
-  etag: string | null;
-  body: unknown;
-}
+export type { ConnectionInfo, RawRequest, RawResponse };
 
-export interface RawRequest {
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
-  path: string;
-  body?: unknown;
-  headers?: Record<string, string>;
-}
-
-export interface ConnectionInfo {
-  port: number;
-  tokenFound: boolean;
-  enabledInConfig: boolean | null;
-  configDir: string | null;
-}
-
-export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+export const bridge: IntendwtrBridge | undefined = (globalThis as { intendwtr?: IntendwtrBridge }).intendwtr;
+export const isDesktop = Boolean(bridge);
 
 /** Thrown when the API can't be reached at all (Mindwtr closed, API off, no token). */
 export class UnreachableError extends Error {}
 
-async function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  const { invoke } = await import('@tauri-apps/api/core');
-  return invoke<T>(cmd, args);
-}
-
 export async function request(req: RawRequest): Promise<RawResponse> {
-  if (isTauri) {
+  if (bridge) {
     try {
-      return await tauriInvoke<RawResponse>('mindwtr_request', {
-        method: req.method,
-        path: req.path,
-        body: req.body ?? null,
-        headers: req.headers ?? {},
-      });
+      return await bridge.request(req);
     } catch (error) {
-      throw new UnreachableError(String(error));
+      throw new UnreachableError(String(error).replace(/^Error: Error invoking remote method '[^']+': (Error: )?/, ''));
     }
   }
   let response: Response;
@@ -75,19 +49,19 @@ export async function request(req: RawRequest): Promise<RawResponse> {
 }
 
 export async function connectionInfo(): Promise<ConnectionInfo | null> {
-  if (!isTauri) return { port: 3457, tokenFound: true, enabledInConfig: true, configDir: null };
+  if (!bridge) return { port: 3457, tokenFound: true, enabledInConfig: true, configDir: null };
   try {
-    return await tauriInvoke<ConnectionInfo>('mindwtr_connection');
+    return await bridge.connection();
   } catch {
     return null;
   }
 }
 
-/** Read-only copy of open tasks, projects and areas from Mindwtr's own store (Tauri only). */
-export async function snapshot(): Promise<{ tasks: unknown[]; projects: unknown[]; areas: unknown[] } | null> {
-  if (!isTauri) return null;
+/** Read-only copy of open tasks, projects and areas from Mindwtr's data.json mirror (desktop only). */
+export async function snapshot(): Promise<Snapshot | null> {
+  if (!bridge) return null;
   try {
-    return await tauriInvoke('mindwtr_snapshot');
+    return await bridge.snapshot();
   } catch {
     return null;
   }
@@ -96,7 +70,7 @@ export async function snapshot(): Promise<{ tasks: unknown[]; projects: unknown[
 /** Mindwtr's `settings.gtd.focusTaskLimit` (1–10, default 3), read-only. */
 export async function focusTaskLimit(): Promise<number | null> {
   try {
-    if (isTauri) return await tauriInvoke<number | null>('mindwtr_focus_limit');
+    if (bridge) return await bridge.focusLimit();
     const res = await fetch('/mindwtr/__mock/settings');
     if (!res.ok) return null;
     const json = (await res.json()) as { focusTaskLimit?: number };

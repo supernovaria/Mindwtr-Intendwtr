@@ -19,3 +19,4 @@ build/
 # Tauri
 src-tauri/target/
 src-tauri/gen/
+.dev-profile/

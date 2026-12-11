@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { currentLayout, type Layout } from './backend/windows';
-import { isTauri } from './backend/transport';
+import { isDesktop } from './backend/transport';
 import { useStore } from './state/store';
 import { TriageView } from './views/TriageView';
 import { StripView } from './views/StripView';
@@ -15,7 +15,7 @@ function App() {
     void currentLayout().then((l) => {
       setLayout(l);
       document.documentElement.classList.add(`layout-${l}`);
-      if (!isTauri) document.documentElement.classList.add('web');
+      if (!isDesktop) document.documentElement.classList.add('web');
     });
   }, []);
   useEffect(() => start(), [start]);

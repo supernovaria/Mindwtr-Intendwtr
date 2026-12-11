@@ -2,7 +2,7 @@
 
 2026-12-11. Read `project-description.md` first; this file overrides it where they differ.
 
-## D1. App form: Tauri
+## D1. App form: Tauri — superseded by D10 (Electron)
 - Tauri desktop app with a React + TypeScript frontend, the same stack as Mindwtr's desktop app.
 - Mindwtr-QuickAdd (`C:\Users\sorcs\Documents\10_Code\Mindwtr-QuickAdd`, Electron) stays a separate app and repo, and may move to Tauri later.
 - Reuse QuickAdd's renderer pieces where they help: `src/parser/` (wraps Mindwtr's own `parseQuickAdd`), `src/renderer/components/HighlightedField.tsx`, `PreviewChips.tsx`, `DatePicker.tsx`, tokens in `src/renderer/styles.css`, `scripts/mock-local-api.mjs`, `vendor/mindwtr-core`.
@@ -37,9 +37,10 @@
 - Creates send `Idempotency-Key`; a retry with the same key returns the first task.
 - Polling: `GET /tasks` with `If-None-Match` → 304 when unchanged. Every 4 s, plus on window focus.
 - Mindwtr enforces the focus limit itself: setting `isFocusedToday: true` past the limit is silently dropped, and starring an inbox task promotes it to `next`. The app writes unstars first, then stars in pick order, and reports stars that didn't stick.
-- The focus limit isn't in the API; it is read read-only from `mindwtr.db` (`settings` row) or the `data.json` mirror.
+- The focus limit isn't in the API; it is read read-only from the `data.json` mirror.
 - Tags are stored with `#`: the tag is `#today`.
-- The bearer token stays in Rust; the page calls a `mindwtr_request` command limited to 127.0.0.1 and to the If-Match/If-None-Match/Idempotency-Key headers.
+- The bearer token stays in the Electron main process; the page calls `window.intendwtr.request`, limited to 127.0.0.1 and to the If-Match/If-None-Match/Idempotency-Key headers.
+- The focus limit and the read-only fallback come from Mindwtr's `data.json` mirror (read only, never written).
 
 ## D8. Today's list, stars and skipping (Emily, 2026-12-11)
 - The pick (order, done list, skip counter) is local (localStorage, shared by both windows).
@@ -52,3 +53,9 @@
 
 ## D9. Licence
 - AGPL-3.0-only, same as Mindwtr and QuickAdd, because `vendor/mindwtr-core` and QuickAdd's parser are included.
+
+## D10. Electron instead of Tauri (Emily, 2026-12-11)
+- Smart App Control is on (enforcing) on Emily's PC. It blocks every unsigned program without Microsoft cloud reputation, so locally compiled Rust (Tauri's build scripts and the app) can't run. It has no exceptions; turning it off is one-way.
+- Electron works: its binary is known to Smart App Control. **Pin Electron to exactly 45.0.0** (same binary as QuickAdd); 45.7.0 was blocked as too new. Check `Microsoft-Windows-CodeIntegrity/Operational` (event 3077) if a new version won't start.
+- The React UI is unchanged. Main process (`electron/`): Local API proxy, data.json reads, Google Calendar, two windows (triage + frameless always-on-top strip, positions remembered).
+- Read-only fallback when Mindwtr is closed reads the `data.json` mirror instead of SQLite (no native module needed).
