@@ -175,7 +175,7 @@ html.web .strip { height: auto; }
 .checklist-item input { margin-top: 2px; accent-color: var(--primary); }
 .checklist-item.done span { color: var(--muted-foreground); text-decoration: line-through; }
 .task-description { margin: 0; font-size: 13px; line-height: 19px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--foreground); max-height: 40vh; overflow-y: auto; padding: 8px 10px; background: var(--muted); border-radius: 6px; }
-.strip-cal { opacity: 0.45; transition: opacity 150ms; }
+.strip-cal { opacity: 0.3; transition: opacity 150ms; }
 .strip-cal:hover { opacity: 1; }
 
 /* Settings */
@@ -201,3 +201,11 @@ html.web .strip { height: auto; }
 .place-results .muted { padding: 4px 8px; }
 .place-result { border: 0; background: transparent; text-align: left; padding: 5px 8px; border-radius: 4px; color: var(--foreground); cursor: pointer; }
 .place-result:hover { background: var(--muted); }
+
+/* Strip, quieter: task text one point larger, meta and done items dimmed, plain calendar. */
+.strip .now-title { font-size: 19px; line-height: 25px; }
+.strip .checklist-item, .strip .task-description { font-size: 14px; line-height: 20px; }
+.strip .next-title { font-size: 15px; }
+.strip .now-card .task-meta, .strip .task-facts { opacity: 0.55; }
+.strip .checklist-item.done { opacity: 0.45; }
+.strip-cal .cal-title { font-weight: 400; }

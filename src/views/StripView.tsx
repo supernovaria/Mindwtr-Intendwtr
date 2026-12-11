@@ -65,7 +65,7 @@ export function StripView() {
         {adding && <QuickAddBox compact placeholder="Add for today…" />}
         {current ? (
           <div className="now-card">
-            <span className="now-label">Now</span>
+            {showNext && rest.length > 0 && <span className="now-label">Now</span>}
             <p className="now-title">{current.title}</p>
             <TaskMeta task={current} projects={projects} areas={areas} today={today} />
             <TaskDetails task={current} canEdit={online} onToggle={(itemId) => void toggleChecklistItem(current.id, itemId)} />
@@ -119,7 +119,6 @@ function estimateLabel(estimate: Task['timeEstimate']): string | null {
 /** The current task's notes, checklist (Mindwtr's subtasks), estimate and place. */
 function TaskDetails({ task, canEdit, onToggle }: { task: Task; canEdit: boolean; onToggle: (itemId: string) => void }) {
   const checklist = task.checklist ?? [];
-  const done = checklist.filter((item) => item.isCompleted).length;
   const estimate = estimateLabel(task.timeEstimate);
   const description = task.description?.trim();
   if (!checklist.length && !description && !estimate && !task.location) return null;
@@ -133,7 +132,6 @@ function TaskDetails({ task, canEdit, onToggle }: { task: Task; canEdit: boolean
       )}
       {checklist.length > 0 && (
         <div className="checklist">
-          <span className="section-label">Checklist {done}/{checklist.length}</span>
           {checklist.map((item) => (
             <label key={item.id} className={`checklist-item${item.isCompleted ? ' done' : ''}`}>
               <input type="checkbox" checked={item.isCompleted} disabled={!canEdit} onChange={() => onToggle(item.id)} />

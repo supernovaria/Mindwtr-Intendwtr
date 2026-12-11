@@ -62,7 +62,7 @@
 - Read-only fallback when Mindwtr is closed reads the `data.json` mirror instead of SQLite (no native module needed).
 
 ## D11. Focus strip details, settings, weather (Emily, 2026-12-11)
-- The strip shows the current task's checklist (Mindwtr's subtasks, tickable; written back with If-Match), notes, time estimate and location.
-- "Next" is hidden by default to keep focus; Settings (⚙, in both windows) turns it on. The strip's calendar is dimmed until hovered.
+- The strip shows the current task's checklist (no count, done items dimmed) (Mindwtr's subtasks, tickable; written back with If-Match), notes, time estimate and location.
+- "Next" is hidden by default to keep focus (and the "Now" label with it); Settings (⚙, in both windows) turns it on. The strip's calendar is dimmed (plain weight) until hovered; task meta is dimmed too.
 - Triage shows the weather next to the date: feels-like now, today's feels-like max, a monochrome icon; details on hover, double-click to change the place (default Berlin). Data from Open-Meteo (no key; only the place's coordinates, or a typed place name when searching, are sent).
 - Settings live in localStorage, per machine.
