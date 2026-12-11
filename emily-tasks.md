@@ -22,3 +22,15 @@ Desktop doesn't need this, because it reads the file from your local Dropbox fol
 - [ ] In the **Permissions** tab, enable `files.content.read`, `files.content.write` and `files.metadata.read`, then click Submit.
 - [ ] Note the **App key** from the Settings tab. Add the redirect URL Claude Code gives you once the mobile app exists.
 - [ ] Leave "Allow public clients (PKCE)" allowed, since a phone app can't keep a secret safe.
+
+## Try by hand
+New since the last version. Restart Intendwtr first.
+
+- [ ] **Tray:** close a window with ×. It should disappear but keep running: an Intendwtr icon sits in the tray (click it to bring the app back; right-click it for Quit).
+- [ ] **Quick add from anywhere:** press Ctrl+Alt+Space in any app. The strip should come up with the quick-add box open and the cursor in it.
+- [ ] **Strip keys:** with the strip in front and no text box active, press D (current task done), S (skip it, the next one shows) and A (quick add opens).
+- [ ] **Start with Windows:** quit Intendwtr, run `npm run build`, then `npm start` from the repo folder. In ⚙ Settings, tick "Start with Windows" (it's greyed out under `npm run dev`). After the next sign-in to Windows, Intendwtr should start by itself.
+- [ ] **Rename:** double-click a task title (triage list, today's pick or the strip) and type a new name, then press Enter. The new name should show in Mindwtr within a few seconds; Esc cancels instead.
+- [ ] **Scoping check:** pick a task without subtasks in triage and click "First step?" under it in the Today column. Type a step and press Enter: it should appear as a checklist item on that task in Mindwtr.
+- [ ] **Time blocks** (needs Google Calendar connected): drag a task from the Today column onto one of your work blocks in the calendar column. The block should list the task, and during that block the strip should show only its tasks.
+- [ ] **Strip height:** open the strip on a task with no notes: it should be just tall enough for it. Tick through to a task with a checklist or notes, or click Switch: it should grow, then shrink back.
