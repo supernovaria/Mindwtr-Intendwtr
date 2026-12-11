@@ -55,9 +55,15 @@ export interface GoogleEvent {
 
 export type WindowName = 'triage' | 'strip';
 
+export type StripMode = 'floating' | 'taskbar';
+
+export interface StripPlacement {
+  mode: StripMode;
+  /** Height of the Windows taskbar: the bar's height when closed. */
+  taskbarHeight: number;
+}
+
 export interface AppSettings {
-  /** Global shortcut that opens quick add (Electron accelerator), '' for none. */
-  quickAddHotkey: string;
   /** Start with Windows. */
   openAtLogin: boolean;
   /** False with the Vite dev server (`npm run dev`), which won't be running at login. */
@@ -74,13 +80,11 @@ export interface IntendwtrBridge {
   switchTo: (to: WindowName) => Promise<void>;
   /** Strip: make the window exactly this tall (CSS px), within the screen. */
   fitHeight: (height: number) => void;
-  /** Main asks the page to open quick add (global shortcut, tray). Returns an unsubscribe. */
-  onQuickAdd: (listener: () => void) => () => void;
+  /** Strip: float, or sit as a bar on the taskbar. Returns where it is now. */
+  placeStrip: (mode: StripMode) => Promise<StripPlacement>;
   app: {
     settings: () => Promise<AppSettings>;
     setOpenAtLogin: (on: boolean) => Promise<AppSettings>;
-    /** Registers the shortcut; throws if Windows or another app already has it. */
-    setQuickAddHotkey: (accelerator: string) => Promise<AppSettings>;
   };
   gcal: {
     status: () => Promise<GoogleStatus>;
@@ -103,10 +107,9 @@ export const IPC = {
   snapshot: 'mindwtr:snapshot',
   switchTo: 'window:switch-to',
   fitHeight: 'window:fit-height',
-  quickAdd: 'app:quick-add',
+  placeStrip: 'window:place-strip',
   appSettings: 'app:settings',
   setOpenAtLogin: 'app:set-open-at-login',
-  setQuickAddHotkey: 'app:set-quick-add-hotkey',
   gcalStatus: 'gcal:status',
   gcalSignIn: 'gcal:sign-in',
   gcalSignOut: 'gcal:sign-out',

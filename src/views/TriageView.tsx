@@ -277,6 +277,7 @@ function PickColumn() {
   const day = useStore((s) => s.day);
   const reorder = useStore((s) => s.reorder);
   const removeFromPick = useStore((s) => s.removeFromPick);
+  const reopen = useStore((s) => s.reopen);
   const startDay = useStore((s) => s.startDay);
   const busy = useStore((s) => s.busy);
   const online = useStore((s) => s.connection === 'online');
@@ -320,7 +321,11 @@ function PickColumn() {
       {day.done.length > 0 && (
         <ul className="done-list">
           {day.done.map((id) => (
-            <li key={id}>✓ {byId.get(id)?.title ?? day.doneTitles?.[id] ?? 'Done'}</li>
+            <li key={id}>
+              <button className="done-item" disabled={!online} title="Not done after all? Click to uncheck it" onClick={() => void reopen(id)}>
+                ✓ <span>{byId.get(id)?.title ?? day.doneTitles?.[id] ?? 'Done'}</span>
+              </button>
+            </li>
           ))}
         </ul>
       )}

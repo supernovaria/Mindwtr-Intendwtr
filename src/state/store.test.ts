@@ -56,6 +56,7 @@ function handle(req: RawRequest): RawResponse {
     const ifMatch = req.headers?.['If-Match']?.replace(/"/g, '');
     if (req.method !== 'GET' && ifMatch && ifMatch !== version(t)) return ok({ error: 'Task version does not match', code: 'task_version_conflict' }, 412);
     if (req.method === 'PATCH') Object.assign(t, req.body as object, { rev: t.rev + 1 });
+    if (req.method === 'POST' && parts[2] === 'reopen' && t.status === 'done') Object.assign(t, { status: 'next', rev: t.rev + 1 });
     if (req.method === 'POST' && parts[2] === 'complete') {
       Object.assign(t, { status: 'done', isFocusedToday: false, rev: t.rev + 1 });
       // Like Mindwtr: the next instance of a repeating task copies its tags.
@@ -255,5 +256,23 @@ describe('store: day reset', () => {
     await vi.waitFor(() => expect(store.getState().connection).toBe('online'));
     stop();
     expect(pickOf(store)).toEqual(['t1']);
+  });
+});
+
+describe('store: unchecking a task', () => {
+  it('reopens it in Mindwtr and puts it back in the pick where it was', async () => {
+    const store = await openWindow();
+    await store.getState().refresh(true);
+    store.getState().setPick(['t1', 't2']);
+    await store.getState().startDay();
+    await store.getState().complete('t1');
+    await store.getState().refresh(true);
+    expect(store.getState().day.done).toEqual(['t1']);
+    await store.getState().reopen('t1');
+    expect(fake.get('t1')?.status).toBe('next');
+    expect(tagged('t1')).toBe(true);
+    await store.getState().refresh(true);
+    expect(store.getState().day.done).toEqual([]);
+    expect(pickOf(store)).toEqual(['t1', 't2']);
   });
 });

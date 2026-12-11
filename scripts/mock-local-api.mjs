@@ -191,6 +191,16 @@ const server = createServer((req, res) => {
           log(200, `  ${JSON.stringify(patch)}`);
           return send(res, 200, taskResponse(tasks[idx]), etagOf(version(tasks[idx])));
         }
+        if (method === 'POST' && parts.length === 3 && parts[2] === 'reopen') {
+          if (!current) return log(404), send(res, 404, { error: 'Task not found' });
+          if (!ifMatchOk(req, current)) return log(412), send(res, 412, { error: 'Task version does not match', code: 'task_version_conflict' });
+          if (current.status === 'done') {
+            tasks[idx] = applyPatch(current, { status: 'next' });
+            delete tasks[idx].completedAt;
+          }
+          log(200);
+          return send(res, 200, taskResponse(tasks[idx]), etagOf(version(tasks[idx])));
+        }
         if (method === 'POST' && parts.length === 3 && parts[2] === 'complete') {
           if (!current) return log(404), send(res, 404, { error: 'Task not found' });
           if (!ifMatchOk(req, current)) return log(412), send(res, 412, { error: 'Task version does not match', code: 'task_version_conflict' });

@@ -1,10 +1,10 @@
 // Electron main process: the triage window, the always-on-top focus strip, and
 // the IPC surface behind `window.intendwtr` (bridge.ts). The Mindwtr token
 // stays here; the page only sees API responses.
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, screen, shell, Tray } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, screen, shell, Tray } from 'electron';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { IPC, type AppSettings, type RawRequest, type WindowName } from './bridge';
+import { IPC, type AppSettings, type RawRequest, type StripMode, type StripPlacement, type WindowName } from './bridge';
 import { GoogleCalendar } from './gcal';
 import * as mindwtr from './mindwtr';
 
@@ -15,14 +15,32 @@ let tray: Tray | null = null;
 let toldAboutTray = false;
 
 // Settings the main process needs before any window loads (the page keeps the rest).
-const DEFAULT_HOTKEY = 'Control+Alt+Space';
+interface MainSettings {
+  /** The focus strip floats, or sits as a bar over the taskbar. */
+  stripMode: StripMode;
+  /** Taskbar bar: distance from the screen's left edge, and its width. */
+  taskbarLeft: number;
+  taskbarWidth: number;
+}
+const MAIN_DEFAULTS: MainSettings = { stripMode: 'floating', taskbarLeft: 900, taskbarWidth: 480 };
 const settingsPath = () => join(app.getPath('userData'), 'app-settings.json');
-function readMainSettings(): { quickAddHotkey: string } {
+function readMainSettings(): MainSettings {
   try {
-    const raw = JSON.parse(readFileSync(settingsPath(), 'utf8')) as { quickAddHotkey?: unknown };
-    return { quickAddHotkey: typeof raw.quickAddHotkey === 'string' ? raw.quickAddHotkey : DEFAULT_HOTKEY };
+    const raw = JSON.parse(readFileSync(settingsPath(), 'utf8')) as Partial<MainSettings>;
+    return {
+      stripMode: raw.stripMode === 'taskbar' ? 'taskbar' : 'floating',
+      taskbarLeft: typeof raw.taskbarLeft === 'number' ? raw.taskbarLeft : MAIN_DEFAULTS.taskbarLeft,
+      taskbarWidth: typeof raw.taskbarWidth === 'number' ? raw.taskbarWidth : MAIN_DEFAULTS.taskbarWidth,
+    };
   } catch {
-    return { quickAddHotkey: DEFAULT_HOTKEY };
+    return { ...MAIN_DEFAULTS };
+  }
+}
+function writeMainSettings(change: Partial<MainSettings>) {
+  try {
+    writeFileSync(settingsPath(), JSON.stringify({ ...readMainSettings(), ...change }));
+  } catch {
+    // not fatal
   }
 }
 /**
@@ -39,26 +57,48 @@ function setOpenAtLogin(on: boolean) {
 }
 function appSettings(): AppSettings {
   return {
-    quickAddHotkey: readMainSettings().quickAddHotkey,
     openAtLogin: openAtLogin(),
     canOpenAtLogin: !devUrl,
   };
 }
-function registerHotkey(accelerator: string): void {
-  globalShortcut.unregisterAll();
-  if (!accelerator) return;
-  let ok = false;
-  try {
-    ok = globalShortcut.register(accelerator, openQuickAdd);
-  } catch {
-    ok = false;
-  }
-  if (!ok) throw new Error(`Couldn't use ${accelerator}: it's not a valid shortcut, or another app already uses it.`);
+
+// ---- Taskbar bar: the strip sitting on the taskbar ----
+
+let keepOnTopTimer: ReturnType<typeof setInterval> | undefined;
+
+/** The screen with the taskbar, and how tall the taskbar is (bottom taskbar; 48 if it auto-hides). */
+function taskbarGeometry() {
+  const display = screen.getPrimaryDisplay();
+  const height = display.bounds.y + display.bounds.height - (display.workArea.y + display.workArea.height);
+  return { display, height: height > 0 ? height : 48 };
 }
-/** Global shortcut / tray: show the strip with quick add open. */
-function openQuickAdd() {
-  switchTo('strip');
-  windows.strip?.webContents.send(IPC.quickAdd);
+
+function placement(): StripPlacement {
+  return { mode: readMainSettings().stripMode, taskbarHeight: taskbarGeometry().height };
+}
+
+/** Put the strip where its mode says: back at its floating spot, or on the taskbar. */
+function applyStripMode(win: BrowserWindow) {
+  const settings = readMainSettings();
+  clearInterval(keepOnTopTimer);
+  if (settings.stripMode === 'taskbar') {
+    const { display, height } = taskbarGeometry();
+    const bottom = display.bounds.y + display.bounds.height;
+    const width = Math.min(settings.taskbarWidth, display.bounds.width);
+    const x = display.bounds.x + Math.max(0, Math.min(settings.taskbarLeft, display.bounds.width - width));
+    win.setMinimumSize(260, height);
+    win.setMaximumSize(10_000, height);
+    win.setBounds({ x, y: bottom - height, width, height });
+    // Above the taskbar, which comes to the front whenever it's clicked.
+    win.setAlwaysOnTop(true, 'screen-saver');
+    keepOnTopTimer = setInterval(() => {
+      if (win.isVisible() && !win.isMinimized()) win.moveTop();
+    }, 1500);
+  } else {
+    win.setAlwaysOnTop(true, 'floating');
+    const saved = visibleBounds(loadState().strip);
+    if (saved) win.setBounds(saved);
+  }
 }
 
 // Separate profile for tests, so a test run doesn't touch the real pick.
@@ -80,6 +120,15 @@ function loadState(): Partial<Record<WindowName, Bounds>> {
 }
 function saveBounds(name: WindowName, win: BrowserWindow) {
   if (win.isMaximized() || win.isMinimized()) return;
+  if (name === 'strip' && readMainSettings().stripMode === 'taskbar') {
+    // Dragged along the taskbar or made wider: remember that, and stay on the taskbar.
+    const b = win.getBounds();
+    const { display } = taskbarGeometry();
+    writeMainSettings({ taskbarLeft: b.x - display.bounds.x, taskbarWidth: b.width });
+    const bottom = display.bounds.y + display.bounds.height;
+    if (b.y + b.height !== bottom) win.setBounds({ ...b, y: bottom - b.height });
+    return;
+  }
   const state = loadState();
   state[name] = win.getBounds();
   try {
@@ -140,7 +189,7 @@ function createWindows() {
     resizable: true,
     webPreferences: webPreferences(),
   });
-  strip.setAlwaysOnTop(true, 'floating');
+  applyStripMode(strip);
   // Double-clicking the top bar (a drag region) asks Windows to maximize the
   // strip; turn that into minimize. The strip has no other way to maximize.
   strip.on('maximize', () => {
@@ -174,6 +223,16 @@ function createWindows() {
 /** The strip is exactly as tall as its content (up to the screen); only its width is the user's. */
 function fitStripHeight(win: BrowserWindow, contentHeight: number) {
   const bounds = win.getBounds();
+  if (readMainSettings().stripMode === 'taskbar') {
+    // The bar stays on the taskbar and opens upward.
+    const { display, height: barHeight } = taskbarGeometry();
+    const bottom = display.bounds.y + display.bounds.height;
+    const height = Math.max(barHeight, Math.min(Math.ceil(contentHeight), display.bounds.height - 16));
+    win.setMinimumSize(260, height);
+    win.setMaximumSize(10_000, height);
+    if (bounds.height !== height || bounds.y + bounds.height !== bottom) win.setBounds({ x: bounds.x, y: bottom - height, width: bounds.width, height });
+    return;
+  }
   const area = screen.getDisplayMatching(bounds).workArea;
   const height = Math.max(60, Math.min(Math.ceil(contentHeight), area.height - 16));
   win.setMinimumSize(260, height);
@@ -193,7 +252,6 @@ function createTray() {
     Menu.buildFromTemplate([
       { label: 'Focus strip', click: () => switchTo('strip') },
       { label: 'Plan today (triage)', click: () => switchTo('triage') },
-      { label: 'Quick add…', accelerator: readMainSettings().quickAddHotkey || undefined, click: openQuickAdd },
       { type: 'separator' },
       ...(devUrl ? [] : [{ label: 'Start with Windows', type: 'checkbox' as const, checked: openAtLogin(), click: (item: Electron.MenuItem) => setOpenAtLogin(item.checked) }]),
       { label: 'Quit Intendwtr', click: () => { quitting = true; app.quit(); } },
@@ -232,16 +290,13 @@ function registerIpc(gcal: GoogleCalendar) {
     setOpenAtLogin(on === true);
     return appSettings();
   });
-  ipcMain.handle(IPC.setQuickAddHotkey, (_e, accelerator: unknown) => {
-    const next = typeof accelerator === 'string' ? accelerator.trim() : '';
-    try {
-      registerHotkey(next);
-    } catch (error) {
-      registerHotkey(readMainSettings().quickAddHotkey); // keep the old one working
-      throw error;
+  ipcMain.handle(IPC.placeStrip, (_e, mode: unknown) => {
+    const next: StripMode = mode === 'taskbar' ? 'taskbar' : 'floating';
+    if (next !== readMainSettings().stripMode) {
+      writeMainSettings({ stripMode: next });
+      if (windows.strip) applyStripMode(windows.strip);
     }
-    writeFileSync(settingsPath(), JSON.stringify({ quickAddHotkey: next }));
-    return appSettings();
+    return placement();
   });
   ipcMain.handle(IPC.gcalStatus, () => gcal.status());
   ipcMain.handle(IPC.gcalSignIn, () => gcal.signIn());
@@ -283,16 +338,10 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc(new GoogleCalendar(app.getPath('userData'), (url) => shell.openExternal(url)));
     createWindows();
     createTray();
-    try {
-      registerHotkey(readMainSettings().quickAddHotkey);
-    } catch {
-      // taken by another app: Settings shows it and lets Emily pick another
-    }
   });
   app.on('before-quit', () => {
     quitting = true;
   });
-  app.on('will-quit', () => globalShortcut.unregisterAll());
   // Windows only hide on close, so this only happens on quit.
   app.on('window-all-closed', () => app.quit());
 }

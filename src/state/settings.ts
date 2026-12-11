@@ -16,6 +16,8 @@ export interface Settings {
   weatherPlace: Place;
   /** Time blocks: also write each work block's tasks into the calendar event's description. */
   writeBlockTasks: boolean;
+  /** The focus strip floats, or sits as a bar on the taskbar (desktop). */
+  stripMode: 'floating' | 'taskbar';
 }
 
 const KEY = 'intendwtr.settings';
@@ -23,6 +25,7 @@ const KEY = 'intendwtr.settings';
 export const DEFAULT_SETTINGS: Settings = {
   showNext: false,
   writeBlockTasks: false,
+  stripMode: 'floating',
   weatherPlace: { name: 'Berlin', label: 'Berlin, Germany', latitude: 52.52437, longitude: 13.41053, timezone: 'Europe/Berlin' },
 };
 

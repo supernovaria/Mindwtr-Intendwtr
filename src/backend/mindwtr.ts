@@ -117,6 +117,19 @@ export const mindwtr = {
     );
   },
 
+  /** Undo a check-off: the task is open again (status `next`). */
+  async reopenTask(id: string, version?: string): Promise<VersionedTask> {
+    return versioned(
+      check(
+        await request({
+          method: 'POST',
+          path: `/tasks/${encodeURIComponent(id)}/reopen`,
+          headers: ifMatch(version),
+        }),
+      ),
+    );
+  },
+
   async createTask(title: string, props: Record<string, unknown>, idempotencyKey: string): Promise<VersionedTask> {
     return versioned(
       check(

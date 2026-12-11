@@ -20,6 +20,8 @@ import { useSettings } from '../state/settings';
 import type { Task } from '../types';
 
 const NEXT_SHOWN = 2;
+const UNDO_MS = 8000;
+const COLLAPSE_DELAY_MS = 500;
 
 export function StripView() {
   const tasks = useStore((s) => s.tasks);
@@ -27,6 +29,7 @@ export function StripView() {
   const areas = useStore((s) => s.areas);
   const day = useStore((s) => s.day);
   const complete = useStore((s) => s.complete);
+  const reopen = useStore((s) => s.reopen);
   const skip = useStore((s) => s.skip);
   const reorder = useStore((s) => s.reorder);
   const online = useStore((s) => s.connection === 'online');
@@ -34,14 +37,11 @@ export function StripView() {
   const [adding, setAdding] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
-  const stripRef = useRef<HTMLDivElement>(null);
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
-  useFitWindowHeight(stripRef, bodyRef, contentRef);
-  useEffect(() => bridge?.onQuickAdd(() => setAdding(true)), []);
   useCalendarSync();
   const calendarShown = useCalendarShown();
   const showNext = useSettings((s) => s.showNext);
+  const stripMode = useSettings((s) => s.stripMode);
+  const updateSettings = useSettings((s) => s.update);
   const toggleChecklistItem = useStore((s) => s.toggleChecklistItem);
   const renameTask = useStore((s) => s.renameTask);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
@@ -53,6 +53,48 @@ export function StripView() {
     const id = setInterval(() => setTick((n) => n + 1), 30_000); // blocks start and end
     return () => clearInterval(id);
   }, []);
+
+  // Taskbar bar: closed it is one row in the taskbar; hover opens it upward, ^ keeps it open.
+  const taskbar = stripMode === 'taskbar';
+  const [barHeight, setBarHeight] = useState(48);
+  const [hovered, setHovered] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const collapseTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => {
+    if (!bridge) return;
+    void bridge.placeStrip(stripMode).then((p) => setBarHeight(p.taskbarHeight));
+  }, [stripMode]);
+  const expanded = !taskbar || pinned || hovered || adding || settingsOpen;
+  const onEnter = () => {
+    clearTimeout(collapseTimer.current);
+    setHovered(true);
+  };
+  const onLeave = () => {
+    clearTimeout(collapseTimer.current);
+    collapseTimer.current = setTimeout(() => setHovered(false), COLLAPSE_DELAY_MS);
+  };
+
+  // Undo for a few seconds after Done.
+  const [lastDone, setLastDone] = useState<{ id: string; title: string } | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const markDone = (task: Task) => {
+    clearTimeout(undoTimer.current);
+    setLastDone({ id: task.id, title: task.title });
+    undoTimer.current = setTimeout(() => setLastDone(null), UNDO_MS);
+    void complete(task.id);
+  };
+  const undo = () => {
+    if (!lastDone) return;
+    clearTimeout(undoTimer.current);
+    setLastDone(null);
+    void reopen(lastDone.id);
+  };
+
+  const stripRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  useFitWindowHeight(stripRef, bodyRef, contentRef, `${stripMode}-${expanded}`);
+
   const active = activePick(day.pick, day.done);
   const workBlocks = events.filter((e) => e.editable && !e.allDay).map((e) => ({ id: e.id, start: e.start, end: e.end }));
   const focus = blockQueue(active, day.blocks ?? {}, workBlocks, new Date());
@@ -66,106 +108,138 @@ export function StripView() {
     void reorder([id, ...day.pick.filter((x) => x !== id)]);
   };
   const listOpen = (showNext || switching) && rest.length > 0;
-
-  // Keys: D done, S skip, A add (not while typing).
-  const keys = useRef({ done: () => {}, skip: () => {} });
-  keys.current = {
-    done: () => current && online && void complete(current.id),
-    skip: () => current && online && rest.length > 0 && void skip(current.id, focus.ids),
-  };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null;
-      if (e.ctrlKey || e.altKey || e.metaKey || el?.closest('input, textarea, select, [contenteditable="true"]')) return;
-      const key = e.key.toLowerCase();
-      if (key === 'd') keys.current.done();
-      else if (key === 's') keys.current.skip();
-      else if (key === 'a') setAdding(true);
-      else return;
-      e.preventDefault();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
   const onDragEnd = (event: DragEndEvent) => {
     const { active: a, over } = event;
     if (!over || a.id === over.id) return;
     void reorder(arrayMove(day.pick, day.pick.indexOf(String(a.id)), day.pick.indexOf(String(over.id))));
   };
 
+  const doneButton = (task: Task) => (
+    <button className="btn btn-primary" disabled={!online} onClick={() => markDone(task)}>✓ Done</button>
+  );
+  const skipButton = (task: Task) => (
+    <button className="btn btn-muted" onClick={() => void skip(task.id, focus.ids)} disabled={!online || rest.length === 0} title="Move down one, passing over tasks you already skipped">
+      Skip
+    </button>
+  );
+  const switchButton = !showNext && rest.length > 0 && (
+    <button className="btn btn-muted" aria-expanded={switching} onClick={() => setSwitching(!switching)} title="Pick another task to do now, or reorder">
+      Switch
+    </button>
+  );
+  const undoLine = lastDone && (
+    <div className="undo-line" role="status">
+      <span>✓ {lastDone.title}</span>
+      <button className="link-button" onClick={undo}>Undo</button>
+    </div>
+  );
+
   return (
-    <div className="strip card" ref={stripRef}>
-      <div className="titlebar">
-        <span className="titlebar-title">
-          Today <span className="muted">{day.done.length}/{total}</span>
-        </span>
-        <span className="titlebar-spacer" />
-        <button className="icon-button" title="Quick add" aria-label="Quick add" aria-expanded={adding} onClick={() => setAdding(!adding)}>＋</button>
-        <button className="icon-button" title="Settings" aria-label="Settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>⚙</button>
-        <button className="icon-button" title="Back to triage" aria-label="Back to triage" onClick={() => void switchTo('triage')}>⤢</button>
-      </div>
-      <ConnectionBanner />
-      <div className="strip-body" ref={bodyRef}>
-        <div className="strip-content" ref={contentRef}>
-        {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
-        {adding && <QuickAddBox compact autoFocus placeholder="Add for today…" />}
-        {current ? (
-          <div className="now-card">
-            <BlockLine queue={focus} title={(id) => events.find((e) => e.id === id)?.title ?? 'Work block'} />
-            {showNext && rest.length > 0 && <span className="now-label">Now</span>}
-            <EditableTitle as="p" className="now-title" value={current.title} disabled={!online} onSave={(title) => void renameTask(current.id, title)} />
-            <TaskMeta task={current} projects={projects} areas={areas} today={today} />
-            <TaskDetails task={current} canEdit={online} onToggle={(itemId) => void toggleChecklistItem(current.id, itemId)} />
-            <div className="now-actions">
-              <button className="btn btn-primary" disabled={!online} onClick={() => void complete(current.id)} title="Done (D)">✓ Done</button>
-              <button className="btn btn-muted" onClick={() => void skip(current.id, focus.ids)} disabled={!online || rest.length === 0} title="Move down one, passing over tasks you already skipped (S)">
-                Skip
-              </button>
-              {!showNext && rest.length > 0 && (
-                <button className="btn btn-muted" aria-expanded={switching} onClick={() => setSwitching(!switching)} title="Pick another task to do now, or reorder">
-                  Switch
-                </button>
+    <div className={`strip card${taskbar ? ' taskbar-mode' : ''}${expanded ? ' expanded' : ''}`} ref={stripRef} onMouseEnter={taskbar ? onEnter : undefined} onMouseLeave={taskbar ? onLeave : undefined}>
+      {expanded && (
+        <>
+          <div className="titlebar">
+            <span className="titlebar-title">
+              Today <span className="muted">{day.done.length}/{total}</span>
+            </span>
+            <span className="titlebar-spacer" />
+            <button className="icon-button" title="Quick add" aria-label="Quick add" aria-expanded={adding} onClick={() => setAdding(!adding)}>＋</button>
+            <button className="icon-button" title="Settings" aria-label="Settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>⚙</button>
+            {taskbar ? (
+              <button className="icon-button" title="Float the strip again" aria-label="Float the strip" onClick={() => updateSettings({ stripMode: 'floating' })}>❐</button>
+            ) : (
+              <button className="icon-button" title="Put the strip on the taskbar" aria-label="Put the strip on the taskbar" onClick={() => updateSettings({ stripMode: 'taskbar' })}>▁</button>
+            )}
+            <button className="icon-button" title="Back to triage" aria-label="Back to triage" onClick={() => void switchTo('triage')}>⤢</button>
+          </div>
+          <ConnectionBanner />
+          <div className="strip-body" ref={bodyRef}>
+            <div className="strip-content" ref={contentRef}>
+              {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+              {adding && <QuickAddBox compact autoFocus placeholder="Add for today…" />}
+              {!taskbar && undoLine}
+              {current ? (
+                <div className="now-card">
+                  <BlockLine queue={focus} title={(id) => events.find((e) => e.id === id)?.title ?? 'Work block'} />
+                  {!taskbar && showNext && rest.length > 0 && <span className="now-label">Now</span>}
+                  {!taskbar && <EditableTitle as="p" className="now-title" value={current.title} disabled={!online} onSave={(title) => void renameTask(current.id, title)} />}
+                  <TaskMeta task={current} projects={projects} areas={areas} today={today} />
+                  <TaskDetails task={current} canEdit={online} onToggle={(itemId) => void toggleChecklistItem(current.id, itemId)} />
+                  {taskbar ? (
+                    switchButton && <div className="now-actions">{switchButton}</div>
+                  ) : (
+                    <div className="now-actions">
+                      {doneButton(current)}
+                      {skipButton(current)}
+                      {switchButton}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="now-card empty">
+                  {total > 0 ? <p className="now-title">All done for today. 🎉</p> : <p className="now-title muted">Nothing picked yet.</p>}
+                  <button className="btn btn-muted" onClick={() => void switchTo('triage')}>Pick more tasks</button>
+                </div>
+              )}
+              {listOpen && (
+                <div className="next-list">
+                  <span className="section-label">{showNext ? 'Next' : 'Switch to'}</span>
+                  <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+                    <SortableContext items={queue} strategy={verticalListSortingStrategy}>
+                      {queue.map((id) => (
+                        <NextItem
+                          key={id}
+                          id={id}
+                          title={byId.get(id)?.title ?? '(not found in Mindwtr)'}
+                          canRename={online && byId.has(id)}
+                          onRename={(title) => void renameTask(id, title)}
+                          onDoNow={() => doNow(id)}
+                        />
+                      ))}
+                    </SortableContext>
+                  </DndContext>
+                  {rest.length > NEXT_SHOWN && (
+                    <button className="link-button" onClick={() => setShowAll(!showAll)}>
+                      {showAll ? 'Show less' : `+${rest.length - NEXT_SHOWN} more`}
+                    </button>
+                  )}
+                </div>
+              )}
+              {calendarShown && (
+                <div className="strip-cal">
+                  <span className="section-label">Calendar</span>
+                  <CalendarPanel compact />
+                </div>
               )}
             </div>
           </div>
-        ) : (
-          <div className="now-card empty">
-            {total > 0 ? <p className="now-title">All done for today. 🎉</p> : <p className="now-title muted">Nothing picked yet.</p>}
-            <button className="btn btn-muted" onClick={() => void switchTo('triage')}>Pick more tasks</button>
-          </div>
-        )}
-        {listOpen && (
-          <div className="next-list">
-            <span className="section-label">{showNext ? 'Next' : 'Switch to'}</span>
-            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-              <SortableContext items={queue} strategy={verticalListSortingStrategy}>
-                {queue.map((id) => (
-                  <NextItem
-                    key={id}
-                    id={id}
-                    title={byId.get(id)?.title ?? '(not found in Mindwtr)'}
-                    canRename={online && byId.has(id)}
-                    onRename={(title) => void renameTask(id, title)}
-                    onDoNow={() => doNow(id)}
-                  />
-                ))}
-              </SortableContext>
-            </DndContext>
-            {rest.length > NEXT_SHOWN && (
-              <button className="link-button" onClick={() => setShowAll(!showAll)}>
-                {showAll ? 'Show less' : `+${rest.length - NEXT_SHOWN} more`}
-              </button>
-            )}
-          </div>
-        )}
-        {calendarShown && (
-          <div className="strip-cal">
-            <span className="section-label">Calendar</span>
-            <CalendarPanel compact />
-          </div>
-        )}
+        </>
+      )}
+      {taskbar && (
+        <div className="bar-row" style={{ height: barHeight }}>
+          <span className="bar-grip" title="Drag to move along the taskbar" aria-hidden>⋮⋮</span>
+          {lastDone ? (
+            <span className="bar-title muted">
+              ✓ {lastDone.title} <button className="link-button" onClick={undo}>Undo</button>
+            </span>
+          ) : current ? (
+            <EditableTitle className="bar-title" value={current.title} disabled={!online} onSave={(title) => void renameTask(current.id, title)} />
+          ) : (
+            <span className="bar-title muted">{total > 0 ? 'All done for today 🎉' : 'Nothing picked yet'}</span>
+          )}
+          {current && !lastDone && doneButton(current)}
+          {current && !lastDone && skipButton(current)}
+          <button
+            className={`icon-button bar-pin${pinned ? ' on' : ''}`}
+            aria-pressed={pinned}
+            title={pinned ? 'Close the details' : 'Keep the details open'}
+            aria-label={pinned ? 'Close the details' : 'Keep the details open'}
+            onClick={() => setPinned(!pinned)}
+          >
+            {pinned ? '⌄' : '⌃'}
+          </button>
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -178,35 +252,40 @@ function useFitWindowHeight(
   strip: React.RefObject<HTMLDivElement | null>,
   body: React.RefObject<HTMLDivElement | null>,
   content: React.RefObject<HTMLDivElement | null>,
+  layoutKey: string,
 ) {
   useEffect(() => {
     if (!bridge) return;
     const s = strip.current;
+    if (!s) return;
     const b = body.current;
     const c = content.current;
-    if (!s || !b || !c) return;
     let last = 0;
     let frame = 0;
     const measure = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const style = getComputedStyle(b);
-        const bodyNeeds = c.offsetHeight + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
-        const needed = Math.ceil(s.offsetHeight - b.offsetHeight + bodyNeeds);
+        let needed = s.offsetHeight;
+        if (b && c) {
+          const style = getComputedStyle(b);
+          const bodyNeeds = c.offsetHeight + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+          needed = s.offsetHeight - b.offsetHeight + bodyNeeds;
+        }
+        needed = Math.ceil(needed);
         if (Math.abs(needed - last) < 2) return;
         last = needed;
         bridge?.fitHeight(needed);
       });
     };
     const observer = new ResizeObserver(measure);
-    observer.observe(c);
+    if (c) observer.observe(c);
     for (const child of Array.from(s.children)) observer.observe(child);
     measure();
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [strip, body, content]);
+  }, [strip, body, content, layoutKey]);
 }
 
 /** Time blocks: which block the strip is working through. */

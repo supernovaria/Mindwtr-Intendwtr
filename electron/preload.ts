@@ -12,15 +12,10 @@ const bridge: IntendwtrBridge = {
   snapshot: () => ipcRenderer.invoke(IPC.snapshot),
   switchTo: (to) => ipcRenderer.invoke(IPC.switchTo, to),
   fitHeight: (height) => ipcRenderer.send(IPC.fitHeight, height),
-  onQuickAdd: (listener) => {
-    const handler = () => listener();
-    ipcRenderer.on(IPC.quickAdd, handler);
-    return () => ipcRenderer.off(IPC.quickAdd, handler);
-  },
+  placeStrip: (mode) => ipcRenderer.invoke(IPC.placeStrip, mode),
   app: {
     settings: () => ipcRenderer.invoke(IPC.appSettings),
     setOpenAtLogin: (on) => ipcRenderer.invoke(IPC.setOpenAtLogin, on),
-    setQuickAddHotkey: (accelerator) => ipcRenderer.invoke(IPC.setQuickAddHotkey, accelerator),
   },
   gcal: {
     status: () => ipcRenderer.invoke(IPC.gcalStatus),

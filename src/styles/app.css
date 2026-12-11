@@ -99,7 +99,12 @@ html.layout-triage #root { height: 100vh; }
 .pick-index { flex-shrink: 0; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; background: var(--muted); color: var(--muted-foreground); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
 .pick-item.first .pick-index { background: var(--primary); color: var(--primary-foreground); }
 .done-list { list-style: none; margin: 4px 0 0; padding: 0; font-size: 13px; color: var(--muted-foreground); }
-.done-list li { padding: 2px 4px; text-decoration: line-through; }
+.done-list li { padding: 0; }
+.done-item { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 2px 4px; border-radius: 4px; cursor: pointer; color: inherit; }
+.done-item span { text-decoration: line-through; }
+.done-item:hover:not(:disabled), .done-item:focus-visible { background: var(--muted); color: var(--foreground); }
+.done-item:hover:not(:disabled)::after { content: '  · uncheck'; font-size: 12px; color: var(--primary); }
+.done-item:disabled { cursor: default; }
 .pick-footer { margin-top: auto; padding-top: 8px; }
 .btn-block { width: 100%; padding: 8px 12px; }
 .btn-sm { padding: 3px 10px; font-size: 12px; }
@@ -254,3 +259,30 @@ html.layout-strip:not(.web) .strip { height: auto; max-height: 100vh; border: 0;
 .pick-block { margin-top: 2px; font-size: 12px; color: var(--primary); }
 .pick-item.dragging { opacity: 0.4; }
 .block-line { font-size: 11px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: 0.04em; }
+
+/* Undo after Done */
+.undo-line { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted-foreground); }
+.undo-line span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: line-through; }
+
+/* Settings: radio choices */
+.settings-choice { display: flex; flex-direction: column; gap: 2px; }
+.settings-choice label { display: flex; align-items: center; gap: 6px; }
+
+/* Taskbar bar: one row sitting in the taskbar; opens upward on hover or when pinned. */
+.strip.taskbar-mode { display: flex; flex-direction: column; }
+.strip.taskbar-mode .strip-body { order: 0; }
+.bar-row {
+  flex: none; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 4px;
+  -webkit-app-region: drag; /* drag along the taskbar */
+}
+.strip.taskbar-mode.expanded .bar-row { border-top: 1px solid var(--border); }
+.bar-row button, .bar-row input, .bar-row .bar-title { -webkit-app-region: no-drag; }
+.bar-title { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; }
+.bar-title.muted { font-weight: 400; }
+.bar-row .btn { padding: 4px 10px; font-size: 13px; }
+.bar-row .btn-primary { flex: none; }
+.bar-pin.on { color: var(--primary); }
+/* Browser preview: the bar sits at the bottom of the page, like on the taskbar. */
+html.web.layout-strip .strip.taskbar-mode { position: fixed; bottom: 0; left: min(900px, calc(100vw - 480px)); width: 480px; max-height: 100vh; border-radius: 8px 8px 0 0; }
+html.web.layout-strip #root:has(.taskbar-mode) { margin: 0; }
+.bar-grip { padding: 0 4px; color: var(--muted-foreground); cursor: grab; user-select: none; letter-spacing: -2px; }

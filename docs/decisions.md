@@ -102,8 +102,18 @@ Changed:
 - **Day reset:** the planning day starts at 04:00, so working past midnight keeps the pick. Skip counts add one per day since that pick, including days the app wasn't open.
 - **Errors:** a list of dismissable messages instead of one banner that the next error replaces.
 - **Calendar:** split creates the second half before shortening the original, and checks end-after-start and that the split time is inside the block (sample and Google paths share the rules). Only work blocks are editable or can hold tasks: your own timed events with no other guests (rooms don't count). Calendar changes reach the other window at once.
-- **Strip:** "Switch" opens the rest of the list (pick ↑ or drag to reorder) without turning on Next. Keys: D done, S skip, A add.
-- **Desktop:** closing a window hides it; the app lives in the tray (Quit is there). Global quick-add shortcut (default Ctrl+Alt+Space, changeable in Settings). Start with Windows (Settings or tray); run from source it starts this electron.exe with the last build, so it's off for `npm run dev`.
+- **Strip:** "Switch" opens the rest of the list (pick ↑ or drag to reorder) without turning on Next.
+- **Desktop:** closing a window hides it; the app lives in the tray (Quit is there). Start with Windows (Settings or tray); run from source it starts this electron.exe with the last build, so it's off for `npm run dev`.
 - **Google sign-in** is stored encrypted with Electron safeStorage (Windows DPAPI); an old plain-text token is encrypted on first use and the plain file removed.
 - Quick add removes the project it just created if creating the task then fails (Mindwtr's project delete is a soft delete). Ticking checklist items keeps fields Intendwtr doesn't know.
 - **Installer:** Smart App Control (On here) blocks the unsigned NSIS installer; it even stops `npm run dist`, which runs the installer stub to extract the uninstaller (Code Integrity event 3077). Electron's own exe isn't signed either; 45.0.0 runs only because its exact file has a reputation, so any changed exe is blocked too. Options are Emily's: keep running from source; sign builds with a code-signing certificate (e.g. Azure Trusted Signing); or turn off Smart App Control, which Windows can't turn back on without a reset. Nothing is signed.
+
+## D16. Taskbar bar, uncheck, fewer shortcuts (Emily, 2026-12-11)
+- **Removed:** the global quick-add shortcut (Ctrl+Alt+Space) and the D/S/A keys in the strip. Emily didn't want them.
+- **Uncheck:** after Done, the strip shows "✓ task · Undo" for 8 seconds. In triage, today's done tasks stay listed (struck through) under the pick; clicking one unchecks it. Unchecking reopens the task in Mindwtr (`POST /tasks/:id/reopen`), puts it back where it was in the pick, and restores its `#today` tag and star. For a repeating task, the next instance Mindwtr already made stays.
+- **Taskbar bar:** the focus strip can sit on the Windows taskbar instead of floating (⚙ Settings → Focus strip, or the ▁ / ❐ button in its title bar).
+  - Closed, it is one row as tall as the taskbar, 900 px from the screen's left edge and 480 px wide by default: drag grip, task name, Done, Skip, ^.
+  - Hovering opens it upward with everything the floating strip shows (details, checklist, notes, Switch, calendar, quick add, settings); leaving closes it after half a second. ^ keeps it open until clicked again. It also stays open while quick add or settings are open.
+  - Drag it by the grip along the taskbar, or make it wider; it remembers that and stays on the taskbar. It sits above the taskbar ("screen-saver" level) and is brought back to the top every 1.5 s, since the taskbar comes forward when clicked.
+  - Floating again puts the strip back where it last floated.
+  - Assumes the taskbar is at the bottom of the main screen. If the taskbar auto-hides, the bar is 48 px tall.

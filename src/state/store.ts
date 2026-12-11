@@ -88,6 +88,8 @@ interface Actions {
   /** Ticks or unticks one checklist item (Mindwtr's subtasks) of a task. */
   toggleChecklistItem: (taskId: string, itemId: string) => Promise<void>;
   moveToSomeday: (id: string) => Promise<void>;
+  /** Undo a check-off from today: open again in Mindwtr, back in the pick where it was. */
+  reopen: (id: string) => Promise<void>;
   /** Renames a task in Mindwtr (If-Match, re-read and retried on conflict). */
   renameTask: (id: string, title: string) => Promise<void>;
   /** Scoping check: appends steps to a task's checklist (Mindwtr's subtasks). */
@@ -140,6 +142,8 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 let errorSeq = 0;
+/** Tasks being reopened: the poll mustn't count them as done again meanwhile. */
+const reopening = new Set<string>();
 let lastReplay = 0;
 const REPLAY_EVERY_MS = 60_000;
 
@@ -318,7 +322,7 @@ export const useStore = create<Store>((set, get) => {
             }
           }
           const open = new Set(list.tasks.map((t) => t.id));
-          const finished = day.pick.filter((id) => !open.has(id) && !day.done.includes(id));
+          const finished = day.pick.filter((id) => !open.has(id) && !day.done.includes(id) && !reopening.has(id));
           if (finished.length) {
             const titles = { ...(day.doneTitles ?? {}) };
             for (const id of finished) titles[id] ??= before.find((t) => t.id === id)?.title ?? '';
@@ -552,6 +556,35 @@ export const useStore = create<Store>((set, get) => {
       } catch (error) {
         addError(message(error));
         set({ tasks: get().tasks.map((t) => (t.id === id && before !== undefined ? { ...t, title: before } : t)) });
+      }
+    },
+
+    async reopen(id) {
+      const { day } = get();
+      if (!day.done.includes(id)) return;
+      reopening.add(id);
+      saveDay({ ...day, done: day.done.filter((x) => x !== id) });
+      try {
+        await serial(async () => {
+          let current = await mindwtr.getTask(id);
+          if (current.task.status === 'done') {
+            try {
+              current = await mindwtr.reopenTask(id, current.version);
+            } catch (error) {
+              if (!(error instanceof ApiError && error.isConflict)) throw error;
+              const fresh = await mindwtr.getTask(id);
+              current = fresh.task.status === 'done' ? await mindwtr.reopenTask(id, fresh.version) : fresh;
+            }
+          }
+          applyVersioned(current);
+        });
+        await syncToMindwtr(false); // today tag and star back
+      } catch (error) {
+        const d = get().day;
+        if (!d.done.includes(id)) saveDay({ ...d, done: [...d.done, id] });
+        addError(`Couldn't reopen "${get().day.doneTitles?.[id] ?? 'task'}": ${message(error)}`);
+      } finally {
+        reopening.delete(id);
       }
     },
 
