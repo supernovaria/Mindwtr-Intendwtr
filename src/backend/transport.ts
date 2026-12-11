@@ -83,6 +83,16 @@ export async function connectionInfo(): Promise<ConnectionInfo | null> {
   }
 }
 
+/** Read-only copy of open tasks, projects and areas from Mindwtr's own store (Tauri only). */
+export async function snapshot(): Promise<{ tasks: unknown[]; projects: unknown[]; areas: unknown[] } | null> {
+  if (!isTauri) return null;
+  try {
+    return await tauriInvoke('mindwtr_snapshot');
+  } catch {
+    return null;
+  }
+}
+
 /** Mindwtr's `settings.gtd.focusTaskLimit` (1–10, default 3), read-only. */
 export async function focusTaskLimit(): Promise<number | null> {
   try {

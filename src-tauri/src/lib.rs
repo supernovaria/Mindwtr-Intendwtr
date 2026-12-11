@@ -27,6 +27,11 @@ async fn mindwtr_focus_limit() -> Option<u32> {
     tauri::async_runtime::spawn_blocking(mindwtr::focus_limit).await.ok().flatten()
 }
 
+#[tauri::command]
+async fn mindwtr_snapshot() -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(mindwtr::snapshot).await.map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let client = reqwest::Client::builder()
@@ -35,7 +40,7 @@ pub fn run() {
         .expect("http client");
     tauri::Builder::default()
         .manage(Http(client))
-        .invoke_handler(tauri::generate_handler![mindwtr_request, mindwtr_connection, mindwtr_focus_limit])
+        .invoke_handler(tauri::generate_handler![mindwtr_request, mindwtr_connection, mindwtr_focus_limit, mindwtr_snapshot])
         .setup(|app| {
             // Closing the triage window while the strip is hidden would leave an
             // invisible app running; closing either window quits.

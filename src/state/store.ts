@@ -7,7 +7,7 @@
 // Mindwtr itself back in within a few seconds.
 import { create } from 'zustand';
 import { ApiError, mindwtr, newIdempotencyKey, UnreachableError, updateTask, type VersionedTask } from '../backend/mindwtr';
-import { focusTaskLimit } from '../backend/transport';
+import { focusTaskLimit, snapshot } from '../backend/transport';
 import type { Area, Project, Task } from '../types';
 import { activePick, hasTodayTag, isoDate, isOpen, plannedWrites, patchFor, reconcilePick, rollSkips, skipCurrent, syncTarget, TODAY_TAG } from './logic';
 
@@ -29,7 +29,8 @@ export interface DayState {
   skipped?: string[];
 }
 
-export type Connection = 'connecting' | 'online' | 'offline';
+/** readonly: Mindwtr isn't running; tasks come from its database, read-only, and nothing can be written. */
+export type Connection = 'connecting' | 'online' | 'readonly' | 'offline';
 
 interface State {
   connection: Connection;
@@ -246,7 +247,22 @@ export const useStore = create<Store>((set, get) => {
           }
         }
       } catch (error) {
-        set({ connection: 'offline', connectionError: message(error) });
+        const snap = error instanceof UnreachableError ? await snapshot() : null;
+        if (snap) {
+          const limit = await focusTaskLimit();
+          set({
+            connection: 'readonly',
+            connectionError: message(error),
+            tasks: snap.tasks as Task[],
+            projects: snap.projects as Project[],
+            areas: (snap.areas as Area[]).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+            versions: {},
+            etag: null,
+            ...(limit ? { focusLimit: limit } : {}),
+          });
+        } else {
+          set({ connection: 'offline', connectionError: message(error) });
+        }
       }
     },
 

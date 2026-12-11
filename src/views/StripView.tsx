@@ -22,6 +22,7 @@ export function StripView() {
   const complete = useStore((s) => s.complete);
   const skip = useStore((s) => s.skip);
   const reorder = useStore((s) => s.reorder);
+  const online = useStore((s) => s.connection === 'online');
   const [showAll, setShowAll] = useState(false);
   const [adding, setAdding] = useState(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
@@ -59,8 +60,8 @@ export function StripView() {
             <p className="now-title">{current.title}</p>
             <TaskMeta task={current} projects={projects} areas={areas} today={today} />
             <div className="now-actions">
-              <button className="btn btn-primary" onClick={() => void complete(current.id)}>✓ Done</button>
-              <button className="btn btn-muted" onClick={() => void skip(current.id)} disabled={rest.length === 0} title="Move down one (passes over tasks you already skipped)">
+              <button className="btn btn-primary" disabled={!online} onClick={() => void complete(current.id)}>✓ Done</button>
+              <button className="btn btn-muted" onClick={() => void skip(current.id)} disabled={!online || rest.length === 0} title="Move down one (passes over tasks you already skipped)">
                 Skip
               </button>
             </div>

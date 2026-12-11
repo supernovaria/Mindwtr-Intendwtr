@@ -15,6 +15,11 @@ export function ConnectionBanner() {
           </span>
         </div>
       )}
+      {connection === 'readonly' && (
+        <div className="banner banner-warning" role="status">
+          <span>Mindwtr isn't running, so this is a read-only view of your tasks. Open Mindwtr to tick off, add or pick tasks.</span>
+        </div>
+      )}
       {writeError && (
         <div className="banner banner-error" role="alert">
           <span>{writeError}</span>

@@ -226,18 +226,9 @@ pub fn focus_limit() -> Option<u32> {
     if let Some(n) = std::env::var("INTENDWTR_FOCUS_LIMIT").ok().and_then(|v| v.parse().ok()) {
         return Some(n);
     }
-    let conn = resolve();
-    if conn.overridden {
-        return None;
-    }
-    let data_dir = conn.config_dir?.parent()?.join("data");
+    let data_dir = data_dir()?;
     let from_db = || -> Option<u32> {
-        use rusqlite::OpenFlags;
-        let db = rusqlite::Connection::open_with_flags(
-            data_dir.join("mindwtr.db"),
-            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )
-        .ok()?;
+        let db = open_db_readonly(&data_dir.join("mindwtr.db"))?;
         let text: String = db.query_row("SELECT data FROM settings WHERE id = 1", [], |r| r.get(0)).ok()?;
         let v: Value = serde_json::from_str(&text).ok()?;
         clamp_limit(v.pointer("/gtd/focusTaskLimit")).or(Some(3))
@@ -248,6 +239,111 @@ pub fn focus_limit() -> Option<u32> {
         clamp_limit(v.pointer("/settings/gtd/focusTaskLimit")).or(Some(3))
     };
     from_db().or_else(from_json)
+}
+
+/// Opens Mindwtr's SQLite store read-only. If Mindwtr is closed there may be
+/// no WAL index to share, so fall back to an immutable snapshot read.
+fn open_db_readonly(path: &Path) -> Option<rusqlite::Connection> {
+    use rusqlite::OpenFlags;
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX | OpenFlags::SQLITE_OPEN_URI;
+    if !path.exists() {
+        return None;
+    }
+    let ok = |c: rusqlite::Connection| c.query_row("SELECT count(*) FROM tasks", [], |_| Ok(())).ok().map(|_| c);
+    if let Some(c) = rusqlite::Connection::open_with_flags(path, flags).ok().and_then(ok) {
+        return Some(c);
+    }
+    let uri = format!("file:{}?immutable=1", path.to_string_lossy().replace('\\', "/"));
+    rusqlite::Connection::open_with_flags(uri, flags).ok().and_then(ok)
+}
+
+fn data_dir() -> Option<PathBuf> {
+    let conn = resolve();
+    if conn.overridden {
+        return None;
+    }
+    Some(conn.config_dir?.parent()?.join("data"))
+}
+
+fn json_col(raw: Option<String>) -> Value {
+    raw.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Array(vec![]))
+}
+
+/// Open tasks, projects and areas straight from Mindwtr's store, read-only,
+/// for when Mindwtr (and so the Local API) isn't running. No writes, ever.
+pub fn snapshot() -> Result<Value, String> {
+    let dir = data_dir().ok_or("No Mindwtr data folder found")?;
+    let db = open_db_readonly(&dir.join("mindwtr.db")).ok_or("Can't open Mindwtr's database read-only")?;
+    let mut tasks = Vec::new();
+    {
+        let mut stmt = db
+            .prepare(
+                "SELECT id, title, status, startTime, dueDate, tags, contexts, projectId, areaId, focusOrder, \
+                 isFocusedToday, createdAt, updatedAt FROM tasks \
+                 WHERE deletedAt IS NULL AND purgedAt IS NULL AND status NOT IN ('done', 'archived')",
+            )
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok(serde_json::json!({
+                    "id": r.get::<_, String>(0)?,
+                    "title": r.get::<_, String>(1)?,
+                    "status": r.get::<_, String>(2)?,
+                    "startTime": r.get::<_, Option<String>>(3)?,
+                    "dueDate": r.get::<_, Option<String>>(4)?,
+                    "tags": json_col(r.get::<_, Option<String>>(5)?),
+                    "contexts": json_col(r.get::<_, Option<String>>(6)?),
+                    "projectId": r.get::<_, Option<String>>(7)?,
+                    "areaId": r.get::<_, Option<String>>(8)?,
+                    "focusOrder": r.get::<_, Option<i64>>(9)?,
+                    "isFocusedToday": r.get::<_, Option<i64>>(10)?.unwrap_or(0) != 0,
+                    "createdAt": r.get::<_, String>(11)?,
+                    "updatedAt": r.get::<_, String>(12)?,
+                }))
+            })
+            .map_err(|e| e.to_string())?;
+        for row in rows.flatten() {
+            tasks.push(strip_nulls(row));
+        }
+    }
+    let mut projects = Vec::new();
+    {
+        let mut stmt = db
+            .prepare("SELECT id, title, status, color, orderNum, areaId FROM projects WHERE deletedAt IS NULL AND purgedAt IS NULL")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok(serde_json::json!({
+                    "id": r.get::<_, String>(0)?, "title": r.get::<_, String>(1)?, "status": r.get::<_, String>(2)?,
+                    "color": r.get::<_, String>(3)?, "order": r.get::<_, Option<i64>>(4)?, "areaId": r.get::<_, Option<String>>(5)?,
+                }))
+            })
+            .map_err(|e| e.to_string())?;
+        projects.extend(rows.flatten().map(strip_nulls));
+    }
+    let mut areas = Vec::new();
+    {
+        let mut stmt = db
+            .prepare("SELECT id, name, color, orderNum FROM areas WHERE deletedAt IS NULL")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok(serde_json::json!({
+                    "id": r.get::<_, String>(0)?, "name": r.get::<_, String>(1)?,
+                    "color": r.get::<_, Option<String>>(2)?, "order": r.get::<_, i64>(3)?,
+                }))
+            })
+            .map_err(|e| e.to_string())?;
+        areas.extend(rows.flatten().map(strip_nulls));
+    }
+    Ok(serde_json::json!({ "tasks": tasks, "projects": projects, "areas": areas }))
+}
+
+fn strip_nulls(v: Value) -> Value {
+    match v {
+        Value::Object(map) => Value::Object(map.into_iter().filter(|(_, v)| !v.is_null()).collect()),
+        other => other,
+    }
 }
 
 #[cfg(test)]
