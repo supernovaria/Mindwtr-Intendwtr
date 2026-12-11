@@ -30,6 +30,7 @@ function loadState(): Partial<Record<WindowName, Bounds>> {
   }
 }
 function saveBounds(name: WindowName, win: BrowserWindow) {
+  if (win.isMaximized() || win.isMinimized()) return;
   const state = loadState();
   state[name] = win.getBounds();
   try {
@@ -88,15 +89,15 @@ function createWindows() {
     alwaysOnTop: true,
     show: false,
     resizable: true,
-    // Double-clicking the top bar hides (minimizes) the strip instead of maximizing it.
-    maximizable: false,
     webPreferences: webPreferences(),
   });
   strip.setAlwaysOnTop(true, 'floating');
-  if (process.platform === 'win32') {
-    const WM_NCLBUTTONDBLCLK = 0x00a3; // double-click on a drag region (the strip's top bar)
-    strip.hookWindowMessage(WM_NCLBUTTONDBLCLK, () => strip.minimize());
-  }
+  // Double-clicking the top bar (a drag region) asks Windows to maximize the
+  // strip; turn that into minimize. The strip has no other way to maximize.
+  strip.on('maximize', () => {
+    strip.unmaximize();
+    strip.minimize();
+  });
   windows.triage = triage;
   windows.strip = strip;
   for (const [name, win] of Object.entries(windows) as [WindowName, BrowserWindow][]) {
