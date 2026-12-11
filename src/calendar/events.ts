@@ -165,7 +165,10 @@ export const useCalendar = create<CalendarState>((set, get) => ({
   calendars: [],
   chosen: readChosen() ?? [],
   async init() {
-    if (!bridge) return;
+    if (!bridge) {
+      await get().load(); // browser dev build: the sample day
+      return;
+    }
     try {
       const google = await gcal().status();
       set({ google });

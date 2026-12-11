@@ -274,6 +274,7 @@ function PickColumn() {
                   <span className="pick-body">
                     {task ? <TaskTitle task={task} /> : <span className="task-title">(not found in Mindwtr)</span>}
                     {task && <TaskMeta task={task} projects={projects} areas={areas} today={today} />}
+                    {task && <ScopePrompt task={task} dismissed={(day.scoped ?? []).includes(id)} />}
                   </span>
                   <button className="icon-button" aria-label="Remove from today" title="Remove from today" onClick={() => void removeFromPick(id)}>×</button>
                 </SortablePick>
@@ -298,6 +299,69 @@ function PickColumn() {
         </button>
       </div>
     </section>
+  );
+}
+
+/**
+ * Scoping check, inline in today's pick: "First step?" for picked tasks with
+ * no checklist. Steps typed here become Mindwtr checklist items.
+ */
+function ScopePrompt({ task, dismissed }: { task: Task; dismissed: boolean }) {
+  const addSteps = useStore((s) => s.addSteps);
+  const knowFirstStep = useStore((s) => s.knowFirstStep);
+  const online = useStore((s) => s.connection === 'online');
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const steps = task.checklist ?? [];
+  const left = steps.filter((x) => !x.isCompleted).length;
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+
+  if (!open) {
+    if (steps.length) return <span className="scope-done">✓ {left === steps.length ? `${steps.length} step${steps.length === 1 ? '' : 's'}` : `${left} of ${steps.length} steps left`}</span>;
+    if (dismissed || !online) return null;
+    return (
+      <button className="link-button scope-ask" onPointerDown={stop} onClick={() => setOpen(true)}>
+        First step?
+      </button>
+    );
+  }
+
+  const add = () => {
+    const title = text.trim();
+    if (!title) return;
+    setText('');
+    void addSteps(task.id, [title]);
+  };
+  return (
+    <div className="scope-box" onPointerDown={stop} onKeyDown={stop}>
+      <span className="scope-label">{steps.length ? 'Next step?' : 'Do you know the first step?'}</span>
+      {steps.length > 0 && (
+        <ol className="scope-steps">
+          {steps.map((x) => <li key={x.id} className={x.isCompleted ? 'done' : ''}>{x.title}</li>)}
+        </ol>
+      )}
+      <input
+        className="text-input scope-input"
+        autoFocus
+        value={text}
+        placeholder={steps.length ? 'Another step…' : 'Type the first step, Enter to add'}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') add();
+          if (e.key === 'Escape') setOpen(false);
+        }}
+      />
+      <div className="scope-actions">
+        {!steps.length && (
+          <button className="btn btn-muted btn-sm" onClick={() => { knowFirstStep(task.id); setOpen(false); }}>
+            I know it
+          </button>
+        )}
+        <button className="btn btn-muted btn-sm" onClick={() => { add(); setOpen(false); }}>
+          Done
+        </button>
+      </div>
+    </div>
   );
 }
 

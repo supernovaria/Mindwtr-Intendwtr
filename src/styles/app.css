@@ -234,3 +234,13 @@ html.layout-strip:not(.web) .strip { height: 100vh; border: 0; border-radius: 0;
 .candidate { text-align: left; }
 .cal-time-button { border: 0; background: transparent; padding: 0; cursor: pointer; text-align: left; }
 .cal-time-button:hover { color: var(--primary); text-decoration: underline; }
+
+/* Scoping check in today's pick */
+.scope-ask { align-self: flex-start; margin-top: 3px; font-size: 12px; }
+.scope-done { margin-top: 2px; font-size: 12px; color: var(--muted-foreground); }
+.scope-box { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface, var(--muted)); cursor: default; }
+.scope-label { font-size: 12px; font-weight: 600; }
+.scope-steps { margin: 0; padding-left: 18px; font-size: 13px; line-height: 18px; }
+.scope-steps li.done { color: var(--muted-foreground); text-decoration: line-through; }
+.scope-input { width: 100%; box-sizing: border-box; }
+.scope-actions { display: flex; gap: 6px; justify-content: flex-end; }

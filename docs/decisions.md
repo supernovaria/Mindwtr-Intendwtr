@@ -75,3 +75,7 @@
 - Double-click any task title (triage lists, today's pick, the strip's Now and Next) to rename it in place: Enter or clicking away saves to Mindwtr (If-Match on the task's version, re-read and retried on conflict); Esc cancels. Off while Mindwtr is read-only or unreachable.
 - In triage a single click on a title waits ~¼ s before picking, so a double-click doesn't also pick or unpick.
 - Calendar work blocks: double-click the name to rename it; click the time to move, resize or split the block.
+
+## D13. Scoping check (V2, Emily, 2026-12-11)
+- Inline in today's pick, no extra step: each picked task without a checklist shows "First step?". Steps typed there (Enter adds one, more can follow) are saved as Mindwtr checklist items, its native subtasks; Mindwtr has no child tasks. "I know it" stops asking for that task today.
+- Tasks that already have a checklist show "✓ N steps" (or how many are left) instead.

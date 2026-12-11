@@ -15,6 +15,10 @@ const POLL_MS = 4000;
 const DAY_KEY = 'intendwtr.day';
 const SKIPS_KEY = 'intendwtr.skips';
 
+function newItemId(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `step-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export interface DayState {
   date: string;
   /** Ordered task ids picked for today, done ones included. */
@@ -27,6 +31,10 @@ export interface DayState {
   doneTitles?: Record<string, string>;
   /** Tasks skipped since the last check-off; skipping passes over them. */
   skipped?: string[];
+  /** Picked tasks whose "First step?" prompt was answered with "I know it". */
+  scoped?: string[];
+  /** Time blocks: task id → calendar event id of the work block it is planned in. */
+  blocks?: Record<string, string>;
 }
 
 /** readonly: Mindwtr isn't running; tasks come from its database, read-only, and nothing can be written. */
@@ -66,6 +74,10 @@ interface Actions {
   moveToSomeday: (id: string) => Promise<void>;
   /** Renames a task in Mindwtr (If-Match, re-read and retried on conflict). */
   renameTask: (id: string, title: string) => Promise<void>;
+  /** Scoping check: appends steps to a task's checklist (Mindwtr's subtasks). */
+  addSteps: (id: string, titles: string[]) => Promise<void>;
+  /** Scoping check: "I know the first step" — stop asking for this task today. */
+  knowFirstStep: (id: string) => void;
   clearWriteError: () => void;
 }
 
@@ -400,6 +412,35 @@ export const useStore = create<Store>((set, get) => {
 
     keepSkipped(id) {
       saveSkips({ ...get().skips, [id]: 0 });
+    },
+
+    async addSteps(id, titles) {
+      const clean = titles.map((t) => t.trim()).filter(Boolean);
+      if (!clean.length) return;
+      const added = clean.map((title) => ({ id: newItemId(), title, isCompleted: false }));
+      try {
+        const result = await serial(() =>
+          updateTask(
+            mindwtr,
+            id,
+            (task) => ({
+              checklist: [
+                ...(task.checklist ?? []).map((item) => ({ id: item.id, title: item.title, isCompleted: item.isCompleted })),
+                ...added.filter((item) => !(task.checklist ?? []).some((x) => x.id === item.id)),
+              ],
+            }),
+            known(id),
+          ),
+        );
+        applyVersioned(result);
+      } catch (error) {
+        set({ writeError: message(error) });
+      }
+    },
+
+    knowFirstStep(id) {
+      const { day } = get();
+      if (!(day.scoped ?? []).includes(id)) saveDay({ ...day, scoped: [...(day.scoped ?? []), id] });
     },
 
     async renameTask(id, title) {
