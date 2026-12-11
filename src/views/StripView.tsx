@@ -1,5 +1,6 @@
-// The focus strip: a narrow always-on-top window. The current task big, the
-// next one or two below, the calendar's now/next, and quick add.
+// The focus strip: a narrow always-on-top window. The current task big, with
+// its notes and checklist; the next tasks only if turned on in settings; the
+// calendar's now/next, dimmed; and quick add.
 import { useState } from 'react';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -11,6 +12,9 @@ import { CalendarPanel } from '../components/CalendarPanel';
 import { ConnectionBanner } from '../components/ConnectionBanner';
 import { QuickAddBox } from '../components/QuickAddBox';
 import { TaskMeta } from '../components/TaskMeta';
+import { SettingsPanel } from '../components/SettingsPanel';
+import { useSettings } from '../state/settings';
+import type { Task } from '../types';
 
 const NEXT_SHOWN = 2;
 
@@ -25,6 +29,9 @@ export function StripView() {
   const online = useStore((s) => s.connection === 'online');
   const [showAll, setShowAll] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const showNext = useSettings((s) => s.showNext);
+  const toggleChecklistItem = useStore((s) => s.toggleChecklistItem);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const today = isoDate(new Date());
   const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -49,16 +56,19 @@ export function StripView() {
         </span>
         <span className="titlebar-spacer" />
         <button className="icon-button" title="Quick add" aria-label="Quick add" aria-expanded={adding} onClick={() => setAdding(!adding)}>＋</button>
+        <button className="icon-button" title="Settings" aria-label="Settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>⚙</button>
         <button className="icon-button" title="Back to triage" aria-label="Back to triage" onClick={() => void switchTo('triage')}>⤢</button>
       </div>
       <ConnectionBanner />
       <div className="strip-body">
+        {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
         {adding && <QuickAddBox compact placeholder="Add for today…" />}
         {current ? (
           <div className="now-card">
             <span className="now-label">Now</span>
             <p className="now-title">{current.title}</p>
             <TaskMeta task={current} projects={projects} areas={areas} today={today} />
+            <TaskDetails task={current} canEdit={online} onToggle={(itemId) => void toggleChecklistItem(current.id, itemId)} />
             <div className="now-actions">
               <button className="btn btn-primary" disabled={!online} onClick={() => void complete(current.id)}>✓ Done</button>
               <button className="btn btn-muted" onClick={() => void skip(current.id)} disabled={!online || rest.length === 0} title="Move down one (passes over tasks you already skipped)">
@@ -72,7 +82,7 @@ export function StripView() {
             <button className="btn btn-muted" onClick={() => void switchTo('triage')}>Pick more tasks</button>
           </div>
         )}
-        {rest.length > 0 && (
+        {showNext && rest.length > 0 && (
           <div className="next-list">
             <span className="section-label">Next</span>
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
@@ -94,6 +104,45 @@ export function StripView() {
           <CalendarPanel compact />
         </div>
       </div>
+    </div>
+  );
+}
+
+function estimateLabel(estimate: Task['timeEstimate']): string | null {
+  if (!estimate) return null;
+  const minutes = estimate.startsWith('custom:') ? Number(estimate.slice(7)) : null;
+  const value = minutes ?? estimate;
+  if (typeof value === 'number') return value >= 60 ? `${Math.round((value / 60) * 10) / 10} h` : `${value} min`;
+  return value.replace('min', ' min').replace('hr', ' h');
+}
+
+/** The current task's notes, checklist (Mindwtr's subtasks), estimate and place. */
+function TaskDetails({ task, canEdit, onToggle }: { task: Task; canEdit: boolean; onToggle: (itemId: string) => void }) {
+  const checklist = task.checklist ?? [];
+  const done = checklist.filter((item) => item.isCompleted).length;
+  const estimate = estimateLabel(task.timeEstimate);
+  const description = task.description?.trim();
+  if (!checklist.length && !description && !estimate && !task.location) return null;
+  return (
+    <div className="task-details">
+      {(estimate || task.location) && (
+        <span className="task-facts">
+          {estimate && <span>⏱ {estimate}</span>}
+          {task.location && <span>📍 {task.location}</span>}
+        </span>
+      )}
+      {checklist.length > 0 && (
+        <div className="checklist">
+          <span className="section-label">Checklist {done}/{checklist.length}</span>
+          {checklist.map((item) => (
+            <label key={item.id} className={`checklist-item${item.isCompleted ? ' done' : ''}`}>
+              <input type="checkbox" checked={item.isCompleted} disabled={!canEdit} onChange={() => onToggle(item.id)} />
+              <span>{item.title}</span>
+            </label>
+          ))}
+        </div>
+      )}
+      {description && <p className="task-description">{description}</p>}
     </div>
   );
 }

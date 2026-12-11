@@ -54,7 +54,7 @@ const task = (title, extra = {}) => ({
 });
 const tasks = [
   task('Send venue contract back', { projectId: 'proj-conf', dueDate: iso(0), tags: ['#today'] }),
-  task('Book speaker hotel rooms', { projectId: 'proj-conf', dueDate: iso(0) }),
+  task('Book speaker hotel rooms', { projectId: 'proj-conf', dueDate: iso(0), timeEstimate: '30min', description: 'Block 12 rooms near the venue for 3 nights.\nAsk for the conference rate; the contact is in the shared sheet.', checklist: [{ id: 'c1', title: 'Get speaker list with arrival dates', isCompleted: true }, { id: 'c2', title: 'Request quotes from two hotels', isCompleted: false }, { id: 'c3', title: 'Confirm and send booking codes', isCompleted: false }] }),
   task('Pay electricity bill', { areaId: 'area-home', dueDate: iso(-1) }),
   task('Draft schedule v2', { projectId: 'proj-conf', dueDate: iso(2), contexts: ['@computer'] }),
   task('Review homepage copy', { projectId: 'proj-website', dueDate: iso(4) }),

@@ -61,6 +61,8 @@ interface Actions {
   removeFromPick: (id: string) => Promise<void>;
   quickAdd: (title: string, props: Record<string, unknown>, newProject?: { title: string; areaId?: string }) => Promise<Task>;
   keepSkipped: (id: string) => void;
+  /** Ticks or unticks one checklist item (Mindwtr's subtasks) of a task. */
+  toggleChecklistItem: (taskId: string, itemId: string) => Promise<void>;
   moveToSomeday: (id: string) => Promise<void>;
   clearWriteError: () => void;
 }
@@ -368,6 +370,30 @@ export const useStore = create<Store>((set, get) => {
       saveDay({ ...day, pick: [...day.pick, created.task.id] });
       if (get().day.started) await syncToMindwtr(false);
       return created.task;
+    },
+
+    async toggleChecklistItem(taskId, itemId) {
+      try {
+        const result = await serial(() =>
+          updateTask(
+            mindwtr,
+            taskId,
+            (task) => {
+              const list = task.checklist ?? [];
+              if (!list.some((item) => item.id === itemId)) return null;
+              return {
+                checklist: list.map((item) =>
+                  item.id === itemId ? { id: item.id, title: item.title, isCompleted: !item.isCompleted } : { id: item.id, title: item.title, isCompleted: item.isCompleted },
+                ),
+              };
+            },
+            known(taskId),
+          ),
+        );
+        applyVersioned(result);
+      } catch (error) {
+        set({ writeError: message(error) });
+      }
     },
 
     keepSkipped(id) {

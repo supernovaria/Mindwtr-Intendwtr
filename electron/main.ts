@@ -74,7 +74,7 @@ function createWindows() {
   const work = screen.getPrimaryDisplay().workArea;
   const strip = new BrowserWindow({
     width: 340,
-    height: 460,
+    height: 560,
     x: work.x + work.width - 360,
     y: work.y + 80,
     ...visibleBounds(state.strip),

@@ -60,3 +60,9 @@
 - Electron works: its binary is known to Smart App Control. **Pin Electron to exactly 45.0.0** (same binary as QuickAdd); 45.7.0 was blocked as too new. Check `Microsoft-Windows-CodeIntegrity/Operational` (event 3077) if a new version won't start.
 - The React UI is unchanged. Main process (`electron/`): Local API proxy, data.json reads, Google Calendar, two windows (triage + frameless always-on-top strip, positions remembered).
 - Read-only fallback when Mindwtr is closed reads the `data.json` mirror instead of SQLite (no native module needed).
+
+## D11. Focus strip details, settings, weather (Emily, 2026-12-11)
+- The strip shows the current task's checklist (Mindwtr's subtasks, tickable; written back with If-Match), notes, time estimate and location.
+- "Next" is hidden by default to keep focus; Settings (⚙, in both windows) turns it on. The strip's calendar is dimmed until hovered.
+- Triage shows the weather next to the date: feels-like now, today's feels-like max, a monochrome icon; details on hover, double-click to change the place (default Berlin). Data from Open-Meteo (no key; only the place's coordinates, or a typed place name when searching, are sent).
+- Settings live in localStorage, per machine.

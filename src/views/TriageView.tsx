@@ -13,10 +13,13 @@ import { CalendarPanel } from '../components/CalendarPanel';
 import { ConnectionBanner } from '../components/ConnectionBanner';
 import { TaskMeta } from '../components/TaskMeta';
 import { switchTo } from '../backend/windows';
+import { WeatherBadge } from '../components/Weather';
+import { SettingsPanel } from '../components/SettingsPanel';
 
 const BROWSE_STATUSES = new Set(['next', 'inbox', 'waiting']);
 
 export function TriageView() {
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const tasks = useStore((s) => s.tasks);
   const projects = useStore((s) => s.projects);
   const areas = useStore((s) => s.areas);
@@ -57,9 +60,18 @@ export function TriageView() {
       <header className="triage-header">
         <div>
           <h1>What do you want to do today?</h1>
-          <p className="muted">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <p className="header-sub">
+            <span className="muted">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+            <WeatherBadge />
+          </p>
         </div>
         <div className="header-actions">
+          <button className="icon-button" title="Settings" aria-label="Settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>⚙</button>
+          {settingsOpen && (
+            <div className="settings-popover">
+              <SettingsPanel onClose={() => setSettingsOpen(false)} />
+            </div>
+          )}
           <button className="btn btn-muted" onClick={() => void switchTo('strip')} disabled={!day.started}>
             Focus strip →
           </button>
