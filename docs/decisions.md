@@ -31,3 +31,24 @@
 - Today's pick starts empty each morning.
 - Which calendars count: chosen in app settings.
 - The focus strip is a narrow always-on-top window the user places; true edge-docking (AppBar) is not required.
+
+## D7. Local API details (from Mindwtr's `local_api.rs`, API v2)
+- Versions are ETags: every task in `GET /tasks` has one in `versions{id: "sha256-…"}`; `GET/PATCH /tasks/:id` return `{version, task}`. Edits and `POST /tasks/:id/complete` send `If-Match: "<version>"`; stale → 412 `task_version_conflict` → re-read and retry (max 3).
+- Creates send `Idempotency-Key`; a retry with the same key returns the first task.
+- Polling: `GET /tasks` with `If-None-Match` → 304 when unchanged. Every 4 s, plus on window focus.
+- Mindwtr enforces the focus limit itself: setting `isFocusedToday: true` past the limit is silently dropped, and starring an inbox task promotes it to `next`. The app writes unstars first, then stars in pick order, and reports stars that didn't stick.
+- The focus limit isn't in the API; it is read read-only from `mindwtr.db` (`settings` row) or the `data.json` mirror.
+- Tags are stored with `#`: the tag is `#today`.
+- The bearer token stays in Rust; the page calls a `mindwtr_request` command limited to 127.0.0.1 and to the If-Match/If-None-Match/Idempotency-Key headers.
+
+## D8. Today's list, stars and skipping (Emily, 2026-12-11)
+- The pick (order, done list, skip counter) is local (localStorage, shared by both windows).
+- Once the day is started, today's list follows the `#today` tag in Mindwtr: tagging a task elsewhere (e.g. Mindwtr mobile) adds it at the end, untagging removes it.
+- Morning "Start my day": `#today` is removed from every task outside the pick and added to the pick. Stars (focus flag) go on the current task + next ones up to the focus limit and move along as tasks are done. Stars on tasks outside the pick are never removed; triage lists starred tasks first instead.
+- Skip moves the current task down one. Tasks already skipped since the last check-off are passed over, so two skipped tasks don't swap back and forth; when everything has been skipped, the round starts over.
+- "Due this week" = the next 6 days after today. Overdue tasks are shown under "Due today".
+- Browsing shows next/inbox/waiting tasks that are available (no future start date); someday and reference are hidden.
+- Skip counter: at the first poll of a new day, each task from yesterday's pick that wasn't done and is still open gets +1; done tasks reset. From 3 on, triage asks "Still want this, or move it to someday?" (Keep resets the count).
+
+## D9. Licence
+- AGPL-3.0-only, same as Mindwtr and QuickAdd, because `vendor/mindwtr-core` and QuickAdd's parser are included.
