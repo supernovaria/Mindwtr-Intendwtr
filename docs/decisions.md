@@ -39,6 +39,7 @@
 - Mindwtr enforces the focus limit itself: setting `isFocusedToday: true` past the limit is silently dropped, and starring an inbox task promotes it to `next`. The app writes unstars first, then stars in pick order, and reports stars that didn't stick.
 - The focus limit isn't in the API; it is read read-only from the `data.json` mirror.
 - Tags are stored with `#`: the tag is `#today`.
+- `focusOrder` is not written: Mindwtr drops it for tasks starred for today (it keeps it only for tasks queued for a later day). Order in the strip is the app's own.
 - The bearer token stays in the Electron main process; the page calls `window.intendwtr.request`, limited to 127.0.0.1 and to the If-Match/If-None-Match/Idempotency-Key headers.
 - The focus limit and the read-only fallback come from Mindwtr's `data.json` mirror (read only, never written).
 

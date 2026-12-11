@@ -105,9 +105,10 @@ export function patchFor(task: Task, target: SyncTarget, pickIds: Set<string>): 
 
   const order = target.focused.get(task.id);
   const isFocused = Boolean(task.isFocusedToday);
+  // No focusOrder: Mindwtr drops it for tasks starred for today (it keeps it
+  // only for ones queued for a later day), so writing it would just bump rev.
   if (order !== undefined) {
     if (!isFocused) patch.isFocusedToday = true;
-    if (task.focusOrder !== order) patch.focusOrder = order;
   } else if (isFocused && (pickIds.has(task.id) || target.removed.has(task.id))) {
     patch.isFocusedToday = false;
   }

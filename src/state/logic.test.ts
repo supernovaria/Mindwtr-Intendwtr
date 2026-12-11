@@ -38,11 +38,11 @@ describe('sync target', () => {
   it('morning reset: tags the pick, untags the rest, stars the top N', () => {
     const target = syncTarget(['a', 'e', 'b'], [], 2, true);
     const pick = new Set(['a', 'e', 'b']);
-    expect(patchFor(tasks[0], target, pick)).toEqual({ tags: ['#today'], isFocusedToday: true, focusOrder: 0 });
+    expect(patchFor(tasks[0], target, pick)).toEqual({ tags: ['#today'], isFocusedToday: true });
     expect(patchFor(tasks[1], target, pick)).toBeNull(); // tagged, third in line, not focused
     expect(patchFor(tasks[2], target, pick)).toBeNull(); // stars outside the pick stay
     expect(patchFor(tasks[3], target, pick)).toEqual({ tags: [] });
-    expect(patchFor(tasks[4], target, pick)).toEqual({ tags: ['#today'], isFocusedToday: true, focusOrder: 1 });
+    expect(patchFor(tasks[4], target, pick)).toEqual({ tags: ['#today'], isFocusedToday: true });
   });
 
   it('mid-day: leaves other tasks alone unless just removed from the pick', () => {
