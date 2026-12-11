@@ -218,3 +218,8 @@ html.web .strip { height: auto; }
 .gcal-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; color: var(--muted-foreground); }
 .gcal-steps a { color: var(--primary); }
 .settings-panel .small { font-size: 12px; line-height: 17px; }
+
+/* Strip: the current task takes all the room left; long notes scroll inside it. */
+.strip .now-card { flex: 1 1 auto; min-height: 0; }
+.strip .task-details { flex: 1 1 auto; min-height: 0; }
+.strip .task-description { flex: 1 1 auto; min-height: 60px; max-height: none; }

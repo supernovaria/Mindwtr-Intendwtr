@@ -86,9 +86,15 @@ function createWindows() {
     alwaysOnTop: true,
     show: false,
     resizable: true,
+    // Double-clicking the top bar hides (minimizes) the strip instead of maximizing it.
+    maximizable: false,
     webPreferences: webPreferences(),
   });
   strip.setAlwaysOnTop(true, 'floating');
+  if (process.platform === 'win32') {
+    const WM_NCLBUTTONDBLCLK = 0x00a3; // double-click on a drag region (the strip's top bar)
+    strip.hookWindowMessage(WM_NCLBUTTONDBLCLK, () => strip.minimize());
+  }
   windows.triage = triage;
   windows.strip = strip;
   for (const [name, win] of Object.entries(windows) as [WindowName, BrowserWindow][]) {

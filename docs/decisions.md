@@ -66,4 +66,5 @@
 - "Next" is hidden by default to keep focus (and the "Now" label with it); Settings (⚙, in both windows) turns it on. The strip's calendar is dimmed (plain weight) until hovered; task meta is dimmed too.
 - Triage shows the weather next to the date: feels-like now, today's feels-like max, a monochrome icon; details on hover, double-click to change the place (default Berlin). Data from Open-Meteo (no key; only the place's coordinates, or a typed place name when searching, are sent).
 - Settings live in localStorage, per machine.
+- Double-clicking the strip's top bar minimizes it (taskbar or "Focus strip →" brings it back). The current task fills the strip's free space; long notes scroll inside it.
 - The calendar is hidden (no sample day) until Google Calendar is connected. Setup is in Settings: pick the downloaded OAuth client file (copied in as `credentials.json`), connect, choose calendars, disconnect.
