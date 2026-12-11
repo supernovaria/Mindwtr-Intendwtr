@@ -117,3 +117,8 @@ Changed:
   - Drag it by the grip along the taskbar, or make it wider; it remembers that and stays on the taskbar. It sits above the taskbar ("screen-saver" level) and is brought back to the top every 1.5 s, since the taskbar comes forward when clicked.
   - Floating again puts the strip back where it last floated.
   - Assumes the taskbar is at the bottom of the main screen. If the taskbar auto-hides, the bar is 48 px tall.
+
+## D17. No installer for now: run from source (Emily, 2026-12-11)
+- Intendwtr runs from the repo: `npm run build`, then `npm start`. "Start with Windows" uses that setup.
+- No code signing, and Smart App Control stays on. The unsigned installer isn't used (SAC blocks it; see D15).
+- Revisit if a signed build is wanted later, e.g. for other machines.

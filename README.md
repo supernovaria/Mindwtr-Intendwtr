@@ -44,11 +44,16 @@ npm run typecheck
 
 Open ⚙ Settings → Google Calendar, choose the downloaded OAuth client file (a "Desktop app" client; steps in `emily-tasks.md`), and click **Connect Google Calendar**. Then choose which calendars to show. The calendar is hidden until it is connected. The file is kept as `credentials.json` in `%APPDATA%\intendwtr\`.
 
-## Installer
+## Everyday use: run from source
+
+There is no installer for now: Smart App Control blocks unsigned installers, and builds aren't signed (docs/decisions.md, D17). Run the built app from the repo instead:
 
 ```powershell
-npm run dist         # release/Intendwtr-Setup-0.1.0.exe
+npm run build
+npm start
 ```
+
+Rebuild after pulling changes. "Start with Windows" in ⚙ Settings works with `npm start` (not with `npm run dev`). `npm run dist` still builds an installer, but Smart App Control stops it.
 
 ## License
 
