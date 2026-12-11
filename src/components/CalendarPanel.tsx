@@ -21,13 +21,13 @@ function useTick(ms: number) {
 
 /** Today's events. `editable`: work blocks can be renamed, moved and split. `compact`: now + next few. */
 export function CalendarPanel({ editable, compact }: { editable?: boolean; compact?: boolean }) {
-  const { events, error, load, provider } = useCalendar();
+  const { events, error, load, provider, init } = useCalendar();
   useTick(60_000);
   useEffect(() => {
-    void load();
+    void init().then(() => load());
     const id = setInterval(() => void load(), 5 * 60_000);
     return () => clearInterval(id);
-  }, [load]);
+  }, [load, init]);
   const now = new Date();
 
   if (compact) {
@@ -51,6 +51,7 @@ export function CalendarPanel({ editable, compact }: { editable?: boolean; compa
     <div className="cal">
       <h2>Calendar</h2>
       <p className="muted small">{provider.name}</p>
+      <CalendarSettings />
       {error && <p className="error-text">{error}</p>}
       {events.filter((e) => e.allDay).map((e) => (
         <div key={e.id} className="cal-event all-day"><span className="cal-title">{e.title}</span></div>
@@ -112,6 +113,43 @@ function EventRow({ event, editable, past, now }: { event: CalEvent; editable: b
               Save
             </button>
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CalendarSettings() {
+  const { google, calendars, chosen, signIn, signOut, setChosen } = useCalendar();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!google) return null;
+  if (!google.hasCredentials) {
+    return <p className="muted small">To connect Google Calendar, put <code>credentials.json</code> in <code>{google.credentialsPath.replace(/[\\/]credentials\.json$/, '')}</code> and restart.</p>;
+  }
+  if (!google.signedIn) {
+    return (
+      <button className="btn btn-muted btn-sm" disabled={busy} onClick={async () => { setBusy(true); await signIn(); setBusy(false); }}>
+        {busy ? 'Waiting for Google sign-in in your browser…' : 'Connect Google Calendar'}
+      </button>
+    );
+  }
+  return (
+    <div className="cal-settings">
+      <button className="link-button" onClick={() => setOpen(!open)}>{open ? 'Done' : 'Choose calendars'}</button>
+      {open && (
+        <div className="cal-settings-list">
+          {calendars.map((c) => (
+            <label key={c.id} className="checkbox">
+              <input
+                type="checkbox"
+                checked={chosen.includes(c.id)}
+                onChange={(e) => void setChosen(e.target.checked ? [...chosen, c.id] : chosen.filter((x) => x !== c.id))}
+              />
+              <span className="dot" style={{ background: c.color }} /> {c.name}
+            </label>
+          ))}
+          <button className="link-button" onClick={() => void signOut()}>Disconnect Google</button>
         </div>
       )}
     </div>
