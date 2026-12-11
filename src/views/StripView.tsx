@@ -1,12 +1,13 @@
 // The focus strip: a narrow always-on-top window. The current task big, with
 // its notes and checklist; the next tasks only if turned on in settings; the
 // calendar's now/next, dimmed; and quick add.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useStore } from '../state/store';
-import { activePick, isoDate } from '../state/logic';
+import { activePick, blockQueue, isoDate, type BlockQueue } from '../state/logic';
+import { formatTime, useCalendar } from '../calendar/events';
 import { switchTo } from '../backend/windows';
 import { CalendarPanel, useCalendarShown, useCalendarSync } from '../components/CalendarPanel';
 import { ConnectionBanner } from '../components/ConnectionBanner';
@@ -39,8 +40,16 @@ export function StripView() {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const today = isoDate(new Date());
   const byId = new Map(tasks.map((t) => [t.id, t]));
+  const events = useCalendar((s) => s.events);
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTick((n) => n + 1), 30_000); // blocks start and end
+    return () => clearInterval(id);
+  }, []);
   const active = activePick(day.pick, day.done);
-  const [currentId, ...rest] = active;
+  const workBlocks = events.filter((e) => e.editable && !e.allDay).map((e) => ({ id: e.id, start: e.start, end: e.end }));
+  const focus = blockQueue(active, day.blocks ?? {}, workBlocks, new Date());
+  const [currentId, ...rest] = focus.ids;
   const current = currentId ? byId.get(currentId) : undefined;
   const queue = showAll ? rest : rest.slice(0, NEXT_SHOWN);
   const total = day.pick.length;
@@ -69,13 +78,14 @@ export function StripView() {
         {adding && <QuickAddBox compact placeholder="Add for today…" />}
         {current ? (
           <div className="now-card">
+            <BlockLine queue={focus} title={(id) => events.find((e) => e.id === id)?.title ?? 'Work block'} />
             {showNext && rest.length > 0 && <span className="now-label">Now</span>}
             <EditableTitle as="p" className="now-title" value={current.title} disabled={!online} onSave={(title) => void renameTask(current.id, title)} />
             <TaskMeta task={current} projects={projects} areas={areas} today={today} />
             <TaskDetails task={current} canEdit={online} onToggle={(itemId) => void toggleChecklistItem(current.id, itemId)} />
             <div className="now-actions">
               <button className="btn btn-primary" disabled={!online} onClick={() => void complete(current.id)}>✓ Done</button>
-              <button className="btn btn-muted" onClick={() => void skip(current.id)} disabled={!online || rest.length === 0} title="Move down one (passes over tasks you already skipped)">
+              <button className="btn btn-muted" onClick={() => void skip(current.id, focus.ids)} disabled={!online || rest.length === 0} title="Move down one (passes over tasks you already skipped)">
                 Skip
               </button>
             </div>
@@ -119,6 +129,14 @@ export function StripView() {
       </div>
     </div>
   );
+}
+
+/** Time blocks: which block the strip is working through. */
+function BlockLine({ queue, title }: { queue: BlockQueue; title: (id: string) => string }) {
+  if (queue.mode === 'block' && queue.block) return <span className="block-line">{title(queue.block.id)} · until {formatTime(queue.block.end)}</span>;
+  if (queue.mode === 'next' && queue.block) return <span className="block-line">Up next at {formatTime(queue.block.start)}: {title(queue.block.id)}</span>;
+  if (queue.mode === 'free') return <span className="block-line">Outside your work blocks</span>;
+  return null;
 }
 
 function estimateLabel(estimate: Task['timeEstimate']): string | null {

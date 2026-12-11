@@ -244,3 +244,14 @@ html.layout-strip:not(.web) .strip { height: 100vh; border: 0; border-radius: 0;
 .scope-steps li.done { color: var(--muted-foreground); text-decoration: line-through; }
 .scope-input { width: 100%; box-sizing: border-box; }
 .scope-actions { display: flex; gap: 6px; justify-content: flex-end; }
+
+/* Time blocks */
+.drag-card { padding: 6px 10px; border-radius: 6px; background: var(--card); border: 1px solid var(--primary); box-shadow: 0 8px 20px rgb(0 0 0 / 0.15); font-size: 13px; max-width: 280px; cursor: grabbing; }
+.cal-event.drop-over .cal-main { background: var(--accent-tint); outline: 2px dashed var(--primary); outline-offset: -2px; }
+.block-tasks { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; width: 100%; }
+.block-task { font-size: 12px; line-height: 17px; padding: 2px 6px; border-radius: 4px; background: var(--muted); cursor: grab; touch-action: none; }
+.block-task.done { color: var(--muted-foreground); text-decoration: line-through; cursor: default; }
+.block-task.dragging { opacity: 0.4; }
+.pick-block { margin-top: 2px; font-size: 12px; color: var(--primary); }
+.pick-item.dragging { opacity: 0.4; }
+.block-line { font-size: 11px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: 0.04em; }

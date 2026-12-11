@@ -24,6 +24,8 @@ export interface CalendarProvider {
   update(id: string, change: { title?: string; start?: Date; end?: Date }): Promise<CalEvent>;
   /** Splits [start, end) at `at` into two events with the same title. */
   split(id: string, at: Date): Promise<[CalEvent, CalEvent]>;
+  /** Time blocks: writes the block's task list into the event description (between markers). */
+  setTaskList(id: string, lines: string[]): Promise<void>;
 }
 
 function at(h: number, m = 0): Date {
@@ -34,11 +36,15 @@ function at(h: number, m = 0): Date {
 
 export function createStubProvider(): CalendarProvider {
   let n = 0;
+  const descriptions = new Map<string, string>(); // the sample day keeps written task lists in memory
+  // Times relative to now, so there is always a past, a running and an upcoming work block to try things with.
+  const h = new Date().getHours();
   let events: CalEvent[] = [
-    { id: 'e1', calendarId: 'work', title: 'Work block', start: at(9), end: at(11), allDay: false, color: '#2563eb', editable: true },
-    { id: 'e2', calendarId: 'meet', title: 'Team sync', start: at(11, 30), end: at(12), allDay: false, color: '#9333ea', editable: false },
-    { id: 'e3', calendarId: 'work', title: 'Work block', start: at(13), end: at(15, 30), allDay: false, color: '#2563eb', editable: true },
-    { id: 'e4', calendarId: 'meet', title: 'Call with venue', start: at(16), end: at(16, 30), allDay: false, color: '#9333ea', editable: false },
+    { id: 'e1', calendarId: 'work', title: 'Work block', start: at(h - 3), end: at(h - 1), allDay: false, color: '#2563eb', editable: true },
+    { id: 'e2', calendarId: 'meet', title: 'Team sync', start: at(h - 1), end: at(h - 1, 30), allDay: false, color: '#9333ea', editable: false },
+    { id: 'e3', calendarId: 'work', title: 'Work block', start: at(h), end: at(h + 2), allDay: false, color: '#2563eb', editable: true },
+    { id: 'e4', calendarId: 'meet', title: 'Call with venue', start: at(h + 2), end: at(h + 2, 30), allDay: false, color: '#9333ea', editable: false },
+    { id: 'e5', calendarId: 'work', title: 'Work block', start: at(h + 3), end: at(h + 5), allDay: false, color: '#2563eb', editable: true },
   ];
   const find = (id: string) => {
     const e = events.find((x) => x.id === id);
@@ -63,6 +69,10 @@ export function createStubProvider(): CalendarProvider {
       const second = { ...e, id: `${e.id}-s${++n}`, start: when };
       events = events.flatMap((x) => (x.id === id ? [first, second] : [x]));
       return [first, second];
+    },
+    async setTaskList(id, lines) {
+      find(id);
+      descriptions.set(id, lines.join('\n'));
     },
   };
 }
@@ -124,6 +134,10 @@ export function createGoogleProvider(calendars: GoogleCalendarInfo[], chosen: st
       const { calendarId, eventId } = split(id);
       await gcal().split(calendarId, eventId, at.toISOString());
       return [] as unknown as [CalEvent, CalEvent]; // the caller reloads the list
+    },
+    async setTaskList(id, lines) {
+      const { calendarId, eventId } = split(id);
+      await gcal().setTaskList(calendarId, eventId, lines);
     },
   };
 }

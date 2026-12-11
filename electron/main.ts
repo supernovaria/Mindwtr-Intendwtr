@@ -155,6 +155,9 @@ function registerIpc(gcal: GoogleCalendar) {
     gcal.update(calendarId, eventId, change),
   );
   ipcMain.handle(IPC.gcalSplit, (_e, calendarId: string, eventId: string, at: string) => gcal.split(calendarId, eventId, at));
+  ipcMain.handle(IPC.gcalSetTaskList, (_e, calendarId: string, eventId: string, lines: unknown) =>
+    gcal.setTaskList(String(calendarId), String(eventId), Array.isArray(lines) ? lines.map(String) : []),
+  );
 }
 
 if (!app.requestSingleInstanceLock()) {

@@ -14,12 +14,15 @@ export interface Settings {
   /** Show the next tasks under "Now" in the focus strip. Off by default, to keep focus. */
   showNext: boolean;
   weatherPlace: Place;
+  /** Time blocks: also write each work block's tasks into the calendar event's description. */
+  writeBlockTasks: boolean;
 }
 
 const KEY = 'intendwtr.settings';
 
 export const DEFAULT_SETTINGS: Settings = {
   showNext: false,
+  writeBlockTasks: false,
   weatherPlace: { name: 'Berlin', label: 'Berlin, Germany', latitude: 52.52437, longitude: 13.41053, timezone: 'Europe/Berlin' },
 };
 

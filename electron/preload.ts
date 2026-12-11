@@ -20,6 +20,7 @@ const bridge: IntendwtrBridge = {
     events: (ids, from, to) => ipcRenderer.invoke(IPC.gcalEvents, ids, from, to),
     update: (calendarId, eventId, change) => ipcRenderer.invoke(IPC.gcalUpdate, calendarId, eventId, change),
     split: (calendarId, eventId, at) => ipcRenderer.invoke(IPC.gcalSplit, calendarId, eventId, at),
+    setTaskList: (calendarId, eventId, lines) => ipcRenderer.invoke(IPC.gcalSetTaskList, calendarId, eventId, lines),
   },
 };
 

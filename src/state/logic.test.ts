@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../types';
-import { dueBucket, isAvailable, patchFor, plannedWrites, rollSkips, syncTarget, withTodayTag } from './logic';
+import { blockQueue, dueBucket, isAvailable, mergeSubset, patchFor, plannedWrites, rollSkips, syncTarget, withTaskList, withTodayTag } from './logic';
 
 const t = (id: string, extra: Partial<Task> = {}): Task =>
   ({ id, title: id, status: 'next', tags: [], contexts: [], createdAt: '', updatedAt: '', ...extra }) as Task;
@@ -92,5 +92,38 @@ describe('pick follows the tag', () => {
   it('adds newly tagged, drops untagged, keeps done and order', async () => {
     const { reconcilePick } = await import('./logic');
     expect(reconcilePick(['a', 'b', 'c'], ['c'], ['b', 'a', 'x'])).toEqual(['a', 'b', 'c', 'x']);
+  });
+});
+
+describe('time blocks', () => {
+  const at = (h: number) => new Date(2026, 11, 11, h, 0, 0);
+  const blocks = [
+    { id: 'am', start: at(9), end: at(11) },
+    { id: 'pm', start: at(13), end: at(15) },
+  ];
+  const active = ['a', 'b', 'c', 'd'];
+  const assigned = { a: 'pm', b: 'am', c: 'am' };
+
+  it('shows the running block', () => {
+    expect(blockQueue(active, assigned, blocks, at(10))).toMatchObject({ ids: ['b', 'c'], mode: 'block', block: { id: 'am' } });
+  });
+  it('shows tasks in no block between blocks, a finished block frees its tasks', () => {
+    expect(blockQueue(active, assigned, blocks, at(12))).toMatchObject({ ids: ['b', 'c', 'd'], mode: 'free' });
+  });
+  it('falls back to the next block when nothing is free', () => {
+    expect(blockQueue(['a', 'b'], { a: 'pm', b: 'pm' }, blocks, at(8))).toMatchObject({ ids: ['a', 'b'], mode: 'next', block: { id: 'pm' } });
+  });
+  it('is everything when no block is used', () => {
+    expect(blockQueue(active, {}, blocks, at(10))).toEqual({ ids: active, mode: 'all' });
+  });
+  it('merges a reordered subset back', () => {
+    expect(mergeSubset(['a', 'b', 'c', 'd'], ['c', 'b'])).toEqual(['a', 'c', 'b', 'd']);
+  });
+  it('writes, replaces and removes the task list in a description', () => {
+    const once = withTaskList('Agenda here', ['☐ One']);
+    expect(once).toBe('— Intendwtr tasks —\n☐ One\n— end —\n\nAgenda here');
+    expect(withTaskList(once, ['✓ One', '☐ Two'])).toBe('— Intendwtr tasks —\n✓ One\n☐ Two\n— end —\n\nAgenda here');
+    expect(withTaskList(once, [])).toBe('Agenda here');
+    expect(withTaskList(undefined, [])).toBe('');
   });
 });

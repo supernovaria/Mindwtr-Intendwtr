@@ -71,6 +71,7 @@ export interface IntendwtrBridge {
     events: (calendarIds: string[], from: string, to: string) => Promise<GoogleEvent[]>;
     update: (calendarId: string, eventId: string, change: { title?: string; start?: string; end?: string }) => Promise<void>;
     split: (calendarId: string, eventId: string, at: string) => Promise<void>;
+    setTaskList: (calendarId: string, eventId: string, lines: string[]) => Promise<void>;
   };
 }
 
@@ -88,4 +89,5 @@ export const IPC = {
   gcalEvents: 'gcal:events',
   gcalUpdate: 'gcal:update',
   gcalSplit: 'gcal:split',
+  gcalSetTaskList: 'gcal:set-task-list',
 } as const;

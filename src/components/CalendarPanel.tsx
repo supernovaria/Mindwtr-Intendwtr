@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { formatTime, nowAndNext, useCalendar, type CalEvent } from '../calendar/events';
 import { EditableTitle } from './EditableTitle';
+import { useDraggable, useDroppable } from '@dnd-kit/core';
+import { useStore } from '../state/store';
 
 function toTimeInput(d: Date): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -93,8 +95,9 @@ function EventRow({ event, editable, past, now }: { event: CalEvent; editable: b
     setEditing(true);
   };
 
+  const { setNodeRef, isOver } = useDroppable({ id: `block:${event.id}`, disabled: !editable || past });
   return (
-    <div className={`cal-event${past ? ' past' : ''}${now ? ' now' : ''}${editable ? ' editable' : ''}`}>
+    <div ref={setNodeRef} className={`cal-event${past ? ' past' : ''}${now ? ' now' : ''}${editable ? ' editable' : ''}${isOver ? ' drop-over' : ''}`}>
       <span className="cal-bar" style={{ background: event.color ?? 'var(--primary)' }} />
       {!editing ? (
         <div className="cal-main">
@@ -106,6 +109,7 @@ function EventRow({ event, editable, past, now }: { event: CalEvent; editable: b
             <span className="cal-time">{formatTime(event.start)} – {formatTime(event.end)}</span>
           )}
           <EditableTitle className="cal-title" value={event.title} disabled={!editable} onSave={(next) => void update(event.id, { title: next })} />
+          {editable && <BlockTasks eventId={event.id} />}
         </div>
       ) : (
         <div className="cal-edit">
@@ -134,5 +138,31 @@ function EventRow({ event, editable, past, now }: { event: CalEvent; editable: b
         </div>
       )}
     </div>
+  );
+}
+
+/** Time blocks: today's tasks planned in this work block. Drag one out to take it out of the block. */
+function BlockTasks({ eventId }: { eventId: string }) {
+  const day = useStore((s) => s.day);
+  const tasks = useStore((s) => s.tasks);
+  const ids = day.pick.filter((id) => day.blocks?.[id] === eventId);
+  if (!ids.length) return null;
+  const done = new Set(day.done);
+  return (
+    <ul className="block-tasks">
+      {ids.map((id) => (
+        <BlockTask key={id} id={id} done={done.has(id)} title={tasks.find((t) => t.id === id)?.title ?? day.doneTitles?.[id] ?? '(not found in Mindwtr)'} />
+      ))}
+    </ul>
+  );
+}
+
+function BlockTask({ id, title, done }: { id: string; title: string; done: boolean }) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `chip:${id}`, disabled: done });
+  return (
+    <li ref={setNodeRef} className={`block-task${done ? ' done' : ''}${isDragging ? ' dragging' : ''}`} title={done ? undefined : 'Drag out to take it out of this block'} {...attributes} {...listeners}>
+      {done ? '✓ ' : ''}
+      {title}
+    </li>
   );
 }

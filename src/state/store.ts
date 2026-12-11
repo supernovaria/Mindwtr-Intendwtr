@@ -9,7 +9,7 @@ import { create } from 'zustand';
 import { ApiError, mindwtr, newIdempotencyKey, UnreachableError, updateTask, type VersionedTask } from '../backend/mindwtr';
 import { focusTaskLimit, snapshot } from '../backend/transport';
 import type { Area, Project, Task } from '../types';
-import { activePick, hasTodayTag, isoDate, isOpen, plannedWrites, patchFor, reconcilePick, rollSkips, skipCurrent, syncTarget, TODAY_TAG } from './logic';
+import { activePick, hasTodayTag, isoDate, isOpen, plannedWrites, patchFor, reconcilePick, rollSkips, skipCurrent, syncTarget, TODAY_TAG, mergeSubset } from './logic';
 
 const POLL_MS = 4000;
 const DAY_KEY = 'intendwtr.day';
@@ -64,7 +64,8 @@ interface Actions {
   /** Finish morning triage: reset the `today` tag to the pick and set focus. */
   startDay: () => Promise<void>;
   complete: (id: string) => Promise<void>;
-  skip: (id: string) => Promise<void>;
+  /** Moves the current task down one. `within`: the list the strip shows (e.g. the running block's tasks); defaults to all of today. */
+  skip: (id: string, within?: string[]) => Promise<void>;
   reorder: (pick: string[]) => Promise<void>;
   removeFromPick: (id: string) => Promise<void>;
   quickAdd: (title: string, props: Record<string, unknown>, newProject?: { title: string; areaId?: string }) => Promise<Task>;
@@ -78,6 +79,8 @@ interface Actions {
   addSteps: (id: string, titles: string[]) => Promise<void>;
   /** Scoping check: "I know the first step" — stop asking for this task today. */
   knowFirstStep: (id: string) => void;
+  /** Time blocks: plans a picked task in a work block (an event id), or takes it out (null). */
+  assignBlock: (taskId: string, eventId: string | null) => void;
   clearWriteError: () => void;
 }
 
@@ -337,13 +340,15 @@ export const useStore = create<Store>((set, get) => {
       }
     },
 
-    async skip(id) {
+    async skip(id, within) {
       const { day } = get();
       const active = activePick(day.pick, day.done);
-      if (active.length < 2 || active[0] !== id) return;
-      const next = skipCurrent(active, day.skipped ?? []);
+      const visible = within ?? active;
+      if (visible.length < 2 || visible[0] !== id) return;
+      const next = skipCurrent(visible, day.skipped ?? []);
       const doneSet = new Set(day.done);
-      saveDay({ ...day, pick: [...next.active, ...day.pick.filter((x) => doneSet.has(x))], skipped: next.skipped });
+      const reordered = mergeSubset(active, next.active);
+      saveDay({ ...day, pick: [...reordered, ...day.pick.filter((x) => doneSet.has(x))], skipped: next.skipped });
       await syncToMindwtr(false);
     },
 
@@ -436,6 +441,12 @@ export const useStore = create<Store>((set, get) => {
       } catch (error) {
         set({ writeError: message(error) });
       }
+    },
+
+    assignBlock(taskId, eventId) {
+      const { day } = get();
+      const { [taskId]: _old, ...rest } = day.blocks ?? {};
+      saveDay({ ...day, blocks: eventId ? { ...rest, [taskId]: eventId } : rest });
     },
 
     knowFirstStep(id) {

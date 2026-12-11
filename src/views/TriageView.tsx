@@ -2,7 +2,7 @@
 // week, then everything by area and project), today's ordered pick in the
 // middle, today's calendar on the right.
 import React, { useMemo, useState } from 'react';
-import { DndContext, PointerSensor, KeyboardSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { DndContext, DragOverlay, PointerSensor, KeyboardSensor, closestCenter, pointerWithin, useSensor, useSensors, type CollisionDetection, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useStore } from '../state/store';
@@ -15,11 +15,39 @@ import { TaskMeta } from '../components/TaskMeta';
 import { switchTo } from '../backend/windows';
 import { WeatherBadge } from '../components/Weather';
 import { EditableTitle } from '../components/EditableTitle';
+import { formatTime, useCalendar } from '../calendar/events';
+import { useBlockTaskListWriter } from '../calendar/blockWriter';
 import { SettingsPanel } from '../components/SettingsPanel';
 
 const BROWSE_STATUSES = new Set(['next', 'inbox', 'waiting']);
 
+// The pointer's target first (a work block in the calendar), else the nearest sortable item.
+const collision: CollisionDetection = (args) => {
+  const hits = pointerWithin(args);
+  return hits.length ? hits : closestCenter(args);
+};
+
 export function TriageView() {
+  useBlockTaskListWriter();
+  const assignBlock = useStore((s) => s.assignBlock);
+  const reorderPick = useStore((s) => s.reorder);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  // One drag context for the grid: reorder today's pick, drop a task on a work block, or drag a block's task out again.
+  const onDragEnd = ({ active: a, over }: DragEndEvent) => {
+    setDragging(null);
+    const activeId = String(a.id);
+    const overId = over ? String(over.id) : null;
+    const fromBlock = activeId.startsWith('chip:');
+    const taskId = fromBlock ? activeId.slice(5) : activeId;
+    if (overId?.startsWith('block:')) return assignBlock(taskId, overId.slice(6));
+    if (fromBlock) return assignBlock(taskId, null);
+    if (!overId || activeId === overId) return;
+    const pick = useStore.getState().day.pick;
+    const from = pick.indexOf(activeId);
+    const to = pick.indexOf(overId);
+    if (from >= 0 && to >= 0) void reorderPick(arrayMove(pick, from, to));
+  };
   useCalendarSync();
   const calendarShown = useCalendarShown();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -81,6 +109,13 @@ export function TriageView() {
         </div>
       </header>
       <ConnectionBanner />
+      <DndContext
+        sensors={sensors}
+        collisionDetection={collision}
+        onDragStart={({ active: a }) => setDragging(String(a.id).replace(/^chip:/, ''))}
+        onDragCancel={() => setDragging(null)}
+        onDragEnd={onDragEnd}
+      >
       <div className={`triage-grid${calendarShown ? '' : ' no-calendar'}`}>
         <section className="column candidates" aria-label="Tasks to choose from">
           {askAbout.length > 0 && (
@@ -129,6 +164,10 @@ export function TriageView() {
           </section>
         )}
       </div>
+      <DragOverlay dropAnimation={null}>
+        {dragging && <div className="drag-card">{tasks.find((t) => t.id === dragging)?.title ?? ''}</div>}
+      </DragOverlay>
+      </DndContext>
     </div>
   );
 }
@@ -241,18 +280,14 @@ function PickColumn() {
   const startDay = useStore((s) => s.startDay);
   const busy = useStore((s) => s.busy);
   const online = useStore((s) => s.connection === 'online');
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const events = useCalendar((s) => s.events);
   const today = isoDate(new Date());
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const done = new Set(day.done);
   const active = day.pick.filter((id) => !done.has(id));
-
-  const onDragEnd = (event: DragEndEvent) => {
-    const { active: a, over } = event;
-    if (!over || a.id === over.id) return;
-    const from = day.pick.indexOf(String(a.id));
-    const to = day.pick.indexOf(String(over.id));
-    void reorder(arrayMove(day.pick, from, to));
+  const blockLabel = (id: string) => {
+    const event = events.find((e) => e.id === day.blocks?.[id]);
+    return event ? `${formatTime(event.start)} ${event.title}` : null;
   };
 
   const start = async () => {
@@ -264,7 +299,6 @@ function PickColumn() {
     <section className="column pick-column" aria-label="Today's pick">
       <h2>Today <span className="count">{active.length}</span></h2>
       {day.pick.length === 0 && <p className="muted small empty">Click tasks on the left to pick them. Drag to put them in order.</p>}
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={active} strategy={verticalListSortingStrategy}>
           <ol className="pick-list">
             {active.map((id, i) => {
@@ -274,6 +308,7 @@ function PickColumn() {
                   <span className="pick-body">
                     {task ? <TaskTitle task={task} /> : <span className="task-title">(not found in Mindwtr)</span>}
                     {task && <TaskMeta task={task} projects={projects} areas={areas} today={today} />}
+                    {blockLabel(id) && <span className="pick-block">▸ {blockLabel(id)}</span>}
                     {task && <ScopePrompt task={task} dismissed={(day.scoped ?? []).includes(id)} />}
                   </span>
                   <button className="icon-button" aria-label="Remove from today" title="Remove from today" onClick={() => void removeFromPick(id)}>×</button>
@@ -282,7 +317,6 @@ function PickColumn() {
             })}
           </ol>
         </SortableContext>
-      </DndContext>
       {day.done.length > 0 && (
         <ul className="done-list">
           {day.done.map((id) => (

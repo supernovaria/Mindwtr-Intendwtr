@@ -79,3 +79,11 @@
 ## D13. Scoping check (V2, Emily, 2026-12-11)
 - Inline in today's pick, no extra step: each picked task without a checklist shows "First step?". Steps typed there (Enter adds one, more can follow) are saved as Mindwtr checklist items, its native subtasks; Mindwtr has no child tasks. "I know it" stops asking for that task today.
 - Tasks that already have a checklist show "✓ N steps" (or how many are left) instead.
+
+## D14. Time blocks (V2, Emily, 2026-12-11)
+- Work blocks = any timed event on a calendar you can edit (from the calendars chosen in Settings). Read-only events (others' meetings) can't hold tasks.
+- Triage: drag a task from today's pick onto a work block in the calendar column; the block lists its tasks, the pick shows "▸ 16:00 Work block". Drag a task out of the block to take it out. Blocks that are over don't accept drops.
+- Strip: during a block it works through that block's tasks only ("Work block · until 18:00"). Outside blocks: tasks in no block, plus tasks whose block is over ("Outside your work blocks"); if there are none, the next block's tasks ("Up next at 19:00"). Skip and Done work within that list. Stars in Mindwtr still follow today's pick order.
+- Planning lives in the app's day state (task → event id), like the pick; it isn't written to Mindwtr.
+- Optional (Settings → Google Calendar, off by default): write each block's tasks (☐/✓ title) into its event description between `— Intendwtr tasks —` and `— end —`; the rest of the description is kept. Written from the triage window only, debounced; a failed write is not retried until something changes. Turning it off leaves lists already written.
+- The browser dev build's sample day is relative to the current hour (a past, a running and an upcoming block), for testing.

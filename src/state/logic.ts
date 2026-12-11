@@ -197,3 +197,49 @@ export function reconcilePick(pick: string[], done: string[], taggedOpen: string
   const added = taggedOpen.filter((id) => !kept.includes(id));
   return [...kept, ...added];
 }
+
+// ---- Time blocks (V2) ----
+
+export interface WorkBlock {
+  id: string;
+  start: Date;
+  end: Date;
+}
+
+export interface BlockQueue {
+  /** What the strip works through right now, in pick order. */
+  ids: string[];
+  /** 'block': the running block's tasks; 'free': tasks not in a block now; 'next': the next block's; 'all': no blocks in play. */
+  mode: 'block' | 'free' | 'next' | 'all';
+  block?: WorkBlock;
+}
+
+/**
+ * Which of today's open tasks the strip shows. During a work block: that
+ * block's tasks. Otherwise: tasks in no block (or in a block that is over);
+ * if there are none, the next block's tasks.
+ */
+export function blockQueue(active: string[], assigned: Record<string, string>, blocks: WorkBlock[], now: Date): BlockQueue {
+  const byId = new Map(blocks.map((b) => [b.id, b]));
+  const blockOf = (id: string) => {
+    const b = assigned[id] ? byId.get(assigned[id]) : undefined;
+    return b && b.end > now ? b : undefined; // a block that is over frees its tasks
+  };
+  if (!active.some((id) => blockOf(id))) return { ids: active, mode: 'all' };
+  const running = blocks.find((b) => b.start <= now && now < b.end && active.some((id) => blockOf(id)?.id === b.id));
+  if (running) return { ids: active.filter((id) => blockOf(id)?.id === running.id), mode: 'block', block: running };
+  const free = active.filter((id) => !blockOf(id));
+  if (free.length) return { ids: free, mode: 'free' };
+  const upcoming = [...blocks].filter((b) => b.start > now && active.some((id) => blockOf(id)?.id === b.id)).sort((a, b) => a.start.getTime() - b.start.getTime())[0];
+  if (upcoming) return { ids: active.filter((id) => blockOf(id)?.id === upcoming.id), mode: 'next', block: upcoming };
+  return { ids: active, mode: 'all' };
+}
+
+/** Puts `subset` (a reordering of some of `list`'s items) back into the slots those items held. */
+export function mergeSubset(list: string[], subset: string[]): string[] {
+  const members = new Set(subset);
+  let i = 0;
+  return list.map((id) => (members.has(id) ? subset[i++] : id));
+}
+
+export { withTaskList } from '../shared/taskList';

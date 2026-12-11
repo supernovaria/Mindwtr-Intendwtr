@@ -13,6 +13,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import type { GoogleCalendarInfo, GoogleEvent, GoogleStatus } from './bridge';
+import { withTaskList } from '../src/shared/taskList';
 
 const SCOPES = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly';
 const API = 'https://www.googleapis.com/calendar/v3';
@@ -218,6 +219,15 @@ export class GoogleCalendar {
       }
     }
     return out;
+  }
+
+  /** Writes today's tasks for a work block into its description, between markers; the rest of the description is kept. */
+  async setTaskList(calendarId: string, eventId: string, lines: string[]): Promise<void> {
+    const clean = lines.filter((l) => typeof l === 'string').slice(0, 50).map((l) => l.slice(0, 300));
+    const event = await this.call<{ description?: string }>('GET', this.eventUrl(calendarId, eventId));
+    const description = withTaskList(event.description, clean);
+    if (description === (event.description ?? '')) return;
+    await this.call('PATCH', this.eventUrl(calendarId, eventId), { description });
   }
 
   private eventUrl(calendarId: string, eventId: string) {

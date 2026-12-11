@@ -3,9 +3,12 @@ import { useState } from 'react';
 import { useSettings } from '../state/settings';
 import { PlacePicker } from './Weather';
 import { CalendarSettings } from './CalendarSettings';
+import { useCalendar } from '../calendar/events';
 
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const showNext = useSettings((s) => s.showNext);
+  const writeBlockTasks = useSettings((s) => s.writeBlockTasks);
+  const calendarConnected = useCalendar((s) => s.provider !== null);
   const place = useSettings((s) => s.weatherPlace);
   const update = useSettings((s) => s.update);
   const [changingPlace, setChangingPlace] = useState(false);
@@ -40,6 +43,12 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
       <div className="settings-row stacked">
         <span>Google Calendar</span>
         <CalendarSettings />
+        {calendarConnected && (
+          <label className="settings-row small">
+            <input type="checkbox" checked={writeBlockTasks} onChange={(e) => update({ writeBlockTasks: e.target.checked })} />
+            <span>Write each work block's tasks into its event description</span>
+          </label>
+        )}
       </div>
     </div>
   );
