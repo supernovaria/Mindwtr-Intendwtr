@@ -220,6 +220,17 @@ function createWindows() {
   triage.once('ready-to-show', () => triage.show());
 }
 
+/** Lock the window to one height. Raise the max before the min when growing, so min never exceeds max. */
+function setHeightLimits(win: BrowserWindow, from: number, to: number) {
+  if (to > from) {
+    win.setMaximumSize(10_000, to);
+    win.setMinimumSize(260, to);
+  } else {
+    win.setMinimumSize(260, to);
+    win.setMaximumSize(10_000, to);
+  }
+}
+
 /** The strip is exactly as tall as its content (up to the screen); only its width is the user's. */
 function fitStripHeight(win: BrowserWindow, contentHeight: number) {
   const bounds = win.getBounds();
@@ -228,15 +239,13 @@ function fitStripHeight(win: BrowserWindow, contentHeight: number) {
     const { display, height: barHeight } = taskbarGeometry();
     const bottom = display.bounds.y + display.bounds.height;
     const height = Math.max(barHeight, Math.min(Math.ceil(contentHeight), display.bounds.height - 16));
-    win.setMinimumSize(260, height);
-    win.setMaximumSize(10_000, height);
+    setHeightLimits(win, bounds.height, height);
     if (bounds.height !== height || bounds.y + bounds.height !== bottom) win.setBounds({ x: bounds.x, y: bottom - height, width: bounds.width, height });
     return;
   }
   const area = screen.getDisplayMatching(bounds).workArea;
   const height = Math.max(60, Math.min(Math.ceil(contentHeight), area.height - 16));
-  win.setMinimumSize(260, height);
-  win.setMaximumSize(10_000, height);
+  setHeightLimits(win, bounds.height, height);
   if (bounds.height !== height) {
     // Keep it on screen when it grows near the bottom edge.
     const y = Math.min(bounds.y, area.y + area.height - height);

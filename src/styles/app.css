@@ -269,7 +269,9 @@ html.layout-strip:not(.web) .strip { height: auto; max-height: 100vh; border: 0;
 .settings-choice label { display: flex; align-items: center; gap: 6px; }
 
 /* Taskbar bar: one row sitting in the taskbar; opens upward on hover or when pinned. */
-.strip.taskbar-mode { display: flex; flex-direction: column; }
+/* Bottom-anchored: while the window is still growing upward, the extra content
+   is cut off at the top and the bar row (with Done) stays under the mouse. */
+.strip.taskbar-mode { display: flex; flex-direction: column; justify-content: flex-end; }
 .strip.taskbar-mode .strip-body { order: 0; }
 .bar-row {
   flex: none; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 4px;
