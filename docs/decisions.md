@@ -123,11 +123,12 @@ Changed:
 - No code signing, and Smart App Control stays on. The unsigned installer isn't used (SAC blocks it; see D15).
 - Revisit if a signed build is wanted later, e.g. for other machines.
 
-## D18. Right-click menu; Started and To review lists (Emily, 2026-12-12)
+## D18. Right-click menu; triage lists as in Mindwtr (Emily, 2026-12-12)
 - **Right-click a task** anywhere it is listed (triage lists, today's pick, the done list, the strip, its Next list, the taskbar bar): Show in Mindwtr, Mark done / Not done, Do now, Add to / Remove from today, Rename, Copy title, Move to someday. Items that don't apply are left out or greyed out.
   - Show in Mindwtr opens `mindwtr://open?task=<id>`, Mindwtr's own task link (the Store app registers it).
   - On the desktop it is a native menu, so the small strip and the taskbar bar don't cut it off; the strip stays open while it shows. The browser preview draws its own.
   - Mark done in the strip goes through its Undo line, like the Done button.
-- **Started:** open tasks (next, inbox, waiting) whose start date is today or earlier, due or not. Tasks already under Due today aren't repeated. Oldest start first.
-- **To review:** tasks whose review date (Mindwtr's tickler) is today or earlier, any status, someday and waiting included. Earliest first.
-- Both sit under Due this week and fold away like it.
+- **Triage lists follow Mindwtr's Focus view** (changed the same day, replacing Due today / Due this week and a first try at Started / To review): Today, Review Due, Next Actions, Upcoming, under Starred in Mindwtr.
+  - Computed by Mindwtr's own code (`focus-sections.ts` in the vendored core), so membership, order and counts match the app. Today = next actions due today or earlier, or starting today; Review Due = review date reached, or waiting and due; Next Actions = the other available next actions; Upcoming = starting in the next 7 days.
+  - Differences: project sections (only used for sequential projects) aren't loaded, and Mindwtr's area filter and saved Focus filters don't apply.
+  - Which sections start open is a setting (⚙ → Open when triage starts); by default only Today. Folding one by hand lasts until the next restart.

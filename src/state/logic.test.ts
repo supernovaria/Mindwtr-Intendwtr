@@ -1,21 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../types';
-import { blockQueue, dueBucket, hasStarted, isAvailable, isReviewDue, mergeSubset, patchFor, plannedWrites, rollSkips, syncTarget, withTaskList, withTodayTag } from './logic';
+import { blockQueue, dueBucket, isAvailable, mergeSubset, patchFor, plannedWrites, rollSkips, syncTarget, withTaskList, withTodayTag } from './logic';
 
 const t = (id: string, extra: Partial<Task> = {}): Task =>
   ({ id, title: id, status: 'next', tags: [], contexts: [], createdAt: '', updatedAt: '', ...extra }) as Task;
 
 describe('dates', () => {
-  it('knows started and review-due tasks', () => {
-    expect(hasStarted(t('a', { startTime: '2026-12-01' }), '2026-12-11')).toBe(true);
-    expect(hasStarted(t('a', { startTime: '2026-12-11T09:00:00' }), '2026-12-11')).toBe(true);
-    expect(hasStarted(t('a', { startTime: '2026-12-12' }), '2026-12-11')).toBe(false);
-    expect(hasStarted(t('a'), '2026-12-11')).toBe(false);
-    expect(isReviewDue(t('a', { reviewAt: '2026-12-11' }), '2026-12-11')).toBe(true);
-    expect(isReviewDue(t('a', { reviewAt: '2026-12-20' }), '2026-12-11')).toBe(false);
-    expect(isReviewDue(t('a'), '2026-12-11')).toBe(false);
-  });
-
   it('buckets due dates', () => {
     expect(dueBucket(t('a', { dueDate: '2026-12-10' }), '2026-12-11')).toBe('overdue');
     expect(dueBucket(t('a', { dueDate: '2026-12-11' }), '2026-12-11')).toBe('today');

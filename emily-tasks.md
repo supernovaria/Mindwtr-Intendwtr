@@ -35,4 +35,4 @@ New since the last version. Restart Intendwtr first.
 - [ ] **Time blocks** (needs Google Calendar connected): drag a task from the Today column onto one of your work blocks in the calendar column. The block should list the task, and during that block the strip should show only its tasks.
 - [ ] **Strip height:** open the strip on a task with no notes: it should be just tall enough for it. Tick through to a task with a checklist or notes, or click Switch: it should grow, then shrink back.
 - [ ] **Right-click menu:** right-click a task in triage, today's pick, the strip or the taskbar bar. Try Show in Mindwtr: Mindwtr should open on that task. Also try Mark done, Do now and Rename from the menu.
-- [ ] **Started / To review:** in triage, under Due this week, Started should list tasks whose start date has passed (due or not), and To review the ones whose review date in Mindwtr has come.
+- [ ] **Mindwtr's sections:** triage should list Today, Review Due, Next Actions and Upcoming with the same tasks and counts as Mindwtr's Focus view. Only Today starts open; change that in ⚙ Settings → Open when triage starts.

@@ -18,6 +18,8 @@ export interface Settings {
   writeBlockTasks: boolean;
   /** The focus strip floats, or sits as a bar on the taskbar (desktop). */
   stripMode: 'floating' | 'taskbar';
+  /** Triage: which of Mindwtr's sections start open. */
+  triageOpen: Record<'today' | 'reviewDue' | 'next' | 'upcoming', boolean>;
 }
 
 const KEY = 'intendwtr.settings';
@@ -26,13 +28,16 @@ export const DEFAULT_SETTINGS: Settings = {
   showNext: false,
   writeBlockTasks: false,
   stripMode: 'floating',
+  triageOpen: { today: true, reviewDue: false, next: false, upcoming: false },
   weatherPlace: { name: 'Berlin', label: 'Berlin, Germany', latitude: 52.52437, longitude: 13.41053, timezone: 'Europe/Berlin' },
 };
 
 function load(): Settings {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<Settings>) } : DEFAULT_SETTINGS;
+    if (!raw) return DEFAULT_SETTINGS;
+    const saved = JSON.parse(raw) as Partial<Settings>;
+    return { ...DEFAULT_SETTINGS, ...saved, triageOpen: { ...DEFAULT_SETTINGS.triageOpen, ...saved.triageOpen } };
   } catch {
     return DEFAULT_SETTINGS;
   }

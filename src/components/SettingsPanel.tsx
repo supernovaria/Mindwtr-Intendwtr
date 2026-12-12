@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { AppSettings } from '../../electron/bridge';
 import { bridge } from '../backend/transport';
 import { useSettings } from '../state/settings';
+import { SECTION_TITLES, type SectionKey } from '../state/sections';
 import { PlacePicker } from './Weather';
 import { CalendarSettings } from './CalendarSettings';
 import { useCalendar } from '../calendar/events';
@@ -10,6 +11,7 @@ import { useCalendar } from '../calendar/events';
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const showNext = useSettings((s) => s.showNext);
   const stripMode = useSettings((s) => s.stripMode);
+  const triageOpen = useSettings((s) => s.triageOpen);
   const writeBlockTasks = useSettings((s) => s.writeBlockTasks);
   const calendarConnected = useCalendar((s) => s.provider !== null);
   const place = useSettings((s) => s.weatherPlace);
@@ -34,6 +36,16 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           <label>
             <input type="radio" name="strip-mode" checked={stripMode === 'taskbar'} onChange={() => update({ stripMode: 'taskbar' })} /> Bar on the taskbar
           </label>
+        </span>
+      </div>
+      <div className="settings-row stacked">
+        <span>Open when triage starts</span>
+        <span className="settings-choice">
+          {(Object.keys(SECTION_TITLES) as SectionKey[]).map((key) => (
+            <label key={key}>
+              <input type="checkbox" checked={triageOpen[key]} onChange={(e) => update({ triageOpen: { ...triageOpen, [key]: e.target.checked } })} /> {SECTION_TITLES[key]}
+            </label>
+          ))}
         </span>
       </div>
       <div className="settings-row stacked">

@@ -1,12 +1,14 @@
 // Morning triage, full screen: candidates on the left (due today, due this
 // week, then everything by area and project), today's ordered pick in the
 // middle, today's calendar on the right.
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { DndContext, DragOverlay, PointerSensor, KeyboardSensor, closestCenter, pointerWithin, useSensor, useSensors, type CollisionDetection, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useStore } from '../state/store';
-import { dueBucket, hasStarted, isAvailable, isoDate, isReviewDue, SKIP_PROMPT_THRESHOLD } from '../state/logic';
+import { isAvailable, isoDate, SKIP_PROMPT_THRESHOLD } from '../state/logic';
+import { SECTION_TITLES, triageSections, type SectionKey } from '../state/sections';
+import { useSettings } from '../state/settings';
 import type { Area, Project, Task } from '../types';
 import { QuickAddBox } from '../components/QuickAddBox';
 import { CalendarPanel, useCalendarShown, useCalendarSync } from '../components/CalendarPanel';
@@ -21,6 +23,7 @@ import { useBlockTaskListWriter } from '../calendar/blockWriter';
 import { SettingsPanel } from '../components/SettingsPanel';
 
 const BROWSE_STATUSES = new Set(['next', 'inbox', 'waiting']);
+const SECTION_ORDER: SectionKey[] = ['today', 'reviewDue', 'next', 'upcoming'];
 
 // The pointer's target first (a work block in the calendar), else the nearest sortable item.
 const collision: CollisionDetection = (args) => {
@@ -60,29 +63,18 @@ export function TriageView() {
   const togglePick = useStore((s) => s.togglePick);
   const keepSkipped = useStore((s) => s.keepSkipped);
   const moveToSomeday = useStore((s) => s.moveToSomeday);
-  const [weekOpen, setWeekOpen] = useState(true);
-  const [startedOpen, setStartedOpen] = useState(true);
-  const [reviewOpen, setReviewOpen] = useState(true);
+  // Which sections start open is a setting; folding one here lasts until the next restart.
+  const openByDefault = useSettings((s) => s.triageOpen);
+  const [open, setOpen] = useState(openByDefault);
+  useEffect(() => setOpen(openByDefault), [openByDefault]);
   const [query, setQuery] = useState('');
 
   const today = isoDate(new Date());
   const picked = useMemo(() => new Set(day.pick), [day.pick]);
   const visible = useMemo(() => tasks.filter((t) => t.status !== 'reference'), [tasks]);
 
-  const dueToday = visible.filter((t) => {
-    const b = dueBucket(t, today);
-    return b === 'today' || b === 'overdue';
-  });
-  const dueWeek = visible.filter((t) => dueBucket(t, today) === 'week');
-  dueToday.sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
-  dueWeek.sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
-  // Started (start date today or earlier) but not already under Due today.
-  const dueTodayIds = new Set(dueToday.map((t) => t.id));
-  const started = visible.filter((t) => BROWSE_STATUSES.has(t.status) && hasStarted(t, today) && !dueTodayIds.has(t.id));
-  started.sort((a, b) => (a.startTime ?? '').localeCompare(b.startTime ?? ''));
-  // Review date reached, any status (someday and waiting tasks too).
-  const toReview = visible.filter((t) => isReviewDue(t, today));
-  toReview.sort((a, b) => (a.reviewAt ?? '').localeCompare(b.reviewAt ?? ''));
+  // Mindwtr's Focus sections, by Mindwtr's own rules.
+  const sections = useMemo(() => triageSections(tasks, projects), [tasks, projects]);
   const starred = visible.filter((t) => t.isFocusedToday);
   starred.sort((a, b) => (a.focusOrder ?? 99) - (b.focusOrder ?? 99));
   const askAbout = visible.filter((t) => (skips[t.id] ?? 0) >= SKIP_PROMPT_THRESHOLD && t.status !== 'someday');
@@ -149,28 +141,14 @@ export function TriageView() {
               {starred.map(row)}
             </div>
           )}
-          <div className="group">
-            <h2>Due today {dueToday.length > 0 && <span className="count">{dueToday.length}</span>}</h2>
-            {dueToday.length ? dueToday.map(row) : <p className="muted small empty">Nothing due today.</p>}
-          </div>
-          <div className="group">
-            <button className="group-toggle" aria-expanded={weekOpen} onClick={() => setWeekOpen(!weekOpen)}>
-              <span className="disclosure-caret">▶</span> Due this week {dueWeek.length > 0 && <span className="count">{dueWeek.length}</span>}
-            </button>
-            {weekOpen && (dueWeek.length ? dueWeek.map(row) : <p className="muted small empty">Nothing else due this week.</p>)}
-          </div>
-          <div className="group">
-            <button className="group-toggle" aria-expanded={startedOpen} onClick={() => setStartedOpen(!startedOpen)} title="Start date today or earlier, due or not">
-              <span className="disclosure-caret">▶</span> Started {started.length > 0 && <span className="count">{started.length}</span>}
-            </button>
-            {startedOpen && (started.length ? started.map(row) : <p className="muted small empty">No started tasks without a due date today.</p>)}
-          </div>
-          <div className="group">
-            <button className="group-toggle" aria-expanded={reviewOpen} onClick={() => setReviewOpen(!reviewOpen)} title="Review date in Mindwtr today or earlier">
-              <span className="disclosure-caret">▶</span> To review {toReview.length > 0 && <span className="count">{toReview.length}</span>}
-            </button>
-            {reviewOpen && (toReview.length ? toReview.map(row) : <p className="muted small empty">Nothing to review.</p>)}
-          </div>
+          {SECTION_ORDER.map((key) => (
+            <div className="group" key={key}>
+              <button className="group-toggle" aria-expanded={open[key]} onClick={() => setOpen((o) => ({ ...o, [key]: !o[key] }))}>
+                <span className="disclosure-caret">▶</span> {SECTION_TITLES[key]} {sections[key].length > 0 && <span className="count">{sections[key].length}</span>}
+              </button>
+              {open[key] && (sections[key].length ? sections[key].map(row) : <p className="muted small empty">Nothing here.</p>)}
+            </div>
+          ))}
           <div className="group">
             <div className="browse-head">
               <h2>All tasks</h2>
