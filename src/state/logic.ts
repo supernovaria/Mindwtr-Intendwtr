@@ -45,6 +45,18 @@ export function isAvailable(task: Task, today: string): boolean {
   return !start || start <= today;
 }
 
+/** Start date today or earlier: you meant to be working on it by now (due or not). */
+export function hasStarted(task: Task, today: string): boolean {
+  const start = localDay(task.startTime);
+  return Boolean(start && start <= today);
+}
+
+/** Review date (Mindwtr's tickler) today or earlier: time to look at it again. */
+export function isReviewDue(task: Task, today: string): boolean {
+  const review = localDay(task.reviewAt);
+  return Boolean(review && review <= today);
+}
+
 export function hasTodayTag(task: Task): boolean {
   return (task.tags ?? []).some((t) => t.toLowerCase() === TODAY_TAG);
 }

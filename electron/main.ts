@@ -283,6 +283,20 @@ function switchTo(to: WindowName) {
   other?.hide();
 }
 
+/** A native right-click menu from the page's entries; resolves with the chosen id, or null. */
+function showMenu(win: BrowserWindow | null, entries: unknown): Promise<string | null> {
+  return new Promise((resolve) => {
+    if (!win || !Array.isArray(entries)) return resolve(null);
+    const template: Electron.MenuItemConstructorOptions[] = entries.slice(0, 30).map((raw: unknown) => {
+      const entry = (raw ?? {}) as { type?: unknown; id?: unknown; label?: unknown; enabled?: unknown };
+      if (entry.type === 'separator') return { type: 'separator' };
+      return { label: String(entry.label ?? '').slice(0, 120), enabled: entry.enabled !== false, click: () => resolve(String(entry.id)) };
+    });
+    // The close callback can come before the click; give the click a moment to win.
+    Menu.buildFromTemplate(template).popup({ window: win, callback: () => setTimeout(() => resolve(null), 100) });
+  });
+}
+
 function registerIpc(gcal: GoogleCalendar) {
   ipcMain.handle(IPC.request, (_e, req: RawRequest) => mindwtr.request(req));
   ipcMain.handle(IPC.connection, () => mindwtr.connectionInfo());
@@ -306,6 +320,16 @@ function registerIpc(gcal: GoogleCalendar) {
       if (windows.strip) applyStripMode(windows.strip);
     }
     return placement();
+  });
+  ipcMain.handle(IPC.showMenu, (event, entries: unknown) => showMenu(BrowserWindow.fromWebContents(event.sender), entries));
+  ipcMain.handle(IPC.openInMindwtr, async (_e, taskId: unknown) => {
+    if (typeof taskId !== 'string' || !taskId || taskId.length > 200) return false;
+    try {
+      await shell.openExternal(`mindwtr://open?task=${encodeURIComponent(taskId)}`);
+      return true;
+    } catch {
+      return false;
+    }
   });
   ipcMain.handle(IPC.gcalStatus, () => gcal.status());
   ipcMain.handle(IPC.gcalSignIn, () => gcal.signIn());

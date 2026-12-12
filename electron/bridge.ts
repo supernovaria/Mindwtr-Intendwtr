@@ -70,6 +70,9 @@ export interface AppSettings {
   canOpenAtLogin: boolean;
 }
 
+/** One line of a right-click menu. */
+export type MenuEntry = { id: string; label: string; enabled?: boolean } | { type: 'separator' };
+
 export interface IntendwtrBridge {
   /** Which window this page is in. */
   window: WindowName;
@@ -82,6 +85,10 @@ export interface IntendwtrBridge {
   fitHeight: (height: number) => void;
   /** Strip: float, or sit as a bar on the taskbar. Returns where it is now. */
   placeStrip: (mode: StripMode) => Promise<StripPlacement>;
+  /** Shows a native right-click menu at the mouse. Resolves with the chosen id, or null. */
+  showMenu: (entries: MenuEntry[]) => Promise<string | null>;
+  /** Opens the task in the Mindwtr app (mindwtr://open?task=…). False if Windows couldn't open it. */
+  openInMindwtr: (taskId: string) => Promise<boolean>;
   app: {
     settings: () => Promise<AppSettings>;
     setOpenAtLogin: (on: boolean) => Promise<AppSettings>;
@@ -108,6 +115,8 @@ export const IPC = {
   switchTo: 'window:switch-to',
   fitHeight: 'window:fit-height',
   placeStrip: 'window:place-strip',
+  showMenu: 'window:show-menu',
+  openInMindwtr: 'mindwtr:open-task',
   appSettings: 'app:settings',
   setOpenAtLogin: 'app:set-open-at-login',
   gcalStatus: 'gcal:status',

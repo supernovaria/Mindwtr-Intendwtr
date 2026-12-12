@@ -5,6 +5,7 @@ import { isDesktop } from './backend/transport';
 import { useStore } from './state/store';
 import { TriageView } from './views/TriageView';
 import { StripView } from './views/StripView';
+import { TaskMenuHost } from './components/TaskMenu';
 import './styles/quickadd.css';
 import './styles/app.css';
 
@@ -20,7 +21,12 @@ function App() {
   }, []);
   useEffect(() => start(), [start]);
   if (!layout) return null;
-  return layout === 'strip' ? <StripView /> : <TriageView />;
+  return (
+    <>
+      {layout === 'strip' ? <StripView /> : <TriageView />}
+      <TaskMenuHost />
+    </>
+  );
 }
 
 createRoot(document.getElementById('root')!).render(

@@ -67,6 +67,8 @@ interface State {
   /** Write problems, newest last; each stays until dismissed. */
   errors: AppError[];
   dismissError: (id: number) => void;
+  /** Show a problem from outside the store (e.g. Mindwtr wouldn't open). */
+  reportError: (text: string) => void;
   busy: boolean;
 }
 
@@ -260,6 +262,7 @@ export const useStore = create<Store>((set, get) => {
     dismissError(id) {
       set({ errors: get().errors.filter((e) => e.id !== id) });
     },
+    reportError: (text) => addError(text),
     busy: false,
 
     start() {

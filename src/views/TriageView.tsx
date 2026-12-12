@@ -6,7 +6,7 @@ import { DndContext, DragOverlay, PointerSensor, KeyboardSensor, closestCenter, 
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useStore } from '../state/store';
-import { dueBucket, isAvailable, isoDate, SKIP_PROMPT_THRESHOLD } from '../state/logic';
+import { dueBucket, hasStarted, isAvailable, isoDate, isReviewDue, SKIP_PROMPT_THRESHOLD } from '../state/logic';
 import type { Area, Project, Task } from '../types';
 import { QuickAddBox } from '../components/QuickAddBox';
 import { CalendarPanel, useCalendarShown, useCalendarSync } from '../components/CalendarPanel';
@@ -14,6 +14,7 @@ import { ConnectionBanner } from '../components/ConnectionBanner';
 import { TaskMeta } from '../components/TaskMeta';
 import { switchTo } from '../backend/windows';
 import { WeatherBadge } from '../components/Weather';
+import { taskMenuHandler } from '../components/TaskMenu';
 import { EditableTitle } from '../components/EditableTitle';
 import { formatTime, useCalendar } from '../calendar/events';
 import { useBlockTaskListWriter } from '../calendar/blockWriter';
@@ -60,6 +61,8 @@ export function TriageView() {
   const keepSkipped = useStore((s) => s.keepSkipped);
   const moveToSomeday = useStore((s) => s.moveToSomeday);
   const [weekOpen, setWeekOpen] = useState(true);
+  const [startedOpen, setStartedOpen] = useState(true);
+  const [reviewOpen, setReviewOpen] = useState(true);
   const [query, setQuery] = useState('');
 
   const today = isoDate(new Date());
@@ -73,6 +76,13 @@ export function TriageView() {
   const dueWeek = visible.filter((t) => dueBucket(t, today) === 'week');
   dueToday.sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
   dueWeek.sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
+  // Started (start date today or earlier) but not already under Due today.
+  const dueTodayIds = new Set(dueToday.map((t) => t.id));
+  const started = visible.filter((t) => BROWSE_STATUSES.has(t.status) && hasStarted(t, today) && !dueTodayIds.has(t.id));
+  started.sort((a, b) => (a.startTime ?? '').localeCompare(b.startTime ?? ''));
+  // Review date reached, any status (someday and waiting tasks too).
+  const toReview = visible.filter((t) => isReviewDue(t, today));
+  toReview.sort((a, b) => (a.reviewAt ?? '').localeCompare(b.reviewAt ?? ''));
   const starred = visible.filter((t) => t.isFocusedToday);
   starred.sort((a, b) => (a.focusOrder ?? 99) - (b.focusOrder ?? 99));
   const askAbout = visible.filter((t) => (skips[t.id] ?? 0) >= SKIP_PROMPT_THRESHOLD && t.status !== 'someday');
@@ -150,6 +160,18 @@ export function TriageView() {
             {weekOpen && (dueWeek.length ? dueWeek.map(row) : <p className="muted small empty">Nothing else due this week.</p>)}
           </div>
           <div className="group">
+            <button className="group-toggle" aria-expanded={startedOpen} onClick={() => setStartedOpen(!startedOpen)} title="Start date today or earlier, due or not">
+              <span className="disclosure-caret">▶</span> Started {started.length > 0 && <span className="count">{started.length}</span>}
+            </button>
+            {startedOpen && (started.length ? started.map(row) : <p className="muted small empty">No started tasks without a due date today.</p>)}
+          </div>
+          <div className="group">
+            <button className="group-toggle" aria-expanded={reviewOpen} onClick={() => setReviewOpen(!reviewOpen)} title="Review date in Mindwtr today or earlier">
+              <span className="disclosure-caret">▶</span> To review {toReview.length > 0 && <span className="count">{toReview.length}</span>}
+            </button>
+            {reviewOpen && (toReview.length ? toReview.map(row) : <p className="muted small empty">Nothing to review.</p>)}
+          </div>
+          <div className="group">
             <div className="browse-head">
               <h2>All tasks</h2>
               <input className="text-input search" placeholder="Filter…" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -201,6 +223,7 @@ function CandidateRow({ task, picked, onToggle, projects, areas, today }: {
       tabIndex={0}
       aria-pressed={picked}
       onClick={onClick}
+      onContextMenu={taskMenuHandler(task.id)}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
         if (e.key === 'Enter' || e.key === ' ') {
@@ -306,7 +329,7 @@ function PickColumn() {
               const task = byId.get(id);
               return (
                 <SortablePick key={id} id={id} index={i}>
-                  <span className="pick-body">
+                  <span className="pick-body" onContextMenu={taskMenuHandler(id)}>
                     {task ? <TaskTitle task={task} /> : <span className="task-title">(not found in Mindwtr)</span>}
                     {task && <TaskMeta task={task} projects={projects} areas={areas} today={today} />}
                     {blockLabel(id) && <span className="pick-block">▸ {blockLabel(id)}</span>}
@@ -322,7 +345,7 @@ function PickColumn() {
         <ul className="done-list">
           {day.done.map((id) => (
             <li key={id}>
-              <button className="done-item" disabled={!online} title="Not done after all? Click to uncheck it" onClick={() => void reopen(id)}>
+              <button className="done-item" onContextMenu={taskMenuHandler(id)} disabled={!online} title="Not done after all? Click to uncheck it" onClick={() => void reopen(id)}>
                 ✓ <span>{byId.get(id)?.title ?? day.doneTitles?.[id] ?? 'Done'}</span>
               </button>
             </li>

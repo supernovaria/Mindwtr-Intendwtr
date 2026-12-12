@@ -15,6 +15,7 @@ import { ConnectionBanner } from '../components/ConnectionBanner';
 import { QuickAddBox } from '../components/QuickAddBox';
 import { TaskMeta } from '../components/TaskMeta';
 import { SettingsPanel } from '../components/SettingsPanel';
+import { taskMenuHandler, useTaskMenuOpen } from '../components/TaskMenu';
 import { EditableTitle } from '../components/EditableTitle';
 import { useSettings } from '../state/settings';
 import type { Task } from '../types';
@@ -64,7 +65,8 @@ export function StripView() {
     if (!bridge) return;
     void bridge.placeStrip(stripMode).then((p) => setBarHeight(p.taskbarHeight));
   }, [stripMode]);
-  const expanded = !taskbar || pinned || hovered || adding || settingsOpen;
+  const menuOpen = useTaskMenuOpen();
+  const expanded = !taskbar || pinned || hovered || adding || settingsOpen || menuOpen;
   const onEnter = () => {
     clearTimeout(collapseTimer.current);
     setHovered(true);
@@ -159,7 +161,7 @@ export function StripView() {
               {adding && <QuickAddBox compact autoFocus placeholder="Add for today…" />}
               {!taskbar && undoLine}
               {current ? (
-                <div className="now-card">
+                <div className="now-card" onContextMenu={taskMenuHandler(current.id, { onDone: () => markDone(current) })}>
                   <BlockLine queue={focus} title={(id) => events.find((e) => e.id === id)?.title ?? 'Work block'} />
                   {!taskbar && showNext && rest.length > 0 && <span className="now-label">Now</span>}
                   {!taskbar && <EditableTitle as="p" className="now-title" value={current.title} disabled={!online} onSave={(title) => void renameTask(current.id, title)} />}
@@ -194,6 +196,7 @@ export function StripView() {
                           canRename={online && byId.has(id)}
                           onRename={(title) => void renameTask(id, title)}
                           onDoNow={() => doNow(id)}
+                          onContextMenu={taskMenuHandler(id)}
                         />
                       ))}
                     </SortableContext>
@@ -216,7 +219,7 @@ export function StripView() {
         </>
       )}
       {taskbar && (
-        <div className="bar-row" style={{ height: barHeight }}>
+        <div className="bar-row" style={{ height: barHeight }} onContextMenu={current && !lastDone ? taskMenuHandler(current.id, { onDone: () => markDone(current) }) : undefined}>
           <span className="bar-grip" title="Drag to move along the taskbar" aria-hidden>⋮⋮</span>
           {lastDone ? (
             <span className="bar-title muted">
@@ -333,7 +336,9 @@ function TaskDetails({ task, canEdit, onToggle }: { task: Task; canEdit: boolean
   );
 }
 
-function NextItem({ id, title, canRename, onRename, onDoNow }: { id: string; title: string; canRename: boolean; onRename: (title: string) => void; onDoNow: () => void }) {
+function NextItem({ id, title, canRename, onRename, onDoNow, onContextMenu }: {
+  id: string; title: string; canRename: boolean; onRename: (title: string) => void; onDoNow: () => void; onContextMenu: React.MouseEventHandler<HTMLElement>;
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   return (
     <div
@@ -342,6 +347,7 @@ function NextItem({ id, title, canRename, onRename, onDoNow }: { id: string; tit
       style={{ transform: CSS.Transform.toString(transform), transition }}
       {...attributes}
       {...listeners}
+      onContextMenu={onContextMenu}
     >
       <span className="grip" aria-hidden>⋮⋮</span>
       <EditableTitle className="next-title" value={title} disabled={!canRename} onSave={onRename} />
