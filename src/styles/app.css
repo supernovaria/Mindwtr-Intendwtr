@@ -261,8 +261,6 @@ html.layout-strip:not(.web) .strip { height: auto; max-height: 100vh; border: 0;
 .block-line { font-size: 11px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: 0.04em; }
 
 /* Undo after Done */
-.undo-line { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted-foreground); }
-.undo-line span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: line-through; }
 
 /* Settings: radio choices */
 .settings-choice { display: flex; flex-direction: column; gap: 2px; }
@@ -295,3 +293,9 @@ html.web.layout-strip #root:has(.taskbar-mode) { margin: 0; }
 .context-item:hover:not(:disabled) { background: var(--muted); }
 .context-item:disabled { opacity: 0.45; cursor: default; }
 .context-sep { height: 1px; margin: 4px 2px; background: var(--border); }
+
+/* Undo, in the Done button's place right after Done */
+.btn-undo { background: color-mix(in srgb, var(--warning) 18%, var(--card)); color: var(--foreground); border: 1px solid var(--warning); }
+.btn-undo:hover { background: color-mix(in srgb, var(--warning) 30%, var(--card)); }
+.now-actions .btn-undo { flex: 1; }
+.bar-row .btn-primary, .bar-row .btn-undo { flex: none; min-width: 76px; }

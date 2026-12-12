@@ -27,7 +27,7 @@ Desktop doesn't need this, because it reads the file from your local Dropbox fol
 New since the last version. Restart Intendwtr first.
 
 - [ ] **Tray:** close a window with ×. It should disappear but keep running: an Intendwtr icon sits in the tray (click it to bring the app back; right-click it for Quit).
-- [ ] **Uncheck:** click Done in the strip, then Undo next to the task straight after: the task should be back and open in Mindwtr. In triage, click a struck-through task under today's pick: same.
+- [ ] **Uncheck:** click Done in the strip (floating or bar). The next task should show at once, with an amber Undo where Done was. Keep the mouse there and click Undo: the task should be back and open in Mindwtr. Click Done again and move the mouse away: Undo should turn back into Done. In triage, click a struck-through task under today's pick: same.
 - [ ] **Taskbar bar:** click ▁ in the strip's title bar (or ⚙ Settings → Focus strip → Bar on the taskbar). The strip should become one row on the taskbar, about 900 px from the left, with the task name, Done, Skip and ^. Hover it: it opens upward with the details. Move away: it closes. Click ^: it stays open. Drag the ⋮⋮ grip to move it along the taskbar. Click ❐ (title bar, when open) to float it again.
 - [ ] **Start with Windows:** quit Intendwtr, run `npm run build`, then `npm start` from the repo folder. In ⚙ Settings, tick "Start with Windows" (it's greyed out under `npm run dev`). After the next sign-in to Windows, Intendwtr should start by itself.
 - [ ] **Rename:** double-click a task title (triage list, today's pick or the strip) and type a new name, then press Enter. The new name should show in Mindwtr within a few seconds; Esc cancels instead.

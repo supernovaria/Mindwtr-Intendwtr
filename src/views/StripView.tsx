@@ -21,7 +21,6 @@ import { useSettings } from '../state/settings';
 import type { Task } from '../types';
 
 const NEXT_SHOWN = 2;
-const UNDO_MS = 8000;
 const COLLAPSE_DELAY_MS = 500;
 
 export function StripView() {
@@ -76,21 +75,34 @@ export function StripView() {
     collapseTimer.current = setTimeout(() => setHovered(false), COLLAPSE_DELAY_MS);
   };
 
-  // Undo for a few seconds after Done.
-  const [lastDone, setLastDone] = useState<{ id: string; title: string } | null>(null);
-  const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const markDone = (task: Task) => {
-    clearTimeout(undoTimer.current);
-    setLastDone({ id: task.id, title: task.title });
-    undoTimer.current = setTimeout(() => setLastDone(null), UNDO_MS);
+  // After Done the next task shows straight away, and the Done button becomes
+  // Undo until the mouse moves away from it (so a second click can't finish the next task).
+  const [lastDone, setLastDone] = useState<{ id: string; title: string; at?: DOMRect } | null>(null);
+  const undoRef = useRef<HTMLButtonElement>(null);
+  /** `from`: the Done button clicked (the next task can move the buttons; near either spot counts). */
+  const markDone = (task: Task, from?: HTMLElement) => {
+    setLastDone({ id: task.id, title: task.title, at: from?.getBoundingClientRect() });
     void complete(task.id);
   };
   const undo = () => {
     if (!lastDone) return;
-    clearTimeout(undoTimer.current);
     setLastDone(null);
     void reopen(lastDone.id);
   };
+  useEffect(() => {
+    if (!lastDone) return;
+    const onMove = (e: MouseEvent) => {
+      const spots = [undoRef.current?.getBoundingClientRect(), lastDone.at].filter((r): r is DOMRect => Boolean(r));
+      if (!spots.some((r) => nearButton(r, e.clientX, e.clientY))) setLastDone(null);
+    };
+    const onLeave = () => setLastDone(null);
+    window.addEventListener('mousemove', onMove);
+    document.documentElement.addEventListener('mouseleave', onLeave);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      document.documentElement.removeEventListener('mouseleave', onLeave);
+    };
+  }, [lastDone]);
 
   const stripRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -116,9 +128,13 @@ export function StripView() {
     void reorder(arrayMove(day.pick, day.pick.indexOf(String(a.id)), day.pick.indexOf(String(over.id))));
   };
 
-  const doneButton = (task: Task) => (
-    <button className="btn btn-primary" disabled={!online} onClick={() => markDone(task)}>✓ Done</button>
-  );
+  // Done, or Undo in its place right after Done.
+  const doneButton = (task: Task | undefined) =>
+    lastDone ? (
+      <button ref={undoRef} className="btn btn-undo" onClick={undo} title={`Undo: mark "${lastDone.title}" not done`}>↶ Undo</button>
+    ) : task ? (
+      <button className="btn btn-primary" disabled={!online} onClick={(e) => markDone(task, e.currentTarget)}>✓ Done</button>
+    ) : null;
   const skipButton = (task: Task) => (
     <button className="btn btn-muted" onClick={() => void skip(task.id, focus.ids)} disabled={!online || rest.length === 0} title="Move down one, passing over tasks you already skipped">
       Skip
@@ -128,12 +144,6 @@ export function StripView() {
     <button className="btn btn-muted" aria-expanded={switching} onClick={() => setSwitching(!switching)} title="Pick another task to do now, or reorder">
       Switch
     </button>
-  );
-  const undoLine = lastDone && (
-    <div className="undo-line" role="status">
-      <span>✓ {lastDone.title}</span>
-      <button className="link-button" onClick={undo}>Undo</button>
-    </div>
   );
 
   return (
@@ -159,7 +169,6 @@ export function StripView() {
             <div className="strip-content" ref={contentRef}>
               {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
               {adding && <QuickAddBox compact autoFocus placeholder="Add for today…" />}
-              {!taskbar && undoLine}
               {current ? (
                 <div className="now-card" onContextMenu={taskMenuHandler(current.id, { onDone: () => markDone(current) })}>
                   <BlockLine queue={focus} title={(id) => events.find((e) => e.id === id)?.title ?? 'Work block'} />
@@ -180,7 +189,10 @@ export function StripView() {
               ) : (
                 <div className="now-card empty">
                   {total > 0 ? <p className="now-title">All done for today. 🎉</p> : <p className="now-title muted">Nothing picked yet.</p>}
-                  <button className="btn btn-muted" onClick={() => void switchTo('triage')}>Pick more tasks</button>
+                  <div className="now-actions">
+                    {!taskbar && doneButton(undefined)}
+                    <button className="btn btn-muted" onClick={() => void switchTo('triage')}>Pick more tasks</button>
+                  </div>
                 </div>
               )}
               {listOpen && (
@@ -219,19 +231,15 @@ export function StripView() {
         </>
       )}
       {taskbar && (
-        <div className="bar-row" style={{ height: barHeight }} onContextMenu={current && !lastDone ? taskMenuHandler(current.id, { onDone: () => markDone(current) }) : undefined}>
+        <div className="bar-row" style={{ height: barHeight }} onContextMenu={current ? taskMenuHandler(current.id, { onDone: () => markDone(current) }) : undefined}>
           <span className="bar-grip" title="Drag to move along the taskbar" aria-hidden>⋮⋮</span>
-          {lastDone ? (
-            <span className="bar-title muted">
-              ✓ {lastDone.title} <button className="link-button" onClick={undo}>Undo</button>
-            </span>
-          ) : current ? (
+          {current ? (
             <EditableTitle className="bar-title" value={current.title} disabled={!online} onSave={(title) => void renameTask(current.id, title)} />
           ) : (
             <span className="bar-title muted">{total > 0 ? 'All done for today 🎉' : 'Nothing picked yet'}</span>
           )}
-          {current && !lastDone && doneButton(current)}
-          {current && !lastDone && skipButton(current)}
+          {doneButton(current)}
+          {current && skipButton(current)}
           <button
             className={`icon-button bar-pin${pinned ? ' on' : ''}`}
             aria-pressed={pinned}
@@ -354,4 +362,11 @@ function NextItem({ id, title, canRename, onRename, onDoNow, onContextMenu }: {
       <button className="icon-button small" title="Do this now" aria-label="Do this now" onPointerDown={(e) => e.stopPropagation()} onClick={onDoNow}>↑</button>
     </div>
   );
+}
+
+/** Inside the area twice the button's size, centred on it. */
+function nearButton(r: DOMRect, x: number, y: number): boolean {
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+  return Math.abs(x - cx) <= r.width && Math.abs(y - cy) <= r.height;
 }

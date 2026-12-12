@@ -110,7 +110,7 @@ Changed:
 
 ## D16. Taskbar bar, uncheck, fewer shortcuts (Emily, 2026-12-11)
 - **Removed:** the global quick-add shortcut (Ctrl+Alt+Space) and the D/S/A keys in the strip. Emily didn't want them.
-- **Uncheck:** after Done, the strip shows "✓ task · Undo" for 8 seconds. In triage, today's done tasks stay listed (struck through) under the pick; clicking one unchecks it. Unchecking reopens the task in Mindwtr (`POST /tasks/:id/reopen`), puts it back where it was in the pick, and restores its `#today` tag and star. For a repeating task, the next instance Mindwtr already made stays.
+- **Uncheck:** after Done, the strip shows the next task at once and Undo takes the Done button's place (see D19). In triage, today's done tasks stay listed (struck through) under the pick; clicking one unchecks it. Unchecking reopens the task in Mindwtr (`POST /tasks/:id/reopen`), puts it back where it was in the pick, and restores its `#today` tag and star. For a repeating task, the next instance Mindwtr already made stays.
 - **Taskbar bar:** the focus strip can sit on the Windows taskbar instead of floating (⚙ Settings → Focus strip, or the ▁ / ❐ button in its title bar).
   - Closed, it is one row as tall as the taskbar, 900 px from the screen's left edge and 480 px wide by default: drag grip, task name, Done, Skip, ^.
   - Hovering opens it upward with everything the floating strip shows (details, checklist, notes, Switch, calendar, quick add, settings); leaving closes it after half a second. ^ keeps it open until clicked again. It also stays open while quick add or settings are open.
@@ -127,9 +127,15 @@ Changed:
 - **Right-click a task** anywhere it is listed (triage lists, today's pick, the done list, the strip, its Next list, the taskbar bar): Show in Mindwtr, Mark done / Not done, Do now, Add to / Remove from today, Rename, Copy title, Move to someday. Items that don't apply are left out or greyed out.
   - Show in Mindwtr opens `mindwtr://open?task=<id>`, Mindwtr's own task link (the Store app registers it).
   - On the desktop it is a native menu, so the small strip and the taskbar bar don't cut it off; the strip stays open while it shows. The browser preview draws its own.
-  - Mark done in the strip goes through its Undo line, like the Done button.
+  - Mark done in the strip offers Undo, like the Done button.
 - **Triage lists follow Mindwtr's Focus view** (changed the same day, replacing Due today / Due this week and a first try at Started / To review): Today, Review Due, Next Actions, Upcoming, under Starred in Mindwtr.
   - Computed by Mindwtr's own code (`focus-sections.ts` in the vendored core), so membership, order and counts match the app. Today = next actions due today or earlier, or starting today; Review Due = review date reached, or waiting and due; Next Actions = the other available next actions; Upcoming = starting in the next 7 days.
   - Differences: project sections (only used for sequential projects) aren't loaded, and Mindwtr's area filter and saved Focus filters don't apply.
   - Which sections start open is a setting (⚙ → Open when triage starts); by default only Today. Folding one by hand lasts until the next restart.
 - **No "Focus strip →" button in triage** (Emily): "Start my day" / "Update today" saves to Mindwtr and then opens the strip. The tray menu's "Focus strip" still just switches.
+
+## D19. Undo in the Done button's place (Emily, 2026-12-12)
+- After Done, the strip and the taskbar bar show the next task straight away; no more lingering on the finished one.
+- The Done button becomes an amber "↶ Undo" in the same spot. It turns back into Done only once the mouse is away from it: outside an area twice the button's size around it (or around where Done was clicked, since a taller or shorter next task can move the buttons), or out of the window. No timer: while the mouse stays there, Undo stays.
+- This also stops a quick double-click from finishing the next task by mistake.
+
