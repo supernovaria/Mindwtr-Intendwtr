@@ -2,7 +2,7 @@
 
 2026-12-11. Read `project-description.md` first; this file overrides it where they differ.
 
-## D1. App form: Tauri
+## D1. App form: Tauri — superseded by D10 (Electron)
 - Tauri desktop app with a React + TypeScript frontend, the same stack as Mindwtr's desktop app.
 - Mindwtr-QuickAdd (`C:\Users\sorcs\Documents\10_Code\Mindwtr-QuickAdd`, Electron) stays a separate app and repo, and may move to Tauri later.
 - Reuse QuickAdd's renderer pieces where they help: `src/parser/` (wraps Mindwtr's own `parseQuickAdd`), `src/renderer/components/HighlightedField.tsx`, `PreviewChips.tsx`, `DatePicker.tsx`, tokens in `src/renderer/styles.css`, `scripts/mock-local-api.mjs`, `vendor/mindwtr-core`.
@@ -31,3 +31,111 @@
 - Today's pick starts empty each morning.
 - Which calendars count: chosen in app settings.
 - The focus strip is a narrow always-on-top window the user places; true edge-docking (AppBar) is not required.
+
+## D7. Local API details (from Mindwtr's `local_api.rs`, API v2)
+- Versions are ETags: every task in `GET /tasks` has one in `versions{id: "sha256-…"}`; `GET/PATCH /tasks/:id` return `{version, task}`. Edits and `POST /tasks/:id/complete` send `If-Match: "<version>"`; stale → 412 `task_version_conflict` → re-read and retry (max 3).
+- Creates send `Idempotency-Key`; a retry with the same key returns the first task.
+- Polling: `GET /tasks` with `If-None-Match` → 304 when unchanged. Every 4 s, plus on window focus.
+- Mindwtr enforces the focus limit itself: setting `isFocusedToday: true` past the limit is silently dropped, and starring an inbox task promotes it to `next`. The app writes unstars first, then stars in pick order, and reports stars that didn't stick.
+- The focus limit isn't in the API; it is read read-only from the `data.json` mirror.
+- Tags are stored with `#`: the tag is `#today`.
+- `focusOrder` is not written: Mindwtr drops it for tasks starred for today (it keeps it only for tasks queued for a later day). Order in the strip is the app's own.
+- The bearer token stays in the Electron main process; the page calls `window.intendwtr.request`, limited to 127.0.0.1 and to the If-Match/If-None-Match/Idempotency-Key headers.
+- The focus limit and the read-only fallback come from Mindwtr's `data.json` mirror (read only, never written).
+
+## D8. Today's list, stars and skipping (Emily, 2026-12-11)
+- The pick (order, done list, skip counter) is local (localStorage, shared by both windows).
+- Once the day is started, today's list follows the `#today` tag in Mindwtr: tagging a task elsewhere (e.g. Mindwtr mobile) adds it at the end, untagging removes it.
+- Morning "Start my day": `#today` is removed from every task outside the pick and added to the pick. Stars (focus flag) go on the current task + next ones up to the focus limit and move along as tasks are done. Stars on tasks outside the pick are never removed; triage lists starred tasks first instead.
+- Skip moves the current task down one. Tasks already skipped since the last check-off are passed over, so two skipped tasks don't swap back and forth; when everything has been skipped, the round starts over.
+- "Due this week" = the next 6 days after today. Overdue tasks are shown under "Due today".
+- Browsing shows next/inbox/waiting tasks that are available (no future start date); someday and reference are hidden.
+- Skip counter: at the first poll of a new day, each task from yesterday's pick that wasn't done and is still open gets +1; done tasks reset. From 3 on, triage asks "Still want this, or move it to someday?" (Keep resets the count).
+
+## D9. Licence
+- AGPL-3.0-only, same as Mindwtr and QuickAdd, because `vendor/mindwtr-core` and QuickAdd's parser are included.
+
+## D10. Electron instead of Tauri (Emily, 2026-12-11)
+- Smart App Control is on (enforcing) on Emily's PC. It blocks every unsigned program without Microsoft cloud reputation, so locally compiled Rust (Tauri's build scripts and the app) can't run. It has no exceptions; turning it off is one-way.
+- Electron works: its binary is known to Smart App Control. **Pin Electron to exactly 45.0.0** (same binary as QuickAdd); 45.7.0 was blocked as too new. Check `Microsoft-Windows-CodeIntegrity/Operational` (event 3077) if a new version won't start.
+- The React UI is unchanged. Main process (`electron/`): Local API proxy, data.json reads, Google Calendar, two windows (triage + frameless always-on-top strip, positions remembered).
+- Read-only fallback when Mindwtr is closed reads the `data.json` mirror instead of SQLite (no native module needed).
+
+## D11. Focus strip details, settings, weather (Emily, 2026-12-11)
+- The strip shows the current task's checklist (no count, done items dimmed) (Mindwtr's subtasks, tickable; written back with If-Match), notes, time estimate and location.
+- "Next" is hidden by default to keep focus (and the "Now" label with it); Settings (⚙, in both windows) turns it on. The strip's calendar is dimmed (plain weight) until hovered; task meta is dimmed too.
+- Triage shows the weather next to the date: feels-like now, today's feels-like max, a monochrome icon; details on hover, double-click to change the place (default Berlin). Data from Open-Meteo (no key; only the place's coordinates, or a typed place name when searching, are sent).
+- Settings live in localStorage, per machine.
+- Triage: quick add is always visible under today's pick; "Start my day" starts right away (no separate "Anything else?" step).
+- The strip window is opaque, not transparent: transparent frameless windows on Windows can stop painting after minimize/restore.
+- Double-clicking the strip's top bar minimizes it (taskbar or "Focus strip →" brings it back). The current task fills the strip's free space; long notes scroll inside it.
+- The calendar is hidden (no sample day) until Google Calendar is connected. Setup is in Settings: pick the downloaded OAuth client file (copied in as `credentials.json`), connect, choose calendars, disconnect.
+
+## D12. Inline rename (Emily, 2026-12-11)
+- Double-click any task title (triage lists, today's pick, the strip's Now and Next) to rename it in place: Enter or clicking away saves to Mindwtr (If-Match on the task's version, re-read and retried on conflict); Esc cancels. Off while Mindwtr is read-only or unreachable.
+- In triage a single click on a title waits ~¼ s before picking, so a double-click doesn't also pick or unpick.
+- Calendar work blocks: double-click the name to rename it; click the time to move, resize or split the block.
+
+## D13. Scoping check (V2, Emily, 2026-12-11)
+- Inline in today's pick, no extra step: each picked task without a checklist shows "First step?". Steps typed there (Enter adds one, more can follow) are saved as Mindwtr checklist items, its native subtasks; Mindwtr has no child tasks. "I know it" stops asking for that task today.
+- Tasks that already have a checklist show "✓ N steps" (or how many are left) instead.
+
+## D14. Time blocks (V2, Emily, 2026-12-11)
+- Work blocks = any timed event on a calendar you can edit (from the calendars chosen in Settings). Read-only events (others' meetings) can't hold tasks.
+- Triage: drag a task from today's pick onto a work block in the calendar column; the block lists its tasks, the pick shows "▸ 16:00 Work block". Drag a task out of the block to take it out. Blocks that are over don't accept drops.
+- Strip: during a block it works through that block's tasks only ("Work block · until 18:00"). Outside blocks: tasks in no block, plus tasks whose block is over ("Outside your work blocks"); if there are none, the next block's tasks ("Up next at 19:00"). Skip and Done work within that list. Stars in Mindwtr still follow today's pick order.
+- Planning lives in the app's day state (task → event id), like the pick; it isn't written to Mindwtr.
+- Optional (Settings → Google Calendar, off by default): write each block's tasks (☐/✓ title) into its event description between `— Intendwtr tasks —` and `— end —`; the rest of the description is kept. Written from the triage window only, debounced; a failed write is not retried until something changes. Turning it off leaves lists already written.
+- The browser dev build's sample day is relative to the current hour (a past, a running and an upcoming block), for testing.
+
+## D15. Audit fixes (Emily, 2026-12-11)
+Kept as-is (Emily):
+- Stars from earlier days stay; a task loses its star when it's done. The app doesn't track which stars it set.
+- Quick add moving inbox tasks to `next` is fine.
+
+Changed:
+- **Strip height** follows its content (grows for checklist, notes, the Switch list; shrinks back), up to the screen height, then it scrolls. Only the width is resizable.
+- **Repeating tasks:** before completing one, Intendwtr removes `#today` from it, because Mindwtr copies tags onto the next instance.
+- **Move to someday** also removes `#today`.
+- **One owner of the pick:** only the triage window rebuilds the pick from Mindwtr's tags; the strip follows via shared storage. While either window writes to Mindwtr, a shared write lock (`intendwtr.writing`, expires after 60 s) stops the rebuild.
+- **Offline:** pick changes made while Mindwtr is unreachable are kept (the day is marked unsynced, removed tasks remembered) and written when it's back; until then the poll doesn't rebuild the pick from stale tags. A failed write is retried every minute. A banner says changes are waiting.
+- **Day reset:** the planning day starts at 04:00, so working past midnight keeps the pick. Skip counts add one per day since that pick, including days the app wasn't open.
+- **Errors:** a list of dismissable messages instead of one banner that the next error replaces.
+- **Calendar:** split creates the second half before shortening the original, and checks end-after-start and that the split time is inside the block (sample and Google paths share the rules). Only work blocks are editable or can hold tasks: your own timed events with no other guests (rooms don't count). Calendar changes reach the other window at once.
+- **Strip:** "Switch" opens the rest of the list (pick ↑ or drag to reorder) without turning on Next.
+- **Desktop:** closing a window hides it; the app lives in the tray (Quit is there). Start with Windows (Settings or tray); run from source it starts this electron.exe with the last build, so it's off for `npm run dev`.
+- **Google sign-in** is stored encrypted with Electron safeStorage (Windows DPAPI); an old plain-text token is encrypted on first use and the plain file removed.
+- Quick add removes the project it just created if creating the task then fails (Mindwtr's project delete is a soft delete). Ticking checklist items keeps fields Intendwtr doesn't know.
+- **Installer:** Smart App Control (On here) blocks the unsigned NSIS installer; it even stops `npm run dist`, which runs the installer stub to extract the uninstaller (Code Integrity event 3077). Electron's own exe isn't signed either; 45.0.0 runs only because its exact file has a reputation, so any changed exe is blocked too. Options are Emily's: keep running from source; sign builds with a code-signing certificate (e.g. Azure Trusted Signing); or turn off Smart App Control, which Windows can't turn back on without a reset. Nothing is signed.
+
+## D16. Taskbar bar, uncheck, fewer shortcuts (Emily, 2026-12-11)
+- **Removed:** the global quick-add shortcut (Ctrl+Alt+Space) and the D/S/A keys in the strip. Emily didn't want them.
+- **Uncheck:** after Done, the strip shows the next task at once and Undo takes the Done button's place (see D19). In triage, today's done tasks stay listed (struck through) under the pick; clicking one unchecks it. Unchecking reopens the task in Mindwtr (`POST /tasks/:id/reopen`), puts it back where it was in the pick, and restores its `#today` tag and star. For a repeating task, the next instance Mindwtr already made stays.
+- **Taskbar bar:** the focus strip can sit on the Windows taskbar instead of floating (⚙ Settings → Focus strip, or the ▁ / ❐ button in its title bar).
+  - Closed, it is one row as tall as the taskbar, 900 px from the screen's left edge and 480 px wide by default: drag grip, task name, Done, Skip, ^.
+  - Hovering opens it upward with everything the floating strip shows (details, checklist, notes, Switch, calendar, quick add, settings); leaving closes it after half a second. ^ keeps it open until clicked again. It also stays open while quick add or settings are open.
+  - Drag it by the grip along the taskbar, or make it wider; it remembers that and stays on the taskbar. It sits above the taskbar ("screen-saver" level) and is brought back to the top every 1.5 s, since the taskbar comes forward when clicked.
+  - Floating again puts the strip back where it last floated.
+  - Assumes the taskbar is at the bottom of the main screen. If the taskbar auto-hides, the bar is 48 px tall.
+
+## D17. No installer for now: run from source (Emily, 2026-12-11)
+- Intendwtr runs from the repo: `npm run build`, then `npm start`. "Start with Windows" uses that setup.
+- No code signing, and Smart App Control stays on. The unsigned installer isn't used (SAC blocks it; see D15).
+- Revisit if a signed build is wanted later, e.g. for other machines.
+
+## D18. Right-click menu; triage lists as in Mindwtr (Emily, 2026-12-12)
+- **Right-click a task** anywhere it is listed (triage lists, today's pick, the done list, the strip, its Next list, the taskbar bar): Show in Mindwtr, Mark done / Not done, Do now, Add to / Remove from today, Rename, Copy title, Move to someday. Items that don't apply are left out or greyed out.
+  - Show in Mindwtr opens `mindwtr://open?task=<id>`, Mindwtr's own task link (the Store app registers it).
+  - On the desktop it is a native menu, so the small strip and the taskbar bar don't cut it off; the strip stays open while it shows. The browser preview draws its own.
+  - Mark done in the strip offers Undo, like the Done button.
+- **Triage lists follow Mindwtr's Focus view** (changed the same day, replacing Due today / Due this week and a first try at Started / To review): Today, Review Due, Next Actions, Upcoming, under Starred in Mindwtr.
+  - Computed by Mindwtr's own code (`focus-sections.ts` in the vendored core), so membership, order and counts match the app. Today = next actions due today or earlier, or starting today; Review Due = review date reached, or waiting and due; Next Actions = the other available next actions; Upcoming = starting in the next 7 days.
+  - Differences: project sections (only used for sequential projects) aren't loaded, and Mindwtr's area filter and saved Focus filters don't apply.
+  - Which sections start open is a setting (⚙ → Open when triage starts); by default only Today. Folding one by hand lasts until the next restart.
+- **No "Focus strip →" button in triage** (Emily): "Start my day" / "Update today" saves to Mindwtr and then opens the strip. The tray menu's "Focus strip" still just switches.
+
+## D19. Undo in the Done button's place (Emily, 2026-12-12)
+- After Done, the strip and the taskbar bar show the next task straight away; no more lingering on the finished one.
+- The Done button becomes an amber "↶ Undo" in the same spot. It turns back into Done only once the mouse is away from it: outside an area twice the button's size around it (or around where Done was clicked, since a taller or shorter next task can move the buttons), or out of the window. No timer: while the mouse stays there, Undo stays.
+- This also stops a quick double-click from finishing the next task by mistake.
+

@@ -1,0 +1,77 @@
+{
+  "name": "intendwtr",
+  "productName": "Intendwtr",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "Daily focus layer for Mindwtr: morning triage, a focus strip, quick add",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:mock": "node scripts/dev-mock.mjs",
+    "dev:web": "vite",
+    "build": "node scripts/build.mjs",
+    "dist": "node scripts/build.mjs && electron-builder --win nsis --publish never",
+    "start": "electron .",
+    "mock-api": "node scripts/mock-local-api.mjs --port 3457 --token dev-token",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@babel/runtime": "^7.29.17",
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "@noble/hashes": "^2.5.0",
+    "chrono-node": "^2.10.3",
+    "date-fns": "^4.4.0",
+    "date-fns-jalali": "^4.4.0-0",
+    "fflate": "^0.8.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^4.5.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "~19.1.0",
+    "@types/react-dom": "~19.1.0",
+    "electron": "45.0.0",
+    "electron-builder": "^26.18.0",
+    "typescript": "~5.9.2",
+    "vite": "^8.4.2",
+    "vitest": "^4.1.12"
+  },
+  "main": "out/main/index.cjs",
+  "author": "Intendwtr contributors",
+  "build": {
+    "appId": "com.supernovaria.intendwtr",
+    "productName": "Intendwtr",
+    "directories": {
+      "output": "release",
+      "buildResources": "build-resources"
+    },
+    "files": [
+      "out/**",
+      "dist/**",
+      "package.json",
+      "!node_modules/**"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build-resources/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    }
+  }
+}
