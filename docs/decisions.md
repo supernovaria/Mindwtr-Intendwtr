@@ -132,3 +132,4 @@ Changed:
   - Computed by Mindwtr's own code (`focus-sections.ts` in the vendored core), so membership, order and counts match the app. Today = next actions due today or earlier, or starting today; Review Due = review date reached, or waiting and due; Next Actions = the other available next actions; Upcoming = starting in the next 7 days.
   - Differences: project sections (only used for sequential projects) aren't loaded, and Mindwtr's area filter and saved Focus filters don't apply.
   - Which sections start open is a setting (⚙ → Open when triage starts); by default only Today. Folding one by hand lasts until the next restart.
+- **No "Focus strip →" button in triage** (Emily): "Start my day" / "Update today" saves to Mindwtr and then opens the strip. The tray menu's "Focus strip" still just switches.

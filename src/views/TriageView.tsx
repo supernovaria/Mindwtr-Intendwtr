@@ -105,9 +105,6 @@ export function TriageView() {
               <SettingsPanel onClose={() => setSettingsOpen(false)} />
             </div>
           )}
-          <button className="btn btn-muted" onClick={() => void switchTo('strip')} disabled={!day.started}>
-            Focus strip →
-          </button>
         </div>
       </header>
       <ConnectionBanner />
