@@ -1,0 +1,102 @@
+// Settings shared by both windows (stored on this machine only).
+import { useEffect, useState } from 'react';
+import type { AppSettings } from '../../electron/bridge';
+import { bridge } from '../backend/transport';
+import { useSettings } from '../state/settings';
+import { SECTION_TITLES, type SectionKey } from '../state/sections';
+import { PlacePicker } from './Weather';
+import { CalendarSettings } from './CalendarSettings';
+import { useCalendar } from '../calendar/events';
+
+export function SettingsPanel({ onClose }: { onClose: () => void }) {
+  const showNext = useSettings((s) => s.showNext);
+  const stripMode = useSettings((s) => s.stripMode);
+  const triageOpen = useSettings((s) => s.triageOpen);
+  const writeBlockTasks = useSettings((s) => s.writeBlockTasks);
+  const calendarConnected = useCalendar((s) => s.provider !== null);
+  const place = useSettings((s) => s.weatherPlace);
+  const update = useSettings((s) => s.update);
+  const [changingPlace, setChangingPlace] = useState(false);
+  return (
+    <div className="settings-panel" role="dialog" aria-label="Settings">
+      <div className="settings-head">
+        <span className="section-label">Settings</span>
+        <button className="icon-button small" aria-label="Close settings" onClick={onClose}>×</button>
+      </div>
+      <label className="settings-row">
+        <input type="checkbox" checked={showNext} onChange={(e) => update({ showNext: e.target.checked })} />
+        <span>Show next tasks in the focus strip</span>
+      </label>
+      <div className="settings-row stacked">
+        <span>Focus strip</span>
+        <span className="settings-choice">
+          <label>
+            <input type="radio" name="strip-mode" checked={stripMode === 'floating'} onChange={() => update({ stripMode: 'floating' })} /> Floating window
+          </label>
+          <label>
+            <input type="radio" name="strip-mode" checked={stripMode === 'taskbar'} onChange={() => update({ stripMode: 'taskbar' })} /> Bar on the taskbar
+          </label>
+        </span>
+      </div>
+      <div className="settings-row stacked">
+        <span>Open when triage starts</span>
+        <span className="settings-choice">
+          {(Object.keys(SECTION_TITLES) as SectionKey[]).map((key) => (
+            <label key={key}>
+              <input type="checkbox" checked={triageOpen[key]} onChange={(e) => update({ triageOpen: { ...triageOpen, [key]: e.target.checked } })} /> {SECTION_TITLES[key]}
+            </label>
+          ))}
+        </span>
+      </div>
+      <div className="settings-row stacked">
+        <span>Weather place</span>
+        {changingPlace ? (
+          <PlacePicker
+            autoFocus
+            onPick={(p) => {
+              update({ weatherPlace: p });
+              setChangingPlace(false);
+            }}
+            onCancel={() => setChangingPlace(false)}
+          />
+        ) : (
+          <span>
+            <strong>{place.label}</strong>{' '}
+            <button className="link-button" onClick={() => setChangingPlace(true)}>Change</button>
+          </span>
+        )}
+      </div>
+      {bridge && <DesktopSettings />}
+      <div className="settings-row stacked">
+        <span>Google Calendar</span>
+        <CalendarSettings />
+        {calendarConnected && (
+          <label className="settings-row small">
+            <input type="checkbox" checked={writeBlockTasks} onChange={(e) => update({ writeBlockTasks: e.target.checked })} />
+            <span>Write each work block's tasks into its event description</span>
+          </label>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Desktop app only: start with Windows. */
+function DesktopSettings() {
+  const [app, setApp] = useState<AppSettings | null>(null);
+  useEffect(() => {
+    void bridge?.app.settings().then(setApp);
+  }, []);
+  if (!app || !bridge) return null;
+  return (
+    <label className="settings-row" title={app.canOpenAtLogin ? undefined : 'Not in a dev run (npm run dev); use npm start'}>
+      <input
+        type="checkbox"
+        checked={app.openAtLogin}
+        disabled={!app.canOpenAtLogin}
+        onChange={async (e) => setApp(await bridge!.app.setOpenAtLogin(e.target.checked))}
+      />
+      <span>Start with Windows{app.canOpenAtLogin ? '' : ' (not in a dev run)'}</span>
+    </label>
+  );
+}
