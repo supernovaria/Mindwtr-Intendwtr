@@ -243,6 +243,19 @@ function createWindows() {
     webPreferences: webPreferences(),
   });
   applyStripMode(strip);
+  // The taskbar button takes its icon from these window properties (else from a
+  // cached copy of the Start menu entry's); the content-named copy keeps it fresh.
+  // The relaunch command also makes "Pin to taskbar" start Intendwtr, not bare Electron.
+  if (process.platform === 'win32' && !devUrl) {
+    const details = {
+      appId: APP_ID,
+      appIconPath: shortcutIconPath(),
+      appIconIndex: 0,
+      relaunchCommand: app.isPackaged ? `"${process.execPath}"` : `"${process.execPath}" "${app.getAppPath()}"`,
+      relaunchDisplayName: 'Intendwtr',
+    };
+    for (const win of [triage, strip]) win.setAppDetails(details);
+  }
   // Double-clicking the top bar (a drag region) asks Windows to maximize the
   // strip; turn that into minimize. The strip has no other way to maximize.
   strip.on('maximize', () => {
