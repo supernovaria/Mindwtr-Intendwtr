@@ -163,7 +163,7 @@ html.layout-strip:not(.web) .strip { height: auto; max-height: 100vh; border: 0;
 .section-label { color: var(--muted-foreground); }
 .now-title { margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; overflow-wrap: anywhere; }
 .now-actions { display: flex; gap: 8px; margin-top: 4px; }
-.now-actions .btn-primary { flex: 1; }
+.now-actions { align-items: center; }
 .now-card.empty { align-items: flex-start; }
 .next-list { display: flex; flex-direction: column; gap: 4px; }
 .next-item { display: flex; align-items: center; gap: 6px; padding: 5px 4px 5px 2px; border-radius: 6px; cursor: grab; touch-action: none; background: var(--card); }
@@ -297,8 +297,8 @@ html.web.layout-strip #root:has(.taskbar-mode) { margin: 0; }
 /* Undo, in the Done button's place right after Done */
 .btn-undo { background: color-mix(in srgb, var(--warning) 18%, var(--card)); color: var(--foreground); border: 1px solid var(--warning); }
 .btn-undo:hover { background: color-mix(in srgb, var(--warning) 30%, var(--card)); }
-.now-actions .btn-undo { flex: 1; }
-.bar-row .btn-primary, .bar-row .btn-undo { flex: none; min-width: 76px; }
+
+.bar-row .btn-done, .bar-row .btn-undo { flex: none; }
 
 /* Pomodoro: panel in the strip, minutes and a progress edge on the taskbar bar.
    Whole minutes only; paused pulses "Paused". Break is green. */
@@ -332,3 +332,12 @@ html.web.layout-strip #root:has(.taskbar-mode) { margin: 0; }
 .bar-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--muted); pointer-events: none; }
 .bar-progress > div { height: 100%; background: var(--primary); transition: width 600ms ease; }
 .bar-progress.break > div { background: var(--success); }
+
+/* Compact actions: Done is a large check, Skip an arched arrow. */
+.btn-done { flex: none; min-width: 56px; padding: 4px 16px; font-size: 20px; line-height: 24px; font-weight: 600; }
+.btn-skip { flex: none; padding: 4px 10px; font-size: 18px; line-height: 24px; }
+.btn-undo { flex: none; padding: 6px 14px; }
+.bar-row .btn-done { min-width: 44px; padding: 2px 12px; font-size: 18px; line-height: 22px; }
+.bar-row .btn-skip { padding: 2px 8px; font-size: 16px; line-height: 22px; }
+.timer-toggle { font-size: 15px; }
+.timer-toggle.going { color: var(--primary); }

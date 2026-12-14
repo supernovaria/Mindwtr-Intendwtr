@@ -18,6 +18,7 @@ import { SettingsPanel } from '../components/SettingsPanel';
 import { taskMenuHandler, useTaskMenuOpen } from '../components/TaskMenu';
 import { EditableTitle } from '../components/EditableTitle';
 import { BarProgress, BarTimer, PomodoroPanel, usePomodoroClock } from '../components/PomodoroTimer';
+import { usePomodoro } from '../state/pomodoro';
 import { useSettings } from '../state/settings';
 import type { Task } from '../types';
 
@@ -119,6 +120,7 @@ export function StripView() {
   const queue = showAll ? rest : rest.slice(0, NEXT_SHOWN);
   const total = day.pick.length;
   const now = usePomodoroClock(current?.id);
+  const timerGoing = usePomodoro((s) => s.timer.status !== 'idle');
 
   const doNow = (id: string) => {
     setSwitching(false);
@@ -136,11 +138,11 @@ export function StripView() {
     lastDone ? (
       <button ref={undoRef} className="btn btn-undo" onClick={undo} title={`Undo: mark "${lastDone.title}" not done`}>↶ Undo</button>
     ) : task ? (
-      <button className="btn btn-primary" disabled={!online} onClick={(e) => markDone(task, e.currentTarget)}>✓ Done</button>
+      <button className="btn btn-primary btn-done" disabled={!online} onClick={(e) => markDone(task, e.currentTarget)} title="Done" aria-label="Done">✓</button>
     ) : null;
   const skipButton = (task: Task) => (
-    <button className="btn btn-muted" onClick={() => void skip(task.id, focus.ids)} disabled={!online || rest.length === 0} title="Move down one, passing over tasks you already skipped">
-      Skip
+    <button className="btn btn-muted btn-skip" onClick={() => void skip(task.id, focus.ids)} disabled={!online || rest.length === 0} title="Skip: move down one, passing over tasks you already skipped" aria-label="Skip">
+      ↷
     </button>
   );
   const switchButton = !showNext && rest.length > 0 && (
@@ -158,6 +160,7 @@ export function StripView() {
               Today <span className="muted">{day.done.length}/{total}</span>
             </span>
             <span className="titlebar-spacer" />
+            <button className={`icon-button timer-toggle${timerGoing ? ' going' : ''}`} title={pomodoroOn ? 'Hide the Pomodoro timer' : 'Pomodoro timer'} aria-label="Pomodoro timer" aria-expanded={pomodoroOn} onClick={() => updateSettings({ pomodoro: !pomodoroOn })}>⏱&#xFE0E;</button>
             <button className="icon-button" title="Quick add" aria-label="Quick add" aria-expanded={adding} onClick={() => setAdding(!adding)}>＋</button>
             <button className="icon-button" title="Settings" aria-label="Settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>⚙</button>
             {taskbar ? (
@@ -242,7 +245,7 @@ export function StripView() {
           ) : (
             <span className="bar-title muted">{total > 0 ? 'All done for today 🎉' : 'Nothing picked yet'}</span>
           )}
-          {pomodoroOn && <BarTimer now={now} taskId={current?.id} />}
+          <BarTimer now={now} taskId={current?.id} />
           {doneButton(current)}
           {current && skipButton(current)}
           <button
@@ -254,7 +257,7 @@ export function StripView() {
           >
             {pinned ? '⌄' : '⌃'}
           </button>
-          {pomodoroOn && <BarProgress now={now} />}
+          <BarProgress now={now} />
         </div>
       )}
     </div>
