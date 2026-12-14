@@ -299,3 +299,36 @@ html.web.layout-strip #root:has(.taskbar-mode) { margin: 0; }
 .btn-undo:hover { background: color-mix(in srgb, var(--warning) 30%, var(--card)); }
 .now-actions .btn-undo { flex: 1; }
 .bar-row .btn-primary, .bar-row .btn-undo { flex: none; min-width: 76px; }
+
+/* Pomodoro: panel in the strip, minutes and a progress edge on the taskbar bar.
+   Whole minutes only; paused pulses "Paused". Break is green. */
+.pomo { --pomo: var(--primary); display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--border); padding-top: 10px; }
+.pomo.break { --pomo: var(--success); }
+.pomo-main { display: flex; align-items: center; gap: 12px; }
+.pomo-ring { flex: none; }
+.pomo-ring-track { fill: none; stroke: var(--muted); stroke-width: 4; }
+.pomo-ring-fill { fill: none; stroke: var(--pomo); stroke-width: 4; stroke-linecap: round; transition: stroke-dashoffset 600ms ease; }
+.pomo.paused .pomo-ring-fill { opacity: 0.35; }
+.pomo-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+.pomo-number { border: 0; background: transparent; padding: 0; margin: 0; font: inherit; color: var(--foreground); cursor: pointer; text-align: left; border-radius: 4px; }
+.pomo-number:hover .pomo-min, .pomo-number:hover .pomo-paused { color: var(--pomo); }
+.pomo-number:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.pomo-min { font-size: 22px; line-height: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pomo-unit { font-size: 13px; color: var(--muted-foreground); }
+.pomo-paused { font-size: 18px; line-height: 26px; font-weight: 600; color: var(--pomo); animation: pomo-pulse 1.8s ease-in-out infinite; }
+.pomo-hint { font-size: 12px; color: var(--muted-foreground); }
+.pomo-presets { display: flex; gap: 6px; }
+.pomo-preset { border: 1px solid var(--border); background: transparent; color: var(--muted-foreground); font: inherit; font-size: 12px; padding: 2px 9px; border-radius: 6px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.pomo-preset:hover { color: var(--foreground); border-color: var(--muted-foreground); }
+.pomo-preset.on { color: var(--primary); border-color: var(--primary); }
+@keyframes pomo-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .pomo-paused { animation: none; } }
+
+.bar-row { position: relative; }
+.bar-timer { flex: none; border: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 600; color: var(--primary); padding: 2px 6px; border-radius: 4px; cursor: pointer; font-variant-numeric: tabular-nums; -webkit-app-region: no-drag; }
+.bar-timer.break { color: var(--success); }
+.bar-timer:hover { background: var(--muted); }
+.bar-timer .pomo-paused { font-size: 13px; line-height: inherit; color: inherit; }
+.bar-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--muted); pointer-events: none; }
+.bar-progress > div { height: 100%; background: var(--primary); transition: width 600ms ease; }
+.bar-progress.break > div { background: var(--success); }

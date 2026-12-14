@@ -18,6 +18,8 @@ export interface Settings {
   writeBlockTasks: boolean;
   /** The focus strip floats, or sits as a bar on the taskbar (desktop). */
   stripMode: 'floating' | 'taskbar';
+  /** Pomodoro timer in the focus strip. */
+  pomodoro: boolean;
   /** Triage: which of Mindwtr's sections start open. */
   triageOpen: Record<'today' | 'reviewDue' | 'next' | 'upcoming', boolean>;
 }
@@ -28,6 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showNext: false,
   writeBlockTasks: false,
   stripMode: 'floating',
+  pomodoro: true,
   triageOpen: { today: true, reviewDue: false, next: false, upcoming: false },
   weatherPlace: { name: 'Berlin', label: 'Berlin, Germany', latitude: 52.52437, longitude: 13.41053, timezone: 'Europe/Berlin' },
 };

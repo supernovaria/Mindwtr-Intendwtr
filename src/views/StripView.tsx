@@ -17,6 +17,7 @@ import { TaskMeta } from '../components/TaskMeta';
 import { SettingsPanel } from '../components/SettingsPanel';
 import { taskMenuHandler, useTaskMenuOpen } from '../components/TaskMenu';
 import { EditableTitle } from '../components/EditableTitle';
+import { BarProgress, BarTimer, PomodoroPanel, usePomodoroClock } from '../components/PomodoroTimer';
 import { useSettings } from '../state/settings';
 import type { Task } from '../types';
 
@@ -40,6 +41,7 @@ export function StripView() {
   useCalendarSync();
   const calendarShown = useCalendarShown();
   const showNext = useSettings((s) => s.showNext);
+  const pomodoroOn = useSettings((s) => s.pomodoro);
   const stripMode = useSettings((s) => s.stripMode);
   const updateSettings = useSettings((s) => s.update);
   const toggleChecklistItem = useStore((s) => s.toggleChecklistItem);
@@ -116,6 +118,7 @@ export function StripView() {
   const current = currentId ? byId.get(currentId) : undefined;
   const queue = showAll ? rest : rest.slice(0, NEXT_SHOWN);
   const total = day.pick.length;
+  const now = usePomodoroClock(current?.id);
 
   const doNow = (id: string) => {
     setSwitching(false);
@@ -195,6 +198,7 @@ export function StripView() {
                   </div>
                 </div>
               )}
+              {pomodoroOn && <PomodoroPanel now={now} taskId={current?.id} />}
               {listOpen && (
                 <div className="next-list">
                   <span className="section-label">{showNext ? 'Next' : 'Switch to'}</span>
@@ -238,6 +242,7 @@ export function StripView() {
           ) : (
             <span className="bar-title muted">{total > 0 ? 'All done for today 🎉' : 'Nothing picked yet'}</span>
           )}
+          {pomodoroOn && <BarTimer now={now} taskId={current?.id} />}
           {doneButton(current)}
           {current && skipButton(current)}
           <button
@@ -249,6 +254,7 @@ export function StripView() {
           >
             {pinned ? '⌄' : '⌃'}
           </button>
+          {pomodoroOn && <BarProgress now={now} />}
         </div>
       )}
     </div>

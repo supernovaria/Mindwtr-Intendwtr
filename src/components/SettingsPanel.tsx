@@ -10,6 +10,7 @@ import { useCalendar } from '../calendar/events';
 
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const showNext = useSettings((s) => s.showNext);
+  const pomodoro = useSettings((s) => s.pomodoro);
   const stripMode = useSettings((s) => s.stripMode);
   const triageOpen = useSettings((s) => s.triageOpen);
   const writeBlockTasks = useSettings((s) => s.writeBlockTasks);
@@ -26,6 +27,10 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
       <label className="settings-row">
         <input type="checkbox" checked={showNext} onChange={(e) => update({ showNext: e.target.checked })} />
         <span>Show next tasks in the focus strip</span>
+      </label>
+      <label className="settings-row">
+        <input type="checkbox" checked={pomodoro} onChange={(e) => update({ pomodoro: e.target.checked })} />
+        <span>Pomodoro timer in the focus strip</span>
       </label>
       <div className="settings-row stacked">
         <span>Focus strip</span>
