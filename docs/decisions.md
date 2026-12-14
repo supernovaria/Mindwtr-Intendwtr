@@ -141,5 +141,5 @@ Changed:
 
 
 ## D20. Icons (Emily, 2026-12-14)
-- Intendwtr: Mindwtr's white check on Mindwtr's blue gradient tile, with a dot above the check's short stroke so it reads as an "i", and ripples (arcs) above and below. QuickAdd: Mindwtr's logo with a plus in place of the check.
+- Intendwtr: Mindwtr's white check on Mindwtr's blue gradient tile, with a dot above the check's short stroke so it reads as an "i", and Intend-style ripples above and below (flat oval rings split into left and right crescents, as in intend.do's logo). QuickAdd: Mindwtr's logo with a plus in place of the check.
 - Source: `build-resources/icon.svg`; `npm run icons` renders `src/public/icon.png` and `icon.ico` with Electron's Chromium (`scripts/make-icons.cjs`). Windows, tray and the Start menu entry use the .ico. electron.exe's own icon stays Electron's (changing the exe would trip Smart App Control, D15).
