@@ -103,7 +103,7 @@ Changed:
 - **Errors:** a list of dismissable messages instead of one banner that the next error replaces.
 - **Calendar:** split creates the second half before shortening the original, and checks end-after-start and that the split time is inside the block (sample and Google paths share the rules). Only work blocks are editable or can hold tasks: your own timed events with no other guests (rooms don't count). Calendar changes reach the other window at once.
 - **Strip:** "Switch" opens the rest of the list (pick ↑ or drag to reorder) without turning on Next.
-- **Desktop:** closing a window hides it; the app lives in the tray (Quit is there). Start with Windows (Settings or tray); run from source it starts this electron.exe with the last build, so it's off for `npm run dev`.
+- **Desktop:** closing a window hides it; the app lives in the tray (Quit is there). Start with Windows (Settings or tray) is switched on at the first run, like QuickAdd; after that it's Emily's choice. Run from source it starts this electron.exe with the last build, so it's off for `npm run dev`. Each start also writes a Start menu entry "Intendwtr" (run from source there's no installer to make one), so it can be started again after Quit. Both point at the folder it runs from: if that folder moves, start it once from the new place and toggle Start with Windows off and on.
 - **Google sign-in** is stored encrypted with Electron safeStorage (Windows DPAPI); an old plain-text token is encrypted on first use and the plain file removed.
 - Quick add removes the project it just created if creating the task then fails (Mindwtr's project delete is a soft delete). Ticking checklist items keeps fields Intendwtr doesn't know.
 - **Installer:** Smart App Control (On here) blocks the unsigned NSIS installer; it even stops `npm run dist`, which runs the installer stub to extract the uninstaller (Code Integrity event 3077). Electron's own exe isn't signed either; 45.0.0 runs only because its exact file has a reputation, so any changed exe is blocked too. Options are Emily's: keep running from source; sign builds with a code-signing certificate (e.g. Azure Trusted Signing); or turn off Smart App Control, which Windows can't turn back on without a reset. Nothing is signed.
@@ -139,3 +139,7 @@ Changed:
 - The Done button becomes an amber "↶ Undo" in the same spot. It turns back into Done only once the mouse is away from it: outside an area twice the button's size around it (or around where Done was clicked, since a taller or shorter next task can move the buttons), or out of the window. No timer: while the mouse stays there, Undo stays.
 - This also stops a quick double-click from finishing the next task by mistake.
 
+
+## D20. Icons (Emily, 2026-12-14)
+- Intendwtr: Mindwtr's white check on Mindwtr's blue gradient tile, with a dot above the check's short stroke so it reads as an "i", and ripples (arcs) above and below. QuickAdd: Mindwtr's logo with a plus in place of the check.
+- Source: `build-resources/icon.svg`; `npm run icons` renders `src/public/icon.png` and `icon.ico` with Electron's Chromium (`scripts/make-icons.cjs`). Windows, tray and the Start menu entry use the .ico. electron.exe's own icon stays Electron's (changing the exe would trip Smart App Control, D15).

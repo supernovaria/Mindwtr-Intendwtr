@@ -21,8 +21,10 @@ interface MainSettings {
   /** Taskbar bar: distance from the screen's left edge, and its width. */
   taskbarLeft: number;
   taskbarWidth: number;
+  /** Start with Windows was switched on once, on the first run; after that it's the user's. */
+  loginItemSetUp: boolean;
 }
-const MAIN_DEFAULTS: MainSettings = { stripMode: 'floating', taskbarLeft: 900, taskbarWidth: 480 };
+const MAIN_DEFAULTS: MainSettings = { stripMode: 'floating', taskbarLeft: 900, taskbarWidth: 480, loginItemSetUp: false };
 const settingsPath = () => join(app.getPath('userData'), 'app-settings.json');
 function readMainSettings(): MainSettings {
   try {
@@ -31,6 +33,7 @@ function readMainSettings(): MainSettings {
       stripMode: raw.stripMode === 'taskbar' ? 'taskbar' : 'floating',
       taskbarLeft: typeof raw.taskbarLeft === 'number' ? raw.taskbarLeft : MAIN_DEFAULTS.taskbarLeft,
       taskbarWidth: typeof raw.taskbarWidth === 'number' ? raw.taskbarWidth : MAIN_DEFAULTS.taskbarWidth,
+      loginItemSetUp: raw.loginItemSetUp === true,
     };
   } catch {
     return { ...MAIN_DEFAULTS };
@@ -55,6 +58,37 @@ function openAtLogin(): boolean {
 function setOpenAtLogin(on: boolean) {
   if (!devUrl) app.setLoginItemSettings({ openAtLogin: on, ...loginItem() });
 }
+/** Start with Windows is on by default (like Mindwtr QuickAdd): switch it on at the first run. */
+function setUpLoginItem() {
+  if (devUrl || readMainSettings().loginItemSetUp) return;
+  setOpenAtLogin(true);
+  writeMainSettings({ loginItemSetUp: true });
+}
+
+/** The app icon (an .ico, so Windows picks the right size for tray, taskbar and title bar). */
+const iconPath = () => join(__dirname, '..', '..', devUrl ? 'src/public' : 'dist', 'icon.ico');
+const APP_ID = 'com.supernovaria.intendwtr';
+
+/**
+ * A Start menu entry, so Intendwtr can be started again after Quit. Run from
+ * source there is no installer to make one, so the app writes it itself on
+ * each start (pointing at wherever it runs from now).
+ */
+function writeStartMenuShortcut() {
+  if (devUrl || process.platform !== 'win32') return;
+  const link = join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Intendwtr.lnk');
+  const fromSource = !app.isPackaged;
+  shell.writeShortcutLink(link, 'create', {
+    target: process.execPath,
+    args: fromSource ? `"${app.getAppPath()}"` : '',
+    cwd: fromSource ? app.getAppPath() : undefined,
+    description: 'Daily focus layer for Mindwtr',
+    icon: iconPath(),
+    iconIndex: 0,
+    appUserModelId: APP_ID,
+  });
+}
+
 function appSettings(): AppSettings {
   return {
     openAtLogin: openAtLogin(),
@@ -165,6 +199,7 @@ function createWindows() {
     minHeight: 560,
     ...visibleBounds(state.triage),
     title: 'Intendwtr',
+    icon: iconPath(),
     show: false,
     autoHideMenuBar: true,
     backgroundColor: '#f8fafc',
@@ -180,6 +215,7 @@ function createWindows() {
     minWidth: 260,
     minHeight: 60, // the page sets the exact height to fit its content
     title: 'Intendwtr focus',
+    icon: iconPath(),
     frame: false,
     // Opaque on purpose: transparent frameless windows on Windows can stop
     // painting after minimize/restore and turn invisible.
@@ -254,8 +290,7 @@ function fitStripHeight(win: BrowserWindow, contentHeight: number) {
 }
 
 function createTray() {
-  const icon = nativeImage.createFromPath(join(__dirname, '..', '..', devUrl ? 'src/public' : 'dist', 'icon.png')).resize({ width: 16, height: 16 });
-  tray = new Tray(icon);
+  tray = new Tray(nativeImage.createFromPath(iconPath()));
   tray.setToolTip('Intendwtr');
   const menu = () =>
     Menu.buildFromTemplate([
@@ -367,7 +402,9 @@ if (!app.requestSingleInstanceLock()) {
     } else switchTo('triage');
   });
   app.whenReady().then(() => {
-    app.setAppUserModelId('com.supernovaria.intendwtr');
+    app.setAppUserModelId(APP_ID);
+    setUpLoginItem();
+    writeStartMenuShortcut();
     registerIpc(new GoogleCalendar(app.getPath('userData'), (url) => shell.openExternal(url)));
     createWindows();
     createTray();

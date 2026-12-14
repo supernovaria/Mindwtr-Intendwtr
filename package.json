@@ -15,7 +15,8 @@
     "start": "electron .",
     "mock-api": "node scripts/mock-local-api.mjs --port 3457 --token dev-token",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "icons": "electron scripts/make-icons.cjs build-resources/icon.svg src/public"
   },
   "dependencies": {
     "@babel/runtime": "^7.29.17",
@@ -66,7 +67,7 @@
           ]
         }
       ],
-      "icon": "build-resources/icon.png"
+      "icon": "src/public/icon.ico"
     },
     "nsis": {
       "oneClick": true,
