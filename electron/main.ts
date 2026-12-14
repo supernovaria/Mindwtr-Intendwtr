@@ -2,7 +2,8 @@
 // the IPC surface behind `window.intendwtr` (bridge.ts). The Mindwtr token
 // stays here; the page only sees API responses.
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, screen, shell, Tray } from 'electron';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { IPC, type AppSettings, type RawRequest, type StripMode, type StripPlacement, type WindowName } from './bridge';
 import { GoogleCalendar } from './gcal';
@@ -70,6 +71,22 @@ const iconPath = () => join(__dirname, '..', '..', devUrl ? 'src/public' : 'dist
 const APP_ID = 'com.supernovaria.intendwtr';
 
 /**
+ * The icon for the Start menu entry (and the taskbar button, which takes it
+ * from there): a copy whose name follows its content. Windows caches shortcut
+ * icons by path, so a new icon under the old name would keep showing the old one.
+ */
+function shortcutIconPath(): string {
+  const source = iconPath();
+  const bytes = readFileSync(source);
+  const name = `icon-${createHash('sha256').update(bytes).digest('hex').slice(0, 8)}.ico`;
+  const dir = app.getPath('userData');
+  const target = join(dir, name);
+  if (!existsSync(target)) copyFileSync(source, target);
+  for (const old of readdirSync(dir)) if (/^icon-[0-9a-f]{8}\.ico$/.test(old) && old !== name) rmSync(join(dir, old), { force: true });
+  return target;
+}
+
+/**
  * A Start menu entry, so Intendwtr can be started again after Quit. Run from
  * source there is no installer to make one, so the app writes it itself on
  * each start (pointing at wherever it runs from now).
@@ -83,7 +100,7 @@ function writeStartMenuShortcut() {
     args: fromSource ? `"${app.getAppPath()}"` : '',
     cwd: fromSource ? app.getAppPath() : undefined,
     description: 'Daily focus layer for Mindwtr',
-    icon: iconPath(),
+    icon: shortcutIconPath(),
     iconIndex: 0,
     appUserModelId: APP_ID,
   });
