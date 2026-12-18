@@ -89,6 +89,10 @@ export interface IntendwtrBridge {
   showMenu: (entries: MenuEntry[]) => Promise<string | null>;
   /** Opens the task in the Mindwtr app (mindwtr://open?task=…). False if Windows couldn't open it. */
   openInMindwtr: (taskId: string) => Promise<boolean>;
+  /** Puts text on the clipboard (from the main process: works while the window isn't focused). */
+  copyText: (text: string) => Promise<void>;
+  /** Opens an http(s) or mailto link in the default browser or mail app. False if refused. */
+  openLink: (url: string) => Promise<boolean>;
   app: {
     settings: () => Promise<AppSettings>;
     setOpenAtLogin: (on: boolean) => Promise<AppSettings>;
@@ -117,6 +121,8 @@ export const IPC = {
   placeStrip: 'window:place-strip',
   showMenu: 'window:show-menu',
   openInMindwtr: 'mindwtr:open-task',
+  copyText: 'app:copy-text',
+  openLink: 'app:open-link',
   appSettings: 'app:settings',
   setOpenAtLogin: 'app:set-open-at-login',
   gcalStatus: 'gcal:status',

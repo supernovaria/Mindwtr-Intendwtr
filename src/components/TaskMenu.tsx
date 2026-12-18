@@ -5,6 +5,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type React from 'react';
 import type { MenuEntry as NativeEntry } from '../../electron/bridge';
 import { bridge } from '../backend/transport';
+import { linksIn, openLink } from './LinkedText';
 import { activePick, isOpen } from '../state/logic';
 import { useStore } from '../state/store';
 
@@ -42,7 +43,33 @@ export function useTaskMenuOpen(): boolean {
 
 const TITLE_SELECTOR = '.task-title, .bar-title, .now-title, .next-title';
 
-function entriesFor(taskId: string, row: HTMLElement | null, options: TaskMenuOptions): Entry[] {
+function copyText(text: string) {
+  // From the main process: the page's clipboard API refuses while the window isn't focused.
+  if (bridge) void bridge.copyText(text);
+  else void navigator.clipboard?.writeText(text);
+}
+
+const short = (text: string, max = 40) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+
+/** Entries for what was right-clicked inside the row: selected text, a link, a checklist item. */
+function contextEntries(target: HTMLElement): Entry[] {
+  const entries: Entry[] = [];
+  const selected = window.getSelection()?.toString().trim() ?? '';
+  if (selected) entries.push({ id: 'copy-selection', label: 'Copy', run: () => copyText(selected) });
+  const link = target.closest<HTMLAnchorElement>('a.text-link');
+  const subtask = target.closest<HTMLElement>('[data-subtask]')?.dataset.subtask;
+  const urls = link ? [link.href] : subtask ? linksIn(subtask) : [];
+  urls.slice(0, 3).forEach((url, i) => {
+    const which = urls.length > 1 ? ` ${short(url.replace(/^https?:\/\/(www\.)?/, ''), 30)}` : '';
+    entries.push({ id: `open-link-${i}`, label: `Open link${which}`, run: () => openLink(url) });
+    entries.push({ id: `copy-link-${i}`, label: `Copy link${which}`, run: () => copyText(url) });
+  });
+  if (subtask) entries.push({ id: 'copy-subtask', label: 'Copy checklist item', run: () => copyText(subtask) });
+  if (entries.length) entries.push('separator');
+  return entries;
+}
+
+function entriesFor(taskId: string, row: HTMLElement | null, options: TaskMenuOptions, target?: HTMLElement): Entry[] {
   const s = useStore.getState();
   const task = s.tasks.find((t) => t.id === taskId);
   const online = s.connection === 'online';
@@ -53,6 +80,7 @@ function entriesFor(taskId: string, row: HTMLElement | null, options: TaskMenuOp
   const titleEl = row?.querySelector<HTMLElement>(TITLE_SELECTOR) ?? null;
 
   const entries: Entry[] = [
+    ...(target ? contextEntries(target) : []),
     {
       id: 'mindwtr',
       label: 'Show in Mindwtr',
@@ -85,7 +113,7 @@ function entriesFor(taskId: string, row: HTMLElement | null, options: TaskMenuOp
     // The title renames itself on double-click.
     run: () => titleEl?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true })),
   });
-  entries.push({ id: 'copy', label: 'Copy title', enabled: Boolean(title), run: () => void navigator.clipboard?.writeText(title) });
+  entries.push({ id: 'copy', label: 'Copy title', enabled: Boolean(title), run: () => copyText(title) });
   if (task && !done && task.status !== 'someday') {
     entries.push({ id: 'someday', label: 'Move to someday', enabled: online, run: () => void s.moveToSomeday(taskId) });
   }
@@ -99,7 +127,7 @@ export function taskMenuHandler(taskId: string, options: TaskMenuOptions = {}) {
     if ((e.target as HTMLElement).closest('input, textarea')) return;
     e.preventDefault();
     e.stopPropagation();
-    const entries = entriesFor(taskId, e.currentTarget, options);
+    const entries = entriesFor(taskId, e.currentTarget, options, e.target as HTMLElement);
     if (!bridge) {
       setOpen({ x: e.clientX, y: e.clientY, entries });
       return;

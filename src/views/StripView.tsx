@@ -17,6 +17,8 @@ import { TaskMeta } from '../components/TaskMeta';
 import { SettingsPanel } from '../components/SettingsPanel';
 import { taskMenuHandler, useTaskMenuOpen } from '../components/TaskMenu';
 import { EditableTitle } from '../components/EditableTitle';
+import { LinkedText } from '../components/LinkedText';
+import { Markdown } from '../components/Markdown';
 import { BarProgress, BarTimer, PomodoroPanel, usePomodoroClock } from '../components/PomodoroTimer';
 import { usePomodoro } from '../state/pomodoro';
 import { useSettings } from '../state/settings';
@@ -117,7 +119,9 @@ export function StripView() {
   const focus = blockQueue(active, day.blocks ?? {}, workBlocks, new Date());
   const [currentId, ...rest] = focus.ids;
   const current = currentId ? byId.get(currentId) : undefined;
-  const queue = showAll ? rest : rest.slice(0, NEXT_SHOWN);
+  // "+1 more" would take as much room as the one task: only fold away two or more.
+  const folds = rest.length > NEXT_SHOWN + 1;
+  const queue = showAll || !folds ? rest : rest.slice(0, NEXT_SHOWN);
   const total = day.pick.length;
   const now = usePomodoroClock(current?.id);
   const timerGoing = usePomodoro((s) => s.timer.status !== 'idle');
@@ -220,7 +224,7 @@ export function StripView() {
                       ))}
                     </SortableContext>
                   </DndContext>
-                  {rest.length > NEXT_SHOWN && (
+                  {folds && (
                     <button className="link-button" onClick={() => setShowAll(!showAll)}>
                       {showAll ? 'Show less' : `+${rest.length - NEXT_SHOWN} more`}
                     </button>
@@ -341,14 +345,17 @@ function TaskDetails({ task, canEdit, onToggle }: { task: Task; canEdit: boolean
       {checklist.length > 0 && (
         <div className="checklist">
           {checklist.map((item) => (
-            <label key={item.id} className={`checklist-item${item.isCompleted ? ' done' : ''}`}>
+            <label key={item.id} className={`checklist-item${item.isCompleted ? ' done' : ''}`} data-subtask={item.title}>
               <input type="checkbox" checked={item.isCompleted} disabled={!canEdit} onChange={() => onToggle(item.id)} />
-              <span>{item.title}</span>
+              {/* Selecting the text to copy it doesn't tick the box. */}
+              <span className="checklist-text" onClick={(e) => { if (hasSelection()) e.preventDefault(); }}>
+                <LinkedText text={item.title} />
+              </span>
             </label>
           ))}
         </div>
       )}
-      {description && <p className="task-description">{description}</p>}
+      {description && <Markdown className="task-description" text={description} />}
     </div>
   );
 }
@@ -371,6 +378,10 @@ function NextItem({ id, title, canRename, onRename, onDoNow, onContextMenu }: {
       <button className="icon-button small" title="Do this now" aria-label="Do this now" onPointerDown={(e) => e.stopPropagation()} onClick={onDoNow}>↑</button>
     </div>
   );
+}
+
+function hasSelection(): boolean {
+  return (window.getSelection()?.toString() ?? '').length > 0;
 }
 
 /** Inside the area twice the button's size, centred on it. */

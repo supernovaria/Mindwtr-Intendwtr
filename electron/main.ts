@@ -1,7 +1,7 @@
 // Electron main process: the triage window, the always-on-top focus strip, and
 // the IPC surface behind `window.intendwtr` (bridge.ts). The Mindwtr token
 // stays here; the page only sees API responses.
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, screen, shell, Tray } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, screen, shell, Tray } from 'electron';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,6 +14,8 @@ const windows: Partial<Record<WindowName, BrowserWindow>> = {};
 let quitting = false;
 let tray: Tray | null = null;
 let toldAboutTray = false;
+/** The window last shown, so a tray click brings back that one. */
+let lastShown: WindowName = 'triage';
 
 // Settings the main process needs before any window loads (the page keeps the rest).
 interface MainSettings {
@@ -238,6 +240,10 @@ function createWindows() {
     // painting after minimize/restore and turn invisible.
     backgroundColor: '#ffffff',
     alwaysOnTop: true,
+    // A tool window: no taskbar button and not in Alt+Tab (it is always on top anyway).
+    // The tray brings it back after it's hidden.
+    skipTaskbar: true,
+    ...(process.platform === 'win32' ? { type: 'toolbar' } : {}),
     show: false,
     resizable: true,
     webPreferences: webPreferences(),
@@ -254,13 +260,14 @@ function createWindows() {
       relaunchCommand: app.isPackaged ? `"${process.execPath}"` : `"${process.execPath}" "${app.getAppPath()}"`,
       relaunchDisplayName: 'Intendwtr',
     };
-    for (const win of [triage, strip]) win.setAppDetails(details);
+    triage.setAppDetails(details);
   }
   // Double-clicking the top bar (a drag region) asks Windows to maximize the
-  // strip; turn that into minimize. The strip has no other way to maximize.
+  // strip; turn that into hide (a minimized tool window would have no taskbar
+  // button to come back from). The strip has no other way to maximize.
   strip.on('maximize', () => {
     strip.unmaximize();
-    strip.minimize();
+    strip.hide();
   });
   windows.triage = triage;
   windows.strip = strip;
@@ -279,7 +286,7 @@ function createWindows() {
       }
     });
     win.webContents.setWindowOpenHandler(({ url }) => {
-      if (/^https?:\/\//.test(url)) void shell.openExternal(url);
+      if (/^(https?:\/\/|mailto:)/i.test(url)) void shell.openExternal(url);
       return { action: 'deny' };
     });
   }
@@ -333,7 +340,7 @@ function createTray() {
   tray.on('click', () => {
     const visible = Object.values(windows).find((w) => w?.isVisible() && !w.isMinimized());
     if (visible) visible.focus();
-    else switchTo('triage');
+    else switchTo(lastShown);
   });
   tray.on('right-click', () => tray?.popUpContextMenu(menu()));
 }
@@ -342,6 +349,7 @@ function switchTo(to: WindowName) {
   const target = windows[to];
   const other = windows[to === 'strip' ? 'triage' : 'strip'];
   if (!target) return;
+  lastShown = to;
   target.show();
   if (target.isMinimized()) target.restore();
   target.focus();
@@ -396,6 +404,18 @@ function registerIpc(gcal: GoogleCalendar) {
       return false;
     }
   });
+  ipcMain.handle(IPC.copyText, (_e, text: unknown) => {
+    if (typeof text === 'string') clipboard.writeText(text.slice(0, 100_000));
+  });
+  ipcMain.handle(IPC.openLink, async (_e, url: unknown) => {
+    if (typeof url !== 'string' || !/^(https?:|mailto:)/i.test(url) || url.length > 4000) return false;
+    try {
+      await shell.openExternal(url);
+      return true;
+    } catch {
+      return false;
+    }
+  });
   ipcMain.handle(IPC.gcalStatus, () => gcal.status());
   ipcMain.handle(IPC.gcalSignIn, () => gcal.signIn());
   ipcMain.handle(IPC.gcalSignOut, () => gcal.signOut());
@@ -429,7 +449,7 @@ if (!app.requestSingleInstanceLock()) {
     if (visible) {
       if (visible.isMinimized()) visible.restore();
       visible.focus();
-    } else switchTo('triage');
+    } else switchTo(lastShown);
   });
   app.whenReady().then(() => {
     app.setAppUserModelId(APP_ID);

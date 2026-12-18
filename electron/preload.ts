@@ -15,6 +15,8 @@ const bridge: IntendwtrBridge = {
   placeStrip: (mode) => ipcRenderer.invoke(IPC.placeStrip, mode),
   showMenu: (entries) => ipcRenderer.invoke(IPC.showMenu, entries),
   openInMindwtr: (taskId) => ipcRenderer.invoke(IPC.openInMindwtr, taskId),
+  copyText: (text) => ipcRenderer.invoke(IPC.copyText, text),
+  openLink: (url) => ipcRenderer.invoke(IPC.openLink, url),
   app: {
     settings: () => ipcRenderer.invoke(IPC.appSettings),
     setOpenAtLogin: (on) => ipcRenderer.invoke(IPC.setOpenAtLogin, on),

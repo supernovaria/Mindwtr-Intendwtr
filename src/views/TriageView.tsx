@@ -21,6 +21,7 @@ import { EditableTitle } from '../components/EditableTitle';
 import { formatTime, useCalendar } from '../calendar/events';
 import { useBlockTaskListWriter } from '../calendar/blockWriter';
 import { SettingsPanel } from '../components/SettingsPanel';
+import { LinkedText } from '../components/LinkedText';
 
 const BROWSE_STATUSES = new Set(['next', 'inbox', 'waiting']);
 const SECTION_ORDER: SectionKey[] = ['today', 'reviewDue', 'next', 'upcoming'];
@@ -374,7 +375,7 @@ function ScopePrompt({ task, dismissed }: { task: Task; dismissed: boolean }) {
       <span className="scope-label">{steps.length ? 'Next step?' : 'Do you know the first step?'}</span>
       {steps.length > 0 && (
         <ol className="scope-steps">
-          {steps.map((x) => <li key={x.id} className={x.isCompleted ? 'done' : ''}>{x.title}</li>)}
+          {steps.map((x) => <li key={x.id} className={x.isCompleted ? 'done' : ''}><LinkedText text={x.title} /></li>)}
         </ol>
       )}
       <input
