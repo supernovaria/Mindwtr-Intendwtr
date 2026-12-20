@@ -9,7 +9,7 @@ import { create } from 'zustand';
 import { ApiError, mindwtr, newIdempotencyKey, UnreachableError, updateTask, type VersionedTask } from '../backend/mindwtr';
 import { focusTaskLimit, snapshot } from '../backend/transport';
 import type { Area, Project, Task } from '../types';
-import { activePick, daysBetween, hasTodayTag, isoDate, isOpen, mayReconcile, mergeSubset, planningDay, plannedWrites, patchFor, reconcilePick, rollSkips, skipCurrent, syncTarget, TODAY_TAG, withTodayTag } from './logic';
+import { activePick, daysBetween, hasTodayTag, insertIntoPick, isoDate, isOpen, mayReconcile, mergeSubset, planningDay, plannedWrites, patchFor, reconcilePick, rollSkips, skipCurrent, syncTarget, TODAY_TAG, withTodayTag } from './logic';
 import { layoutNow } from '../backend/windows';
 
 const POLL_MS = 4000;
@@ -85,7 +85,8 @@ interface Actions {
   skip: (id: string, within?: string[]) => Promise<void>;
   reorder: (pick: string[]) => Promise<void>;
   removeFromPick: (id: string) => Promise<void>;
-  quickAdd: (title: string, props: Record<string, unknown>, newProject?: { title: string; areaId?: string }) => Promise<Task>;
+  /** `position`: 1-based place in today's pick (among tasks not done); past the end or omitted, it goes last. */
+  quickAdd: (title: string, props: Record<string, unknown>, newProject?: { title: string; areaId?: string }, position?: number) => Promise<Task>;
   keepSkipped: (id: string) => void;
   /** Ticks or unticks one checklist item (Mindwtr's subtasks) of a task. */
   toggleChecklistItem: (taskId: string, itemId: string) => Promise<void>;
@@ -444,7 +445,7 @@ export const useStore = create<Store>((set, get) => {
       if (day.started) await syncToMindwtr(false, [id]);
     },
 
-    async quickAdd(title, props, newProject) {
+    async quickAdd(title, props, newProject, position) {
       const finalProps: Record<string, unknown> = { ...props };
       if (newProject && !finalProps.projectId) {
         const project = await mindwtr.createProject(newProject.title, newProject.areaId);
@@ -480,7 +481,7 @@ export const useStore = create<Store>((set, get) => {
       }
       applyVersioned(created);
       const { day } = get();
-      saveDay({ ...day, pick: [...day.pick, created.task.id] });
+      saveDay({ ...day, pick: insertIntoPick(day.pick, day.done, created.task.id, position) });
       if (get().day.started) await syncToMindwtr(false);
       return created.task;
     },

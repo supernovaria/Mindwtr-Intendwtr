@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../types';
-import { blockQueue, dueBucket, isAvailable, mergeSubset, patchFor, plannedWrites, rollSkips, syncTarget, withTaskList, withTodayTag } from './logic';
+import { blockQueue, dueBucket, insertIntoPick, isAvailable, mergeSubset, patchFor, plannedWrites, rollSkips, syncTarget, withTaskList, withTodayTag } from './logic';
 
 const t = (id: string, extra: Partial<Task> = {}): Task =>
   ({ id, title: id, status: 'next', tags: [], contexts: [], createdAt: '', updatedAt: '', ...extra }) as Task;
@@ -125,5 +125,23 @@ describe('time blocks', () => {
     expect(withTaskList(once, ['✓ One', '☐ Two'])).toBe('— Intendwtr tasks —\n✓ One\n☐ Two\n— end —\n\nAgenda here');
     expect(withTaskList(once, [])).toBe('Agenda here');
     expect(withTaskList(undefined, [])).toBe('');
+  });
+});
+
+describe('insertIntoPick', () => {
+  const pick = ['a', 'b', 'c'];
+  it('puts the task at the given place, shifting the rest down', () => {
+    expect(insertIntoPick(pick, [], 'n', 1)).toEqual(['n', 'a', 'b', 'c']);
+    expect(insertIntoPick(pick, [], 'n', 2)).toEqual(['a', 'n', 'b', 'c']);
+    expect(insertIntoPick(pick, [], 'n', 3)).toEqual(['a', 'b', 'n', 'c']);
+  });
+  it('goes last past the end or without a position', () => {
+    expect(insertIntoPick(pick, [], 'n', 4)).toEqual(['a', 'b', 'c', 'n']);
+    expect(insertIntoPick(pick, [], 'n', 7)).toEqual(['a', 'b', 'c', 'n']);
+    expect(insertIntoPick(pick, [], 'n')).toEqual(['a', 'b', 'c', 'n']);
+  });
+  it('counts only tasks not done yet', () => {
+    expect(insertIntoPick(['a', 'b', 'c'], ['a'], 'n', 1)).toEqual(['a', 'n', 'b', 'c']);
+    expect(insertIntoPick(['a', 'b', 'c'], ['a'], 'n', 3)).toEqual(['a', 'b', 'c', 'n']);
   });
 });

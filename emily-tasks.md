@@ -26,6 +26,8 @@ Desktop doesn't need this, because it reads the file from your local Dropbox fol
 ## Try by hand
 New since the last version. Restart Intendwtr first.
 
+- [ ] **Add at a place:** with three tasks in the Today column, type a task in its add box and press Alt+2: it should land second, the others shifting down. Alt+7 should add it last (like Enter); Alt+Enter always adds it first.
+
 - [ ] **Tray:** close a window with ×. It should disappear but keep running: an Intendwtr icon sits in the tray (click it to bring the app back; right-click it for Quit).
 - [ ] **Uncheck:** click Done in the strip (floating or bar). The next task should show at once, with an amber Undo where Done was. Keep the mouse there and click Undo: the task should be back and open in Mindwtr. Click Done again and move the mouse away: Undo should turn back into Done. In triage, click a struck-through task under today's pick: same.
 - [ ] **Taskbar bar:** click ▁ in the strip's title bar (or ⚙ Settings → Focus strip → Bar on the taskbar). The strip should become one row on the taskbar, about 900 px from the left, with the task name, Done, Skip and ^. Hover it: it opens upward with the details. Move away: it closes. Click ^: it stays open. Drag the ⋮⋮ grip to move it along the taskbar. Click ❐ (title bar, when open) to float it again.

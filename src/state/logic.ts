@@ -60,6 +60,16 @@ export function activePick(pick: string[], done: string[]): string[] {
   return pick.filter((id) => !doneSet.has(id));
 }
 
+/** Put `id` into the pick at 1-based `position` among the tasks not done yet,
+ *  shifting the rest down. Past the end (or no position) it goes last. */
+export function insertIntoPick(pick: string[], done: string[], id: string, position?: number): string[] {
+  const rest = pick.filter((x) => x !== id);
+  const active = activePick(rest, done);
+  if (!position || position > active.length) return [...rest, id];
+  const before = rest.indexOf(active[Math.max(position, 1) - 1]);
+  return [...rest.slice(0, before), id, ...rest.slice(before)];
+}
+
 export interface SyncTarget {
   /** Tasks that should carry the `today` tag. */
   tagged: Set<string>;

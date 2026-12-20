@@ -50,12 +50,13 @@ export function QuickAddBox({ placeholder, compact, autoFocus }: { placeholder?:
     ];
   }, [projects, areas, known]);
 
-  const submit = async () => {
+  // position: 1-based place in today's pick; omitted, the task goes last.
+  const submit = async (position?: number) => {
     if (!parsed.title.trim() || saving) return;
     setSaving(true);
     setError(null);
     try {
-      const task = await quickAdd(parsed.title, parsed.props, parsed.newProject);
+      const task = await quickAdd(parsed.title, parsed.props, parsed.newProject, position);
       setText('');
       setAdded(task.title);
       setTimeout(() => setAdded(null), 2500);
@@ -68,9 +69,14 @@ export function QuickAddBox({ placeholder, compact, autoFocus }: { placeholder?:
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.defaultPrevented) {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey) return;
+    // Enter adds last; Alt+Enter adds first; Alt+1…9 adds at that place in the pick.
+    if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
-      void submit();
+      void submit(event.altKey ? 1 : undefined);
+    } else if (event.altKey && !event.shiftKey && /^(Digit|Numpad)[1-9]$/.test(event.code)) {
+      event.preventDefault();
+      void submit(Number(event.code.slice(-1)));
     }
   };
 

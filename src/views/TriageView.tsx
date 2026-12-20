@@ -329,7 +329,7 @@ function PickColumn() {
         </ul>
       )}
       <div className="pick-footer">
-        <div className="pick-add" title="New tasks go to Mindwtr with today as start date, and join the pick.">
+        <div className="pick-add" title="New tasks go to Mindwtr with today as start date, and join the pick. Enter adds last, Alt+Enter first, Alt+1…9 at that place.">
           <QuickAddBox placeholder="Add a task for today, e.g. Tidy the room @home" />
         </div>
         <button className="btn btn-primary btn-block" disabled={!online || busy || day.pick.length === 0} onClick={() => void start()}>
