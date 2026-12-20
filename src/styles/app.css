@@ -175,7 +175,11 @@ html.layout-strip:not(.web) .strip { height: auto; max-height: 100vh; border: 0;
 .next-list .link-button { align-self: flex-start; margin-left: 18px; }
 .strip-cal { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--border); padding-top: 10px; }
 .cal-settings { margin: -2px 0 6px; }
-.cal-settings-list { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; }
+.cal-settings-list { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; max-height: 240px; overflow-y: auto; align-self: stretch; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; }
+.cal-sync:disabled { opacity: 0.6; cursor: default; }
+.cal-sync .spin { display: inline-block; animation: cal-spin 0.9s linear infinite; }
+@keyframes cal-spin { to { transform: rotate(360deg); } }
 .cal code { font-size: 11px; overflow-wrap: anywhere; }
 
 /* Strip: the current task's details; next and calendar kept quiet. */
@@ -195,6 +199,8 @@ html.layout-strip:not(.web) .strip { height: auto; max-height: 100vh; border: 0;
 .settings-row { display: flex; gap: 8px; align-items: center; }
 .settings-row.stacked { flex-direction: column; align-items: flex-start; gap: 4px; }
 .settings-popover { position: absolute; top: calc(100% + 6px); right: 0; width: 340px; z-index: 20; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); border-radius: 8px; }
+/* Long settings (many calendars) scroll inside the popover instead of running off the window. */
+.settings-popover .settings-panel { max-height: calc(100vh - 90px); overflow-y: auto; }
 
 /* Weather */
 .header-sub { display: flex; align-items: center; gap: 14px; }

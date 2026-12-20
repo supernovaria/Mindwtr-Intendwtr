@@ -20,6 +20,9 @@ Desktop doesn't need this, because it reads the file from your local Dropbox fol
 ## Try by hand
 New since the last version. Restart Intendwtr first.
 
+- [ ] **Settings:** open ⚙ with your long calendar list: the panel should scroll. Click anywhere outside it (or press Esc): it should close.
+- [ ] **Calendar sync:** add an event in Google Calendar, then click ↻ next to "Calendar" in triage: it should show up, and the line under the heading should say "updated" with the time.
+
 - [ ] **Add at a place:** with three tasks in the Today column, type a task in its add box and press Alt+2: it should land second, the others shifting down. Alt+7 should add it last (like Enter); Alt+Enter always adds it first.
 
 - [ ] **Tray:** close a window with ×. It should disappear but keep running: an Intendwtr icon sits in the tray (click it to bring the app back; right-click it for Quit).

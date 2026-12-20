@@ -34,9 +34,16 @@ export function useCalendarSync() {
       if (event.key === CALENDAR_CHANGED_KEY || event.key === 'intendwtr.calendars') void init();
     };
     window.addEventListener('storage', onStorage);
+    // Back to the window after a while: catch up on changes made in Google Calendar.
+    const onFocus = () => {
+      const last = useCalendar.getState().lastSynced;
+      if (!last || Date.now() - last.getTime() > 60_000) void load();
+    };
+    window.addEventListener('focus', onFocus);
     return () => {
       clearInterval(id);
       window.removeEventListener('storage', onStorage);
+      window.removeEventListener('focus', onFocus);
     };
   }, [load, init]);
 }
@@ -48,7 +55,7 @@ export function useCalendarShown(): boolean {
 
 /** Today's events. `editable`: work blocks can be renamed, moved and split. `compact`: now + next few. */
 export function CalendarPanel({ editable, compact }: { editable?: boolean; compact?: boolean }) {
-  const { events, error, provider } = useCalendar();
+  const { events, error, provider, lastSynced, syncing, init } = useCalendar();
   useTick(60_000);
   const now = new Date();
   if (!provider) return null;
@@ -72,8 +79,22 @@ export function CalendarPanel({ editable, compact }: { editable?: boolean; compa
 
   return (
     <div className="cal">
-      <h2>Calendar</h2>
-      <p className="muted small">{provider.name}</p>
+      <div className="cal-head">
+        <h2>Calendar</h2>
+        <button
+          className="icon-button small cal-sync"
+          title="Sync now: fetch your calendars and today's events from Google"
+          aria-label="Sync calendar now"
+          disabled={syncing}
+          onClick={() => void init()}
+        >
+          <span className={syncing ? 'spin' : undefined}>↻</span>
+        </button>
+      </div>
+      <p className="muted small">
+        {provider.name}
+        {lastSynced && ` · updated ${formatTime(lastSynced)}`}
+      </p>
       {error && <p className="error-text">{error}</p>}
       {events.filter((e) => e.allDay).map((e) => (
         <div key={e.id} className="cal-event all-day"><span className="cal-title">{e.title}</span></div>

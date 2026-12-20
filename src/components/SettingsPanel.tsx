@@ -1,5 +1,5 @@
 // Settings shared by both windows (stored on this machine only).
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AppSettings } from '../../electron/bridge';
 import { bridge } from '../backend/transport';
 import { useSettings } from '../state/settings';
@@ -17,8 +17,26 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const place = useSettings((s) => s.weatherPlace);
   const update = useSettings((s) => s.update);
   const [changingPlace, setChangingPlace] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  // A click outside the panel or Esc closes it. The ⚙ button toggles it itself.
+  useEffect(() => {
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (!target || panel.current?.contains(target) || target.closest('.settings-toggle')) return;
+      onClose();
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) onClose();
+    };
+    document.addEventListener('pointerdown', onPointer, true);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer, true);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [onClose]);
   return (
-    <div className="settings-panel" role="dialog" aria-label="Settings">
+    <div className="settings-panel" role="dialog" aria-label="Settings" ref={panel}>
       <div className="settings-head">
         <span className="section-label">Settings</span>
         <button className="icon-button small" aria-label="Close settings" onClick={onClose}>×</button>

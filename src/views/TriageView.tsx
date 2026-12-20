@@ -100,7 +100,7 @@ export function TriageView() {
           </p>
         </div>
         <div className="header-actions">
-          <button className="icon-button" title="Settings" aria-label="Settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>⚙</button>
+          <button className="icon-button settings-toggle" title="Settings" aria-label="Settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>⚙</button>
           {settingsOpen && (
             <div className="settings-popover">
               <SettingsPanel onClose={() => setSettingsOpen(false)} />

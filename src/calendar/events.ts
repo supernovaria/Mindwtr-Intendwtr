@@ -169,6 +169,9 @@ interface CalendarState {
   signOut: () => Promise<void>;
   setChosen: (ids: string[]) => Promise<void>;
   load: () => Promise<void>;
+  /** When today's events last came in fine. */
+  lastSynced: Date | null;
+  syncing: boolean;
   update: (id: string, change: { title?: string; start?: Date; end?: Date }) => Promise<void>;
   split: (id: string, at: Date) => Promise<void>;
 }
@@ -187,6 +190,8 @@ export const useCalendar = create<CalendarState>((set, get) => ({
   events: [],
   error: null,
   google: null,
+  lastSynced: null,
+  syncing: false,
   calendars: [],
   chosen: readChosen() ?? [],
   async init() {
@@ -244,10 +249,13 @@ export const useCalendar = create<CalendarState>((set, get) => ({
   async load() {
     const provider = get().provider;
     if (!provider) return;
+    set({ syncing: true });
     try {
-      set({ events: await provider.listToday(), error: null });
+      set({ events: await provider.listToday(), error: null, lastSynced: new Date() });
     } catch (error) {
       set({ error: message(error) });
+    } finally {
+      set({ syncing: false });
     }
   },
   async update(id, change) {

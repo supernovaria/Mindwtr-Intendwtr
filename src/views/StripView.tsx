@@ -166,7 +166,7 @@ export function StripView() {
             <span className="titlebar-spacer" />
             <button className={`icon-button timer-toggle${timerGoing ? ' going' : ''}`} title={pomodoroOn ? 'Hide the Pomodoro timer' : 'Pomodoro timer'} aria-label="Pomodoro timer" aria-expanded={pomodoroOn} onClick={() => updateSettings({ pomodoro: !pomodoroOn })}>⏱&#xFE0E;</button>
             <button className="icon-button" title="Quick add" aria-label="Quick add" aria-expanded={adding} onClick={() => setAdding(!adding)}>＋</button>
-            <button className="icon-button" title="Settings" aria-label="Settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>⚙</button>
+            <button className="icon-button settings-toggle" title="Settings" aria-label="Settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>⚙</button>
             {taskbar ? (
               <button className="icon-button" title="Float the strip again" aria-label="Float the strip" onClick={() => updateSettings({ stripMode: 'floating' })}>❐</button>
             ) : (
