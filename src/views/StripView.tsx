@@ -7,7 +7,8 @@ import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } 
 import { CSS } from '@dnd-kit/utilities';
 import { useStore } from '../state/store';
 import { activePick, blockQueue, isoDate, type BlockQueue } from '../state/logic';
-import { formatTime, useCalendar } from '../calendar/events';
+import { formatTime, useCalendar, type CalEvent } from '../calendar/events';
+import { hairlineBands, hairlineTooltip, WINDOW_MIN } from '../calendar/hairline';
 import { startWindowDrag, switchTo } from '../backend/windows';
 import { bridge } from '../backend/transport';
 import { CalendarPanel, useCalendarShown, useCalendarSync } from '../components/CalendarPanel';
@@ -243,6 +244,7 @@ export function StripView() {
       )}
       {taskbar && (
         <div className="bar-row" style={{ height: barHeight }} onPointerDown={startWindowDrag} onContextMenu={current ? taskMenuHandler(current.id, { onDone: () => markDone(current) }) : undefined}>
+          {calendarShown && <CalendarHairline events={events} />}
           <span className="bar-grip" title="Drag to move along the taskbar" aria-hidden>⋮⋮</span>
           {current ? (
             <EditableTitle className="bar-title" value={current.title} disabled={!online} onSave={(title) => void renameTask(current.id, title)} />
@@ -389,4 +391,30 @@ function nearButton(r: DOMRect, x: number, y: number): boolean {
   const cx = r.left + r.width / 2;
   const cy = r.top + r.height / 2;
   return Math.abs(x - cx) <= r.width && Math.abs(y - cy) <= r.height;
+}
+
+/**
+ * The bar's calendar clock along its top edge: now on the left, three hours
+ * ahead on the right, ticks at +1 h and +2 h. Events are bands at their real
+ * length; they slide left as time passes. Names and times on hover.
+ */
+function CalendarHairline({ events }: { events: CalEvent[] }) {
+  const now = new Date(); // the strip re-renders every 30 s
+  const bands = hairlineBands(events, now);
+  const ticks = Array.from({ length: WINDOW_MIN / 60 - 1 }, (_, i) => ((i + 1) * 60 * 100) / WINDOW_MIN);
+  return (
+    <div className="hairline" title={hairlineTooltip(events, now, formatTime)} aria-hidden>
+      <span className="hairline-track" />
+      {ticks.map((left) => (
+        <span key={left} className="hairline-tick" style={{ left: `${left}%` }} />
+      ))}
+      {bands.map((b) => (
+        <span
+          key={b.id}
+          className={`hairline-band${b.current ? ' current' : ''}${b.runsOff ? ' runs-off' : ''}`}
+          style={{ left: `${b.left}%`, width: `${b.width}%`, ['--band' as string]: b.color ?? 'var(--primary)' }}
+        />
+      ))}
+    </div>
+  );
 }

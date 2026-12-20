@@ -20,6 +20,9 @@ Desktop doesn't need this, because it reads the file from your local Dropbox fol
 ## Try by hand
 New since the last version. Restart Intendwtr first.
 
+- [ ] **Calendar line on the taskbar bar:** the bar's top edge is now a 3-hour clock: left is now, the two ticks are +1 h and +2 h. The event you're in is a bright band from the left; later events are paler bands at their start time. Hover the top edge: the names, time left and next start show up.
+- [ ] **No snapping:** drag the strip (floating or on the taskbar) against a screen edge: Windows shouldn't offer to tile it any more.
+
 - [ ] **Time blocks by keyboard** (work blocks still to come today now carry a number badge 1, 2, 3… in the calendar):
     - Click a task in the Today column, then press 2: it goes into block 2 (0 takes it out). ↑/↓ move between tasks. On a task in the left column, a number picks it and puts it in that block.
     - In the add box, type `Write intro >2` and press Enter: it's added to today and to block 2. A chip shows the block first.

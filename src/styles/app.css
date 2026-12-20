@@ -375,3 +375,12 @@ html.web.layout-strip #root:has(.taskbar-mode) { margin: 0; }
 .block-picker-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow-y: auto; }
 .block-picker-option { width: 100%; text-align: left; font: inherit; font-size: 13.5px; line-height: 19px; padding: 4px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--foreground); cursor: pointer; }
 .block-picker-option.active { background: var(--accent-tint); }
+
+/* Taskbar bar: calendar hairline along the top edge (see calendar/hairline.ts).
+   The hover zone is taller than the line, so the tooltip is easy to reach. */
+.hairline { position: absolute; left: 0; right: 0; top: 0; height: 8px; z-index: 1; }
+.hairline-track { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--border); }
+.hairline-tick { position: absolute; top: 0; width: 1px; height: 6px; background: var(--muted-foreground); opacity: 0.6; }
+.hairline-band { position: absolute; top: 0; height: 3px; background: var(--band); opacity: 0.4; }
+.hairline-band.current { opacity: 1; }
+.hairline-band.runs-off { background: linear-gradient(90deg, var(--band) 70%, transparent); }
