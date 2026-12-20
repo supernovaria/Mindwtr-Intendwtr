@@ -8,7 +8,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { useStore } from '../state/store';
 import { activePick, blockQueue, isoDate, type BlockQueue } from '../state/logic';
 import { formatTime, useCalendar } from '../calendar/events';
-import { switchTo } from '../backend/windows';
+import { startWindowDrag, switchTo } from '../backend/windows';
 import { bridge } from '../backend/transport';
 import { CalendarPanel, useCalendarShown, useCalendarSync } from '../components/CalendarPanel';
 import { ConnectionBanner } from '../components/ConnectionBanner';
@@ -159,7 +159,7 @@ export function StripView() {
     <div className={`strip card${taskbar ? ' taskbar-mode' : ''}${expanded ? ' expanded' : ''}`} ref={stripRef} onMouseEnter={taskbar ? onEnter : undefined} onMouseLeave={taskbar ? onLeave : undefined}>
       {expanded && (
         <>
-          <div className="titlebar">
+          <div className="titlebar" onPointerDown={startWindowDrag}>
             <span className="titlebar-title">
               Today <span className="muted">{day.done.length}/{total}</span>
             </span>
@@ -242,7 +242,7 @@ export function StripView() {
         </>
       )}
       {taskbar && (
-        <div className="bar-row" style={{ height: barHeight }} onContextMenu={current ? taskMenuHandler(current.id, { onDone: () => markDone(current) }) : undefined}>
+        <div className="bar-row" style={{ height: barHeight }} onPointerDown={startWindowDrag} onContextMenu={current ? taskMenuHandler(current.id, { onDone: () => markDone(current) }) : undefined}>
           <span className="bar-grip" title="Drag to move along the taskbar" aria-hidden>⋮⋮</span>
           {current ? (
             <EditableTitle className="bar-title" value={current.title} disabled={!online} onSave={(title) => void renameTask(current.id, title)} />

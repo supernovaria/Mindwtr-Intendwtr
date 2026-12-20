@@ -376,6 +376,25 @@ function registerIpc(gcal: GoogleCalendar) {
   ipcMain.handle(IPC.focusLimit, () => mindwtr.focusLimit());
   ipcMain.handle(IPC.snapshot, () => mindwtr.snapshot());
   ipcMain.handle(IPC.switchTo, (_e, to: WindowName) => switchTo(to === 'strip' ? 'strip' : 'triage'));
+  // Moving the strip by hand (see dragWindow in bridge.ts): follow the cursor
+  // from where the drag started. On the taskbar it only slides sideways.
+  let drag: { cursor: Electron.Point; win: Electron.Point } | null = null;
+  ipcMain.on(IPC.dragWindow, (event, phase: unknown) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win || win !== windows.strip) return;
+    const cursor = screen.getCursorScreenPoint();
+    if (phase === 'start') {
+      const [x, y] = win.getPosition();
+      drag = { cursor, win: { x, y } };
+    } else if (phase === 'move' && drag) {
+      const x = drag.win.x + cursor.x - drag.cursor.x;
+      const y = readMainSettings().stripMode === 'taskbar' ? drag.win.y : drag.win.y + cursor.y - drag.cursor.y;
+      win.setPosition(Math.round(x), Math.round(y));
+    } else if (phase === 'end' && drag) {
+      drag = null;
+      saveBounds('strip', win);
+    }
+  });
   ipcMain.on(IPC.fitHeight, (event, height: unknown) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     if (!win || win !== windows.strip || typeof height !== 'number' || !Number.isFinite(height)) return;

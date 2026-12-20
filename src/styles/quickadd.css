@@ -78,10 +78,8 @@ button:disabled { cursor: not-allowed; }
   gap: 10px;
   padding: 8px 10px 8px 16px;
   border-bottom: 1px solid var(--border);
-  -webkit-app-region: drag;
   user-select: none;
 }
-.titlebar button, .titlebar .menu { -webkit-app-region: no-drag; }
 .titlebar-title { margin: 0; font-size: 14px; font-weight: 600; }
 .titlebar-spacer { flex: 1; }
 

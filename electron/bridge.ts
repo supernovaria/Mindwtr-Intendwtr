@@ -83,6 +83,11 @@ export interface IntendwtrBridge {
   switchTo: (to: WindowName) => Promise<void>;
   /** Strip: make the window exactly this tall (CSS px), within the screen. */
   fitHeight: (height: number) => void;
+  /**
+   * Strip: move the window with the mouse ourselves, instead of a CSS drag region,
+   * so Windows doesn't offer to snap or tile it at screen edges.
+   */
+  dragWindow: (phase: 'start' | 'move' | 'end') => void;
   /** Strip: float, or sit as a bar on the taskbar. Returns where it is now. */
   placeStrip: (mode: StripMode) => Promise<StripPlacement>;
   /** Shows a native right-click menu at the mouse. Resolves with the chosen id, or null. */
@@ -118,6 +123,7 @@ export const IPC = {
   snapshot: 'mindwtr:snapshot',
   switchTo: 'window:switch-to',
   fitHeight: 'window:fit-height',
+  dragWindow: 'window:drag',
   placeStrip: 'window:place-strip',
   showMenu: 'window:show-menu',
   openInMindwtr: 'mindwtr:open-task',

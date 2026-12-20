@@ -279,10 +279,9 @@ html.layout-strip:not(.web) .strip { height: auto; max-height: 100vh; border: 0;
 .strip.taskbar-mode .strip-body { order: 0; }
 .bar-row {
   flex: none; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 4px;
-  -webkit-app-region: drag; /* drag along the taskbar */
+  user-select: none; /* moved by hand (startWindowDrag), so Windows doesn't snap it */
 }
 .strip.taskbar-mode.expanded .bar-row { border-top: 1px solid var(--border); }
-.bar-row button, .bar-row input, .bar-row .bar-title { -webkit-app-region: no-drag; }
 .bar-title { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; }
 .bar-title.muted { font-weight: 400; }
 .bar-row .btn { padding: 4px 10px; font-size: 13px; }
