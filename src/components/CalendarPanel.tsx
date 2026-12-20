@@ -80,7 +80,7 @@ export function CalendarPanel({ editable, compact }: { editable?: boolean; compa
   return (
     <div className="cal">
       <div className="cal-head">
-        <h2>Calendar</h2>
+        <h2 title={`${provider.name}${lastSynced ? ` · updated ${formatTime(lastSynced)}` : ''}`}>Calendar</h2>
         <button
           className="icon-button small cal-sync"
           title="Sync now: fetch your calendars and today's events from Google"
@@ -91,10 +91,6 @@ export function CalendarPanel({ editable, compact }: { editable?: boolean; compa
           <span className={syncing ? 'spin' : undefined}>↻</span>
         </button>
       </div>
-      <p className="muted small">
-        {provider.name}
-        {lastSynced && ` · updated ${formatTime(lastSynced)}`}
-      </p>
       {error && <p className="error-text">{error}</p>}
       {events.filter((e) => e.allDay).map((e) => (
         <div key={e.id} className="cal-event all-day"><span className="cal-title">{e.title}</span></div>
