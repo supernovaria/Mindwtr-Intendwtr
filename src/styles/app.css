@@ -363,3 +363,16 @@ html.web.layout-strip #root:has(.taskbar-mode) { margin: 0; }
 .markdown .md-marker { flex: none; min-width: 0.9em; color: var(--muted-foreground); }
 .markdown .md-checked .md-item-text { color: var(--muted-foreground); text-decoration: line-through; }
 .markdown .md-code { font-family: ui-monospace, Consolas, monospace; font-size: 0.92em; padding: 0 3px; border-radius: 3px; background: var(--background); }
+
+/* Time blocks by keyboard: numbered blocks, the "add tasks" picker. */
+.cal-time-row { display: flex; align-items: center; gap: 6px; width: 100%; }
+.block-num { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 3px; border-radius: 4px; background: var(--foreground); color: var(--background); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.block-add { margin-left: auto; opacity: 0; }
+.cal-main:hover .block-add, .cal-main:focus-within .block-add, .block-add:focus-visible { opacity: 1; }
+.cal-main[data-block-num]:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.pick-item:focus-visible, .candidate:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.block-picker { display: flex; flex-direction: column; gap: 6px; width: 100%; margin-top: 6px; padding: 8px; border: 1px solid var(--primary); border-radius: 8px; background: var(--card); cursor: default; }
+.block-picker-head { font-size: 12px; color: var(--muted-foreground); }
+.block-picker-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow-y: auto; }
+.block-picker-option { width: 100%; text-align: left; font: inherit; font-size: 13.5px; line-height: 19px; padding: 4px 8px; border: 0; border-radius: 4px; background: transparent; color: var(--foreground); cursor: pointer; }
+.block-picker-option.active { background: var(--accent-tint); }

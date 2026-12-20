@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { moveFocus, numberedBlocks } from '../calendar/blockKeys';
 import { CALENDAR_CHANGED_KEY, formatTime, nowAndNext, useCalendar, type CalEvent } from '../calendar/events';
 import { EditableTitle } from './EditableTitle';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
@@ -77,6 +78,7 @@ export function CalendarPanel({ editable, compact }: { editable?: boolean; compa
     );
   }
 
+  const numbers = new Map(numberedBlocks(events, now).map((e, i) => [e.id, i + 1]));
   return (
     <div className="cal">
       <div className="cal-head">
@@ -95,14 +97,21 @@ export function CalendarPanel({ editable, compact }: { editable?: boolean; compa
       {events.filter((e) => e.allDay).map((e) => (
         <div key={e.id} className="cal-event all-day"><span className="cal-title">{e.title}</span></div>
       ))}
-      {events.filter((e) => !e.allDay).map((e) => (
-        <EventRow key={e.id} event={e} editable={Boolean(editable && e.editable)} past={e.end <= now} now={e.start <= now && e.end > now} />
-      ))}
+      {events.filter((e) => !e.allDay).map((e) => {
+        const num = editable ? numbers.get(e.id) : undefined;
+        return <EventRow key={e.id} event={e} num={num} editable={Boolean(editable && e.editable)} past={e.end <= now} now={e.start <= now && e.end > now} />;
+      })}
     </div>
   );
 }
 
-function EventRow({ event, editable, past, now }: { event: CalEvent; editable: boolean; past: boolean; now: boolean }) {
+function EventRow({ event, editable, past, now, num }: { event: CalEvent; editable: boolean; past: boolean; now: boolean; num?: number }) {
+  const [picking, setPicking] = useState(false);
+  const mainRef = useRef<HTMLDivElement>(null);
+  const closePicker = (refocus: boolean) => {
+    setPicking(false);
+    if (refocus) mainRef.current?.focus();
+  };
   const update = useCalendar((s) => s.update);
   const split = useCalendar((s) => s.split);
   const [editing, setEditing] = useState(false);
@@ -125,16 +134,43 @@ function EventRow({ event, editable, past, now }: { event: CalEvent; editable: b
     <div ref={setNodeRef} className={`cal-event${past ? ' past' : ''}${now ? ' now' : ''}${editable ? ' editable' : ''}${isOver ? ' drop-over' : ''}`}>
       <span className="cal-bar" style={{ background: event.color ?? 'var(--primary)' }} />
       {!editing ? (
-        <div className="cal-main">
-          {editable ? (
-            <button className="cal-time cal-time-button" onClick={open} title="Move, resize or split this work block">
-              {formatTime(event.start)} – {formatTime(event.end)}
-            </button>
-          ) : (
-            <span className="cal-time">{formatTime(event.start)} – {formatTime(event.end)}</span>
-          )}
+        <div
+          ref={mainRef}
+          className="cal-main"
+          {...(num
+            ? {
+                tabIndex: 0,
+                'data-block-num': num,
+                'aria-label': `Work block ${num}: ${formatTime(event.start)} ${event.title}. Enter to add tasks.`,
+                onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => {
+                  if (e.target !== e.currentTarget || e.ctrlKey || e.altKey || e.metaKey) return;
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    setPicking(true);
+                  } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    moveFocus(e.currentTarget, '[data-block-num]', e.key === 'ArrowDown' ? 1 : -1);
+                  }
+                },
+              }
+            : {})}
+        >
+          <span className="cal-time-row">
+            {num && <span className="block-num" title={`Block ${num}: press ${num} on a task in Today, or type >${num} when adding one`}>{num}</span>}
+            {editable ? (
+              <button className="cal-time cal-time-button" onClick={open} title="Move, resize or split this work block">
+                {formatTime(event.start)} – {formatTime(event.end)}
+              </button>
+            ) : (
+              <span className="cal-time">{formatTime(event.start)} – {formatTime(event.end)}</span>
+            )}
+            {num && !picking && (
+              <button className="icon-button small block-add" title="Add tasks to this block (Enter)" aria-label="Add tasks to this block" onClick={() => setPicking(true)}>+</button>
+            )}
+          </span>
           <EditableTitle className="cal-title" value={event.title} disabled={!editable} onSave={(next) => void update(event.id, { title: next })} />
           {editable && <BlockTasks eventId={event.id} />}
+          {picking && <BlockPicker eventId={event.id} title={`${formatTime(event.start)} ${event.title}`} onClose={closePicker} />}
         </div>
       ) : (
         <div className="cal-edit">
@@ -189,5 +225,113 @@ function BlockTask({ id, title, done }: { id: string; title: string; done: boole
       {done ? '✓ ' : ''}
       {title}
     </li>
+  );
+}
+
+/**
+ * Fill a block from the calendar side: today's tasks not yet in a block, type
+ * to filter, Enter adds the highlighted one and stays open for the next.
+ * Enter with no match adds the text as a new task. Esc closes.
+ */
+function BlockPicker({ eventId, title, onClose }: { eventId: string; title: string; onClose: (refocus: boolean) => void }) {
+  const day = useStore((s) => s.day);
+  const tasks = useStore((s) => s.tasks);
+  const assignBlock = useStore((s) => s.assignBlock);
+  const quickAdd = useStore((s) => s.quickAdd);
+  const online = useStore((s) => s.connection === 'online');
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const q = query.trim().toLowerCase();
+  const options = useMemo(() => {
+    const done = new Set(day.done);
+    const byId = new Map(tasks.map((t) => [t.id, t]));
+    return day.pick
+      .filter((id) => !done.has(id) && !day.blocks?.[id] && byId.has(id))
+      .map((id) => ({ id, title: byId.get(id)!.title }))
+      .filter((o) => !q || o.title.toLowerCase().includes(q));
+  }, [day, tasks, q]);
+  const current = Math.min(selected, Math.max(options.length - 1, 0));
+
+  const addNew = async () => {
+    const text = query.trim();
+    if (!text || !online) return;
+    setQuery('');
+    try {
+      const task = await quickAdd(text, {});
+      assignBlock(task.id, eventId);
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
+    }
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      onClose(true);
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (options.length) setSelected((current + (e.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const pick = options[current];
+      if (pick) {
+        assignBlock(pick.id, eventId);
+        setQuery('');
+      } else {
+        void addNew();
+      }
+    }
+  };
+
+  return (
+    <div
+      ref={boxRef}
+      className="block-picker"
+      onPointerDown={(e) => e.stopPropagation()}
+      onBlur={(e) => {
+        if (!boxRef.current?.contains(e.relatedTarget as Node | null)) onClose(false);
+      }}
+    >
+      <span className="block-picker-head">Add to {title}</span>
+      <input
+        ref={inputRef}
+        autoFocus
+        className="text-input"
+        value={query}
+        placeholder="Type to filter, Enter to add"
+        aria-label={`Add tasks to ${title}`}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setSelected(0);
+          setError(null);
+        }}
+        onKeyDown={onKeyDown}
+      />
+      <ul className="block-picker-list" role="listbox" aria-label="Today's tasks not in a block">
+        {options.map((o, i) => (
+          <li key={o.id} role="option" aria-selected={i === current}>
+            <button
+              tabIndex={-1}
+              className={`block-picker-option${i === current ? ' active' : ''}`}
+              onMouseEnter={() => setSelected(i)}
+              onClick={() => {
+                assignBlock(o.id, eventId);
+                inputRef.current?.focus();
+              }}
+            >
+              {o.title}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {!options.length && q && online && <p className="muted small">Enter adds “{query.trim()}” as a new task in this block.</p>}
+      {!options.length && !q && <p className="muted small">Every task in Today is in a block. Type to add a new one.</p>}
+      {error && <p className="error-text small">{error}</p>}
+      <span className="muted small">↑↓ to move · Enter to add · Esc to close</span>
+    </div>
   );
 }

@@ -101,6 +101,8 @@ interface Actions {
   knowFirstStep: (id: string) => void;
   /** Time blocks: plans a picked task in a work block (an event id), or takes it out (null). */
   assignBlock: (taskId: string, eventId: string | null) => void;
+  /** Puts a task in a work block, picking it for today first if it isn't yet. */
+  planInBlock: (taskId: string, eventId: string) => void;
 }
 
 export type Store = State & Actions;
@@ -541,6 +543,11 @@ export const useStore = create<Store>((set, get) => {
       const { day } = get();
       const { [taskId]: _old, ...rest } = day.blocks ?? {};
       saveDay({ ...day, blocks: eventId ? { ...rest, [taskId]: eventId } : rest });
+    },
+
+    planInBlock(taskId, eventId) {
+      if (!get().day.pick.includes(taskId)) get().togglePick(taskId);
+      get().assignBlock(taskId, eventId);
     },
 
     knowFirstStep(id) {

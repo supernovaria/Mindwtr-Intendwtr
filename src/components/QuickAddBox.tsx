@@ -5,6 +5,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { chipsFor, safeParse } from '../capture';
 import { useStore } from '../state/store';
+import { useCalendar, formatTime } from '../calendar/events';
+import { findBlockToken, numberedBlocks } from '../calendar/blockKeys';
 import { HighlightedField, type CompletionSource, type HighlightedFieldHandle } from './HighlightedField';
 import { PreviewChips } from './PreviewChips';
 
@@ -37,8 +39,29 @@ export function QuickAddBox({ placeholder, compact, autoFocus }: { placeholder?:
     () => ({ projects, areas, knownContexts: known.contexts, knownTags: known.tags }),
     [projects, areas, known],
   );
-  const parsed = useMemo(() => safeParse(text, ctx, {}), [text, ctx]);
-  const chips = useMemo(() => (text.trim() ? chipsFor(parsed, areas, projects) : []), [parsed, areas, projects, text]);
+  // `>2` puts the new task in work block 2 (see the numbers in the calendar).
+  const events = useCalendar((s) => s.events);
+  const token = useMemo(() => findBlockToken(text), [text]);
+  const block = token ? numberedBlocks(events)[token.num - 1] ?? null : null;
+  const parsed = useMemo(() => {
+    const p = safeParse(token ? token.text : text, ctx, {});
+    if (!token) return p;
+    const highlights = [...p.highlights, { start: token.start, end: token.end, kind: 'status' as const }].sort((a, b) => a.start - b.start);
+    return { ...p, highlights };
+  }, [text, token, ctx]);
+  const chips = useMemo(() => {
+    if (!text.trim()) return [];
+    const list = chipsFor(parsed, areas, projects);
+    if (token) {
+      list.unshift(
+        block
+          ? { key: 'block', label: 'Block', value: `${token.num} · ${formatTime(block.start)} ${block.title}` }
+          : { key: 'block', value: `No work block ${token.num} today`, tone: 'warning' as const },
+      );
+    }
+    return list;
+  }, [parsed, areas, projects, text, token, block]);
+  const assignBlock = useStore((s) => s.assignBlock);
 
   const completions = useMemo<CompletionSource[]>(() => {
     const bare = (list: string[], marker: string) => [...new Set(list.map((t) => (t.startsWith(marker) ? t.slice(1) : t)).filter(Boolean))];
@@ -57,6 +80,7 @@ export function QuickAddBox({ placeholder, compact, autoFocus }: { placeholder?:
     setError(null);
     try {
       const task = await quickAdd(parsed.title, parsed.props, parsed.newProject, position);
+      if (block) assignBlock(task.id, block.id);
       setText('');
       setAdded(task.title);
       setTimeout(() => setAdded(null), 2500);

@@ -19,6 +19,7 @@ import { WeatherBadge } from '../components/Weather';
 import { taskMenuHandler } from '../components/TaskMenu';
 import { EditableTitle } from '../components/EditableTitle';
 import { formatTime, useCalendar } from '../calendar/events';
+import { moveFocus, numberKey, numberedBlocks } from '../calendar/blockKeys';
 import { useBlockTaskListWriter } from '../calendar/blockWriter';
 import { SettingsPanel } from '../components/SettingsPanel';
 import { LinkedText } from '../components/LinkedText';
@@ -55,6 +56,21 @@ export function TriageView() {
   };
   useCalendarSync();
   const calendarShown = useCalendarShown();
+  // C (outside a text field): jump to the first work block, to fill it by keyboard.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'c' || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      const first = document.querySelector<HTMLElement>('[data-block-num]');
+      if (!first) return;
+      e.preventDefault();
+      first.focus();
+      first.scrollIntoView({ block: 'nearest' });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const tasks = useStore((s) => s.tasks);
   const projects = useStore((s) => s.projects);
@@ -205,6 +221,16 @@ function CandidateRow({ task, picked, onToggle, projects, areas, today }: {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           onToggle();
+          return;
+        }
+        // 1–9: pick it for today and put it in that work block.
+        const n = numberKey(e);
+        if (n) {
+          const block = numberedBlocks(useCalendar.getState().events)[n - 1];
+          if (block) {
+            e.preventDefault();
+            useStore.getState().planInBlock(task.id, block.id);
+          }
         }
       }}
     >
@@ -285,9 +311,12 @@ function PickColumn() {
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const done = new Set(day.done);
   const active = day.pick.filter((id) => !done.has(id));
+  const numbered = numberedBlocks(events);
   const blockLabel = (id: string) => {
     const event = events.find((e) => e.id === day.blocks?.[id]);
-    return event ? `${formatTime(event.start)} ${event.title}` : null;
+    if (!event) return null;
+    const num = numbered.indexOf(event) + 1;
+    return `${num ? `${num} · ` : ''}${formatTime(event.start)} ${event.title}`;
   };
 
   const start = async () => {
@@ -405,6 +434,27 @@ function ScopePrompt({ task, dismissed }: { task: Task; dismissed: boolean }) {
 
 function SortablePick({ id, index, children }: { id: string; index: number; children: React.ReactNode }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const assignBlock = useStore((s) => s.assignBlock);
+  // Keyboard: ↑/↓ move between tasks, 1–9 put the task in that work block, 0 takes it out.
+  // While a keyboard drag runs (Space), the keys belong to the drag.
+  const onKeyDown = (e: React.KeyboardEvent<HTMLLIElement>) => {
+    if (!isDragging && e.target === e.currentTarget) {
+      const n = numberKey(e);
+      if (n !== null) {
+        e.preventDefault();
+        if (n === 0) return assignBlock(id, null);
+        const block = numberedBlocks(useCalendar.getState().events)[n - 1];
+        if (block) assignBlock(id, block.id);
+        return;
+      }
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.altKey && !e.ctrlKey && !e.shiftKey) {
+        e.preventDefault();
+        moveFocus(e.currentTarget, '.pick-list > .pick-item', e.key === 'ArrowDown' ? 1 : -1);
+        return;
+      }
+    }
+    listeners?.onKeyDown?.(e);
+  };
   return (
     <li
       ref={setNodeRef}
@@ -412,6 +462,7 @@ function SortablePick({ id, index, children }: { id: string; index: number; chil
       style={{ transform: CSS.Transform.toString(transform), transition }}
       {...attributes}
       {...listeners}
+      onKeyDown={onKeyDown}
     >
       <span className="pick-index">{index + 1}</span>
       {children}

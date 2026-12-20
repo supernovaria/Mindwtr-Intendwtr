@@ -20,6 +20,11 @@ Desktop doesn't need this, because it reads the file from your local Dropbox fol
 ## Try by hand
 New since the last version. Restart Intendwtr first.
 
+- [ ] **Time blocks by keyboard** (work blocks still to come today now carry a number badge 1, 2, 3… in the calendar):
+    - Click a task in the Today column, then press 2: it goes into block 2 (0 takes it out). ↑/↓ move between tasks. On a task in the left column, a number picks it and puts it in that block.
+    - In the add box, type `Write intro >2` and press Enter: it's added to today and to block 2. A chip shows the block first.
+    - Press C (not in a text field): the first block gets focus. ↑/↓ to another block, Enter opens a list of today's tasks not in a block. Type to filter, Enter adds and keeps the list open; with no match, Enter adds what you typed as a new task. Esc closes. The + on a block (on hover) opens the same list.
+
 - [ ] **Settings:** open ⚙ with your long calendar list: the panel should scroll. Click anywhere outside it (or press Esc): it should close.
 - [ ] **Calendar sync:** add an event in Google Calendar, then click ↻ next to "Calendar" in triage: it should show up, and the line under the heading should say "updated" with the time.
 
