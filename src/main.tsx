@@ -6,12 +6,16 @@ import { useStore } from './state/store';
 import { TriageView } from './views/TriageView';
 import { StripView } from './views/StripView';
 import { TaskMenuHost } from './components/TaskMenu';
+import { UndoKeys } from './components/UndoKeys';
+import { useSettings } from './state/settings';
 import './styles/quickadd.css';
 import './styles/app.css';
 
 function App() {
   const [layout, setLayout] = useState<Layout | null>(null);
   const start = useStore((s) => s.start);
+  // Times everywhere are formatted from this setting: redraw when it changes.
+  useSettings((s) => s.clock);
   useEffect(() => {
     void currentLayout().then((l) => {
       setLayout(l);
@@ -25,6 +29,7 @@ function App() {
     <>
       {layout === 'strip' ? <StripView /> : <TriageView />}
       <TaskMenuHost />
+      <UndoKeys />
     </>
   );
 }

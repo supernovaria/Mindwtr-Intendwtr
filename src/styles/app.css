@@ -260,8 +260,15 @@ html.layout-strip:not(.web) .strip { height: auto; max-height: 100vh; border: 0;
 .drag-card { padding: 6px 10px; border-radius: 6px; background: var(--card); border: 1px solid var(--primary); box-shadow: 0 8px 20px rgb(0 0 0 / 0.15); font-size: 13px; max-width: 280px; cursor: grabbing; }
 .cal-event.drop-over .cal-main { background: var(--accent-tint); outline: 2px dashed var(--primary); outline-offset: -2px; }
 .block-tasks { list-style: none; margin: 6px 0 2px; padding: 0; display: flex; flex-direction: column; gap: 3px; width: 100%; }
-.block-task { font-size: 13.5px; line-height: 19px; padding: 4px 8px; border-radius: 4px; background: var(--muted); cursor: grab; touch-action: none; }
-.block-task.done { color: var(--muted-foreground); text-decoration: line-through; cursor: default; }
+.block-task { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; line-height: 19px; padding: 4px 8px; border-radius: 4px; background: var(--muted); cursor: grab; touch-action: none; }
+.block-task.done { color: var(--muted-foreground); }
+.block-task.done .block-task-title { text-decoration: line-through; }
+.block-task-title { min-width: 0; overflow-wrap: anywhere; }
+.block-check { flex: none; width: 14px; height: 14px; margin-top: 2.5px; padding: 0; display: grid; place-items: center; border: 1px solid var(--muted-foreground); border-radius: 3px; background: var(--background); color: var(--primary-foreground, #fff); cursor: pointer; }
+.block-check:hover:not(:disabled) { border-color: var(--primary); }
+.block-check.on { background: var(--primary); border-color: var(--primary); }
+.block-check:disabled { cursor: default; opacity: 0.5; }
+.undo-notice { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 100; max-width: calc(100vw - 24px); padding: 6px 12px; border-radius: 6px; background: var(--foreground); color: var(--background); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .block-task.dragging { opacity: 0.4; }
 .pick-block { margin-top: 2px; font-size: 12px; color: var(--primary); }
 .pick-item.dragging { opacity: 0.4; }

@@ -254,6 +254,20 @@ export function mergeSubset(list: string[], subset: string[]): string[] {
   return list.map((id) => (members.has(id) ? subset[i++] : id));
 }
 
+/** Undo helper: `list` with the ids it shares with `before` back in `before`'s order; other ids stay where they are. */
+export function restoreOrder(list: string[], before: string[]): string[] {
+  const present = new Set(list);
+  return mergeSubset(list, before.filter((id) => present.has(id)));
+}
+
+/** Undo helper: puts `id` back where it was in `before`, just ahead of the next item from then that is still here. */
+export function reinsert(list: string[], id: string, before: string[]): string[] {
+  if (list.includes(id)) return list;
+  const after = before.slice(before.indexOf(id) + 1).find((x) => list.includes(x));
+  const at = after === undefined ? list.length : list.indexOf(after);
+  return [...list.slice(0, at), id, ...list.slice(at)];
+}
+
 export { withTaskList } from '../shared/taskList';
 
 // ---- Day and sync rules ----
