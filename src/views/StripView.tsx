@@ -15,6 +15,7 @@ import { CalendarPanel, useCalendarShown, useCalendarSync } from '../components/
 import { ConnectionBanner } from '../components/ConnectionBanner';
 import { QuickAddBox } from '../components/QuickAddBox';
 import { okToMarkDone } from '../components/confirmDone';
+import { ViewSwitch } from '../components/ViewSwitch';
 import { TaskMeta } from '../components/TaskMeta';
 import { SettingsPanel } from '../components/SettingsPanel';
 import { taskMenuHandler, useTaskMenuOpen } from '../components/TaskMenu';
@@ -170,13 +171,9 @@ export function StripView() {
             <span className="titlebar-spacer" />
             <button className={`icon-button timer-toggle${timerGoing ? ' going' : ''}`} title={pomodoroOn ? 'Hide the Pomodoro timer' : 'Pomodoro timer'} aria-label="Pomodoro timer" aria-expanded={pomodoroOn} onClick={() => updateSettings({ pomodoro: !pomodoroOn })}>⏱&#xFE0E;</button>
             <button className="icon-button" title="Quick add" aria-label="Quick add" aria-expanded={adding} onClick={() => setAdding(!adding)}>＋</button>
+            <ViewSwitch current={taskbar ? 'taskbar' : 'sidebar'} />
+            <span className="header-divider" aria-hidden />
             <button className="icon-button settings-toggle" title="Settings" aria-label="Settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>⚙</button>
-            {taskbar ? (
-              <button className="icon-button" title="Float the strip again" aria-label="Float the strip" onClick={() => updateSettings({ stripMode: 'floating' })}>❐</button>
-            ) : (
-              <button className="icon-button" title="Put the strip on the taskbar" aria-label="Put the strip on the taskbar" onClick={() => updateSettings({ stripMode: 'taskbar' })}>▁</button>
-            )}
-            <button className="icon-button" title="Back to triage" aria-label="Back to triage" onClick={() => void switchTo('triage')}>⤢</button>
           </div>
           <ConnectionBanner />
           <div className="strip-body" ref={bodyRef}>

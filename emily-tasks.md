@@ -21,7 +21,9 @@ Desktop doesn't need this, because it reads the file from your local Dropbox fol
 New since the last version. Restart Intendwtr first.
 
 - [ ] **Drag from the left column:** drag a task from the left column onto a work block: it's picked for today and planned in that block. Drag one onto a task in the Today column: it lands there. A plain click still picks it.
-- [ ] **Views, top left in triage:** three icons. Taskbar view puts the bar on the taskbar, sidebar view opens the floating strip, calendar view shrinks the window to just the calendar (right edge stays put). Click the calendar icon again: the window grows back to its old size.
+- [ ] **Views:** four icons next to ⚙ (triage) or in the strip's title bar: main view, calendar view, sidebar view, taskbar view. From each view, each other one is one click away; the current one is highlighted. Calendar view shrinks the window to just the calendar; main view brings it back to its old size.
+- [ ] **Now between events:** when no event is running, a thin blue line with a dot sits above the next event in the calendar. Hover it: how long until it starts.
+- [ ] **No star notices:** ticking tasks off with Mindwtr's focus limit full shows no "couldn't be starred" notes any more.
 - [ ] **Repeating tasks:** tick off "Opp 38" (or another repeating task Mindwtr refused before). It should go through; in Mindwtr, the next one (in 3 months) should be there. Undo in the strip should bring it back as it was, without a second copy.
 - [ ] **Open steps:** tick off a task with unticked checklist steps: Intendwtr asks first.
 - [ ] **Focus limit:** with more starred tasks than Mindwtr's limit, "Start my day" / "Update today" should still open the strip; a note says which task couldn't be starred.

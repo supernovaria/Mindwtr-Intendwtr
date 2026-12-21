@@ -96,11 +96,11 @@ export function TriageView() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [calendarOnly, setCalendarOnly] = useState(false);
+  const calendarOnly = useSettings((s) => s.triageView === 'calendar') && calendarShown;
   // Calendar view: the window shrinks to the calendar's width, and grows back after.
   useEffect(() => {
-    bridge?.compactTriage(calendarOnly && calendarShown);
-  }, [calendarOnly, calendarShown]);
+    bridge?.compactTriage(calendarOnly);
+  }, [calendarOnly]);
   const tasks = useStore((s) => s.tasks);
   const projects = useStore((s) => s.projects);
   const areas = useStore((s) => s.areas);
@@ -138,8 +138,7 @@ export function TriageView() {
     <div className="triage">
       <header className={`triage-header${calendarOnly ? ' compact' : ''}`}>
         <div className="header-left">
-          <ViewSwitch calendarOnly={calendarOnly && calendarShown} onCalendar={setCalendarOnly} />
-          {!(calendarOnly && calendarShown) && (
+          {!calendarOnly && (
         <div>
           <h1>What do you want to do today?</h1>
           <p className="header-sub">
@@ -150,6 +149,8 @@ export function TriageView() {
           )}
         </div>
         <div className="header-actions">
+          <ViewSwitch current={calendarOnly ? 'calendar' : 'main'} />
+          <span className="header-divider" aria-hidden />
           <button className="icon-button settings-toggle" title="Settings" aria-label="Settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>⚙</button>
           {settingsOpen && (
             <div className="settings-popover">
@@ -166,7 +167,7 @@ export function TriageView() {
         onDragCancel={() => setDragging(null)}
         onDragEnd={onDragEnd}
       >
-      <div className={`triage-grid${calendarShown ? '' : ' no-calendar'}${calendarShown && calendarOnly ? ' calendar-only' : ''}`}>
+      <div className={`triage-grid${calendarShown ? '' : ' no-calendar'}${calendarOnly ? ' calendar-only' : ''}`}>
         <section className="column candidates" aria-label="Tasks to choose from">
           {askAbout.length > 0 && (
             <div className="group ask-group">

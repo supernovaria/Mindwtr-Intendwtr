@@ -394,11 +394,18 @@ html.web.layout-strip #root:has(.taskbar-mode) { margin: 0; }
 .triage-grid.calendar-only { grid-template-columns: minmax(0, 1fr); padding: 0 12px 12px; }
 .triage-grid.calendar-only > .candidates, .triage-grid.calendar-only > .pick-column { display: none; }
 
-/* View switch, top left in triage */
-.header-left { display: flex; align-items: flex-end; gap: 16px; }
-.view-switch { display: flex; gap: 2px; padding-bottom: 2px; }
+/* View switch (triage header, strip titlebar), set off from the rest by a faint rule */
+.view-switch { display: flex; gap: 2px; }
 .view-switch .icon-button { color: var(--muted-foreground); }
 .view-switch .icon-button:hover { color: var(--foreground); }
 .view-switch .icon-button.on { color: var(--primary); background: var(--accent-tint); }
+.header-divider { width: 1px; height: 18px; background: var(--border); flex: none; }
 .triage-header.compact { padding: 10px 12px 8px; align-items: center; }
-.triage-header.compact .header-left { align-items: center; }
+
+/* Calendar: "now" between two events (nothing running yet) */
+.now-gap { position: relative; height: 2px; margin: 4px 0 4px 11px; background: var(--primary); border-radius: 1px; }
+.now-gap::before { content: ""; position: absolute; left: -5px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+/* Strip titlebar: room for the view switch at narrow widths */
+.titlebar { gap: 4px; }
+.titlebar-title { white-space: nowrap; }
+.titlebar .header-divider { margin: 0 4px; }

@@ -235,13 +235,12 @@ export const useStore = create<Store>((set, get) => {
       for (const id of order) {
         try {
           const result = await updateTask(mindwtr, id, (task) => patchFor(task, target, pickIds), known(id));
+          // A star Mindwtr didn't take (its focus limit is full) is fine: no notice.
           applyVersioned(result);
-          if (target.focused.has(id) && !result.task.isFocusedToday && isOpen(result.task)) {
-            addError(`"${result.task.title}" couldn't be starred in Mindwtr (focus limit, or not available yet).`);
-          }
         } catch (error) {
           // A star Mindwtr won't take (focus limit) must not hold up the rest:
-          // write the same change without the star, and just mention it.
+          // write the same change without the star, quietly. The star is only a
+          // convenience for Mindwtr's own Focus view; checking off works without it.
           // Only for a plain refusal (4xx, not a version clash): anything else stays a failure and is retried.
           const starOnly = target.focused.has(id) && error instanceof ApiError && error.status >= 400 && error.status < 500 && !error.isConflict;
           const retried = starOnly
@@ -253,7 +252,6 @@ export const useStore = create<Store>((set, get) => {
               }).then(
                 (result) => {
                   applyVersioned(result);
-                  addError(`"${result.task.title}" couldn't be starred in Mindwtr (${message(error)}).`);
                   return true;
                 },
                 () => false,

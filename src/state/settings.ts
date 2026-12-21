@@ -20,6 +20,8 @@ export interface Settings {
   stripMode: 'floating' | 'taskbar';
   /** Focus strip: the Pomodoro panel is open (the titlebar's timer button). */
   pomodoro: boolean;
+  /** Triage: the full three columns, or only the calendar (a narrow window). */
+  triageView: 'full' | 'calendar';
   /** Triage: which of Mindwtr's sections start open. */
   triageOpen: Record<'today' | 'reviewDue' | 'next' | 'upcoming', boolean>;
 }
@@ -31,6 +33,7 @@ export const DEFAULT_SETTINGS: Settings = {
   writeBlockTasks: false,
   stripMode: 'floating',
   pomodoro: false,
+  triageView: 'full',
   triageOpen: { today: true, reviewDue: false, next: false, upcoming: false },
   weatherPlace: { name: 'Berlin', label: 'Berlin, Germany', latitude: 52.52437, longitude: 13.41053, timezone: 'Europe/Berlin' },
 };

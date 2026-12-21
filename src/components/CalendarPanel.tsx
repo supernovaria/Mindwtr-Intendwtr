@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { moveFocus, numberedBlocks } from '../calendar/blockKeys';
 import { CALENDAR_CHANGED_KEY, formatTime, nowAndNext, useCalendar, type CalEvent } from '../calendar/events';
 import { EditableTitle } from './EditableTitle';
@@ -79,6 +79,10 @@ export function CalendarPanel({ editable, compact }: { editable?: boolean; compa
   }
 
   const numbers = new Map(numberedBlocks(events, now).map((e, i) => [e.id, i + 1]));
+  // Between events: a "now" rule above the next one, so it's clear it hasn't started.
+  const timed = events.filter((e) => !e.allDay);
+  const running = timed.some((e) => e.start <= now && e.end > now);
+  const gapBefore = running ? null : (timed.find((e) => e.start > now) ?? null);
   return (
     <div className="cal">
       <div className="cal-head">
@@ -99,7 +103,12 @@ export function CalendarPanel({ editable, compact }: { editable?: boolean; compa
       ))}
       {events.filter((e) => !e.allDay).map((e) => {
         const num = editable ? numbers.get(e.id) : undefined;
-        return <EventRow key={e.id} event={e} num={num} editable={Boolean(editable && e.editable)} past={e.end <= now} now={e.start <= now && e.end > now} />;
+        return (
+          <Fragment key={e.id}>
+            {e === gapBefore && <NowGap next={e} now={now} />}
+            <EventRow event={e} num={num} editable={Boolean(editable && e.editable)} past={e.end <= now} now={e.start <= now && e.end > now} />
+          </Fragment>
+        );
       })}
     </div>
   );
@@ -334,4 +343,11 @@ function BlockPicker({ eventId, title, onClose }: { eventId: string; title: stri
       <span className="muted small">↑↓ to move · Enter to add · Esc to close</span>
     </div>
   );
+}
+
+/** The free time before the next event: a thin rule marking now. */
+function NowGap({ next, now }: { next: CalEvent; now: Date }) {
+  const minutes = Math.max(1, Math.round((next.start.getTime() - now.getTime()) / 60_000));
+  const free = minutes >= 60 ? `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}` : `${minutes} min`;
+  return <div className="now-gap" role="separator" title={`Now · ${free} until ${next.title}`} aria-label={`Now: ${free} until ${next.title}`} />;
 }

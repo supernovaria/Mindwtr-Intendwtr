@@ -36,7 +36,7 @@
 - Versions are ETags: every task in `GET /tasks` has one in `versions{id: "sha256-…"}`; `GET/PATCH /tasks/:id` return `{version, task}`. Edits and `POST /tasks/:id/complete` send `If-Match: "<version>"`; stale → 412 `task_version_conflict` → re-read and retry (max 3).
 - Creates send `Idempotency-Key`; a retry with the same key returns the first task.
 - Polling: `GET /tasks` with `If-None-Match` → 304 when unchanged. Every 4 s, plus on window focus.
-- Mindwtr enforces the focus limit itself: setting `isFocusedToday: true` past the limit is silently dropped, and starring an inbox task promotes it to `next`. The app writes unstars first, then stars in pick order, and reports stars that didn't stick.
+- Mindwtr enforces the focus limit itself: setting `isFocusedToday: true` past the limit is silently dropped, and starring an inbox task promotes it to `next`. The app writes unstars first, then stars in pick order. A star Mindwtr won't take (dropped, or refused with "Focus limit reached") is left out quietly; the rest of the write still goes through (Emily, 2026-12-21: the notices were noise).
 - The focus limit isn't in the API; it is read read-only from the `data.json` mirror.
 - Tags are stored with `#`: the tag is `#today`.
 - `focusOrder` is not written: Mindwtr drops it for tasks starred for today (it keeps it only for tasks queued for a later day). Order in the strip is the app's own.
