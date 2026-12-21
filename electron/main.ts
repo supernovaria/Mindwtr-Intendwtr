@@ -414,6 +414,22 @@ function registerIpc(gcal: GoogleCalendar) {
     return placement();
   });
   ipcMain.handle(IPC.showMenu, (event, entries: unknown) => showMenu(BrowserWindow.fromWebContents(event.sender), entries));
+  ipcMain.handle(IPC.confirm, async (event, q: unknown) => {
+    const { message, detail, ok, cancel } = (q ?? {}) as Record<string, unknown>;
+    const str = (v: unknown, fallback: string) => (typeof v === 'string' && v ? v.slice(0, 500) : fallback);
+    const options: Electron.MessageBoxOptions = {
+      type: 'question',
+      message: str(message, 'Are you sure?'),
+      detail: typeof detail === 'string' ? detail.slice(0, 1000) : undefined,
+      buttons: [str(ok, 'OK'), str(cancel, 'Cancel')],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+    };
+    const parent = BrowserWindow.fromWebContents(event.sender);
+    const { response } = parent ? await dialog.showMessageBox(parent, options) : await dialog.showMessageBox(options);
+    return response === 0;
+  });
   ipcMain.handle(IPC.openInMindwtr, async (_e, taskId: unknown) => {
     if (typeof taskId !== 'string' || !taskId || taskId.length > 200) return false;
     try {

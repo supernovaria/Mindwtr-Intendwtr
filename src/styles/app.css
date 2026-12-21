@@ -176,7 +176,8 @@ html.layout-strip:not(.web) .strip { height: auto; max-height: 100vh; border: 0;
 .strip-cal { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--border); padding-top: 10px; }
 .cal-settings { margin: -2px 0 6px; }
 .cal-settings-list { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; max-height: 240px; overflow-y: auto; align-self: stretch; }
-.cal-head { display: flex; align-items: center; justify-content: space-between; }
+.cal-head { display: flex; align-items: center; gap: 4px; }
+.cal-head .cal-head-title { flex: 1; }
 .cal-sync:disabled { opacity: 0.6; cursor: default; }
 .cal-sync .spin { display: inline-block; animation: cal-spin 0.9s linear infinite; }
 @keyframes cal-spin { to { transform: rotate(360deg); } }
@@ -384,3 +385,11 @@ html.web.layout-strip #root:has(.taskbar-mode) { margin: 0; }
 .hairline-band { position: absolute; top: 0; height: 3px; background: var(--band); opacity: 0.4; }
 .hairline-band.current { opacity: 1; }
 .hairline-band.runs-off { background: linear-gradient(90deg, var(--band) 70%, transparent); }
+
+/* Dragging from the left column */
+.candidate.dragging { opacity: 0.4; }
+.pick-column.drop-over { outline: 2px dashed var(--primary); outline-offset: -2px; }
+
+/* Triage: only the calendar, to review the rest of the day. */
+.triage-grid.calendar-only { grid-template-columns: minmax(0, 760px); justify-content: center; }
+.triage-grid.calendar-only > .candidates, .triage-grid.calendar-only > .pick-column { display: none; }

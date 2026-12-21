@@ -14,6 +14,7 @@ import { bridge } from '../backend/transport';
 import { CalendarPanel, useCalendarShown, useCalendarSync } from '../components/CalendarPanel';
 import { ConnectionBanner } from '../components/ConnectionBanner';
 import { QuickAddBox } from '../components/QuickAddBox';
+import { okToMarkDone } from '../components/confirmDone';
 import { TaskMeta } from '../components/TaskMeta';
 import { SettingsPanel } from '../components/SettingsPanel';
 import { taskMenuHandler, useTaskMenuOpen } from '../components/TaskMenu';
@@ -86,8 +87,10 @@ export function StripView() {
   const [lastDone, setLastDone] = useState<{ id: string; title: string; at?: DOMRect } | null>(null);
   const undoRef = useRef<HTMLButtonElement>(null);
   /** `from`: the Done button clicked (the next task can move the buttons; near either spot counts). */
-  const markDone = (task: Task, from?: HTMLElement) => {
-    setLastDone({ id: task.id, title: task.title, at: from?.getBoundingClientRect() });
+  const markDone = async (task: Task, from?: HTMLElement) => {
+    const at = from?.getBoundingClientRect();
+    if (!(await okToMarkDone(task))) return;
+    setLastDone({ id: task.id, title: task.title, at });
     void complete(task.id);
   };
   const undo = () => {

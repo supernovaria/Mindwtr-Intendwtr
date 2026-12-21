@@ -15,6 +15,7 @@ const bridge: IntendwtrBridge = {
   dragWindow: (phase) => ipcRenderer.send(IPC.dragWindow, phase),
   placeStrip: (mode) => ipcRenderer.invoke(IPC.placeStrip, mode),
   showMenu: (entries) => ipcRenderer.invoke(IPC.showMenu, entries),
+  confirm: (q) => ipcRenderer.invoke(IPC.confirm, q),
   openInMindwtr: (taskId) => ipcRenderer.invoke(IPC.openInMindwtr, taskId),
   copyText: (text) => ipcRenderer.invoke(IPC.copyText, text),
   openLink: (url) => ipcRenderer.invoke(IPC.openLink, url),

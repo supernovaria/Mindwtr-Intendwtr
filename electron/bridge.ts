@@ -92,6 +92,8 @@ export interface IntendwtrBridge {
   placeStrip: (mode: StripMode) => Promise<StripPlacement>;
   /** Shows a native right-click menu at the mouse. Resolves with the chosen id, or null. */
   showMenu: (entries: MenuEntry[]) => Promise<string | null>;
+  /** Native yes/no question over this window. True for the first (OK) button. */
+  confirm: (q: { message: string; detail?: string; ok: string; cancel: string }) => Promise<boolean>;
   /** Opens the task in the Mindwtr app (mindwtr://open?task=…). False if Windows couldn't open it. */
   openInMindwtr: (taskId: string) => Promise<boolean>;
   /** Puts text on the clipboard (from the main process: works while the window isn't focused). */
@@ -126,6 +128,7 @@ export const IPC = {
   dragWindow: 'window:drag',
   placeStrip: 'window:place-strip',
   showMenu: 'window:show-menu',
+  confirm: 'window:confirm',
   openInMindwtr: 'mindwtr:open-task',
   copyText: 'app:copy-text',
   openLink: 'app:open-link',

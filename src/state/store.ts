@@ -6,6 +6,7 @@
 // change is written there straight away, and the poll brings changes made in
 // Mindwtr itself back in within a few seconds.
 import { create } from 'zustand';
+import { completeByHand, needsHandCompletion, reopenByHand, type HandCompletion } from '../backend/recurring';
 import { ApiError, mindwtr, newIdempotencyKey, UnreachableError, updateTask, type VersionedTask } from '../backend/mindwtr';
 import { focusTaskLimit, snapshot } from '../backend/transport';
 import type { Area, Project, Task } from '../types';
@@ -42,6 +43,8 @@ export interface DayState {
   unsynced?: boolean;
   /** Tasks taken out of the pick whose `today` tag still has to be removed in Mindwtr. */
   removedPending?: string[];
+  /** Repeating tasks completed by hand (see backend/recurring.ts): what Undo needs. */
+  handDone?: Record<string, HandCompletion>;
 }
 
 export interface AppError {
@@ -235,8 +238,28 @@ export const useStore = create<Store>((set, get) => {
             addError(`"${result.task.title}" couldn't be starred in Mindwtr (focus limit, or not available yet).`);
           }
         } catch (error) {
-          failed = true;
-          addError(message(error));
+          // A star Mindwtr won't take (focus limit) must not hold up the rest:
+          // write the same change without the star, and just mention it.
+          const starOnly = target.focused.has(id);
+          const retried = starOnly
+            ? await updateTask(mindwtr, id, (task) => {
+                const patch = patchFor(task, target, pickIds);
+                if (!patch) return null;
+                const { isFocusedToday: _star, ...rest } = patch;
+                return Object.keys(rest).length ? rest : null;
+              }).then(
+                (result) => {
+                  applyVersioned(result);
+                  addError(`"${result.task.title}" couldn't be starred in Mindwtr (${message(error)}).`);
+                  return true;
+                },
+                () => false,
+              )
+            : false;
+          if (!retried) {
+            failed = true;
+            addError(message(error));
+          }
         }
       }
       // Done only if nothing changed in the meantime; otherwise the next sync covers it.
@@ -406,12 +429,21 @@ export const useStore = create<Store>((set, get) => {
           }
           let result: VersionedTask;
           try {
-            result = await mindwtr.completeTask(id, current.version);
+            try {
+              result = await mindwtr.completeTask(id, current.version);
+            } catch (error) {
+              if (!(error instanceof ApiError && error.isConflict)) throw error;
+              current = await mindwtr.getTask(id);
+              if (!isOpen(current.task)) return; // already done elsewhere
+              result = await mindwtr.completeTask(id, current.version);
+            }
           } catch (error) {
-            if (!(error instanceof ApiError && error.isConflict)) throw error;
-            const fresh = await mindwtr.getTask(id);
-            if (!isOpen(fresh.task)) return; // already done elsewhere
-            result = await mindwtr.completeTask(id, fresh.version);
+            // A repeat rule Mindwtr's Local API can't step (e.g. weekly on chosen days): do it ourselves.
+            if (!needsHandCompletion(error)) throw error;
+            const hand = await completeByHand(mindwtr, await mindwtr.getTask(id));
+            result = hand.done;
+            const d = get().day;
+            saveDay({ ...d, handDone: { ...(d.handDone ?? {}), [id]: hand.undo } });
           }
           applyVersioned(result);
         });
@@ -577,6 +609,13 @@ export const useStore = create<Store>((set, get) => {
       saveDay({ ...day, done: day.done.filter((x) => x !== id) });
       try {
         await serial(async () => {
+          const hand = get().day.handDone?.[id];
+          if (hand) {
+            applyVersioned(await reopenByHand(mindwtr, id, hand));
+            const { [id]: _gone, ...others } = get().day.handDone ?? {};
+            saveDay({ ...get().day, handDone: others });
+            return;
+          }
           let current = await mindwtr.getTask(id);
           if (current.task.status === 'done') {
             try {

@@ -2,7 +2,7 @@
 // week, then everything by area and project), today's ordered pick in the
 // middle, today's calendar on the right.
 import React, { useEffect, useMemo, useState } from 'react';
-import { DndContext, DragOverlay, PointerSensor, KeyboardSensor, closestCenter, pointerWithin, useSensor, useSensors, type CollisionDetection, type DragEndEvent } from '@dnd-kit/core';
+import { DndContext, DragOverlay, PointerSensor, KeyboardSensor, closestCenter, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useStore } from '../state/store';
@@ -24,13 +24,22 @@ import { useBlockTaskListWriter } from '../calendar/blockWriter';
 import { SettingsPanel } from '../components/SettingsPanel';
 import { LinkedText } from '../components/LinkedText';
 
+/** Drop target: the Today column's free space (adds a dragged task at the end). */
+const PICK_END = 'pick-end';
+
 const BROWSE_STATUSES = new Set(['next', 'inbox', 'waiting']);
 const SECTION_ORDER: SectionKey[] = ['today', 'reviewDue', 'next', 'upcoming'];
 
-// The pointer's target first (a work block in the calendar), else the nearest sortable item.
+// The pointer's target first (a work block, a task in Today), else the nearest
+// sortable item. The Today column's free space only counts for tasks dragged in
+// from the left column, and only when nothing more specific is under the pointer.
 const collision: CollisionDetection = (args) => {
   const hits = pointerWithin(args);
-  return hits.length ? hits : closestCenter(args);
+  const specific = hits.filter((h) => h.id !== PICK_END);
+  if (specific.length) return specific;
+  const fromLeft = String(args.active.id).startsWith('cand:');
+  if (fromLeft) return hits;
+  return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((c) => c.id !== PICK_END) });
 };
 
 export function TriageView() {
@@ -44,6 +53,19 @@ export function TriageView() {
     setDragging(null);
     const activeId = String(a.id);
     const overId = over ? String(over.id) : null;
+    // From the left column: into a work block, or into today's list at that place.
+    const candidate = (a.data.current as { taskId?: string } | undefined)?.taskId;
+    if (activeId.startsWith('cand:') && candidate) {
+      if (!overId) return;
+      if (overId.startsWith('block:')) return useStore.getState().planInBlock(candidate, overId.slice(6));
+      const s = useStore.getState();
+      if (!s.day.pick.includes(candidate)) s.togglePick(candidate);
+      if (overId === PICK_END) return;
+      const rest = useStore.getState().day.pick.filter((x) => x !== candidate);
+      const at = rest.indexOf(overId);
+      if (at >= 0) void reorderPick([...rest.slice(0, at), candidate, ...rest.slice(at)]);
+      return;
+    }
     const fromBlock = activeId.startsWith('chip:');
     const taskId = fromBlock ? activeId.slice(5) : activeId;
     if (overId?.startsWith('block:')) return assignBlock(taskId, overId.slice(6));
@@ -72,6 +94,7 @@ export function TriageView() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [calendarOnly, setCalendarOnly] = useState(false);
   const tasks = useStore((s) => s.tasks);
   const projects = useStore((s) => s.projects);
   const areas = useStore((s) => s.areas);
@@ -128,11 +151,11 @@ export function TriageView() {
       <DndContext
         sensors={sensors}
         collisionDetection={collision}
-        onDragStart={({ active: a }) => setDragging(String(a.id).replace(/^chip:/, ''))}
+        onDragStart={({ active: a }) => setDragging((a.data.current as { taskId?: string } | undefined)?.taskId ?? String(a.id).replace(/^chip:/, ''))}
         onDragCancel={() => setDragging(null)}
         onDragEnd={onDragEnd}
       >
-      <div className={`triage-grid${calendarShown ? '' : ' no-calendar'}`}>
+      <div className={`triage-grid${calendarShown ? '' : ' no-calendar'}${calendarShown && calendarOnly ? ' calendar-only' : ''}`}>
         <section className="column candidates" aria-label="Tasks to choose from">
           {askAbout.length > 0 && (
             <div className="group ask-group">
@@ -174,7 +197,7 @@ export function TriageView() {
         <PickColumn />
         {calendarShown && (
           <section className="column calendar-column" aria-label="Today's calendar">
-            <CalendarPanel editable />
+            <CalendarPanel editable only={{ on: calendarOnly, toggle: () => setCalendarOnly(!calendarOnly) }} />
           </section>
         )}
       </div>
@@ -197,6 +220,10 @@ function CandidateRow({ task, picked, onToggle, projects, areas, today }: {
   task: Task; picked: boolean; onToggle: () => void; projects: Project[]; areas: Area[]; today: string;
 }) {
   const pending = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Draggable into today's list or straight onto a work block. A task can be listed
+  // in more than one section, so the drag id is per row; the task id rides along.
+  const dragId = React.useId();
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id: `cand:${dragId}`, data: { taskId: task.id } });
   // A click on the title waits a moment, so a double-click (rename) doesn't also pick or unpick.
   const onClick = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).tagName === 'INPUT') return;
@@ -210,10 +237,12 @@ function CandidateRow({ task, picked, onToggle, projects, areas, today }: {
   };
   return (
     <div
-      className={`candidate${picked ? ' picked' : ''}`}
+      ref={setNodeRef}
+      className={`candidate${picked ? ' picked' : ''}${isDragging ? ' dragging' : ''}`}
       role="button"
       tabIndex={0}
       aria-pressed={picked}
+      onPointerDown={listeners?.onPointerDown as React.PointerEventHandler<HTMLDivElement> | undefined}
       onClick={onClick}
       onContextMenu={taskMenuHandler(task.id)}
       onKeyDown={(e) => {
@@ -308,6 +337,7 @@ function PickColumn() {
   const online = useStore((s) => s.connection === 'online');
   const events = useCalendar((s) => s.events);
   const today = isoDate(new Date());
+  const { setNodeRef: dropRef, isOver: dropOver } = useDroppable({ id: PICK_END });
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const done = new Set(day.done);
   const active = day.pick.filter((id) => !done.has(id));
@@ -319,13 +349,15 @@ function PickColumn() {
     return `${num ? `${num} · ` : ''}${formatTime(event.start)} ${event.title}`;
   };
 
+  // Always go on to the strip: anything Mindwtr didn't take (a star past the
+  // focus limit, a write that failed) shows as a notice and is retried later.
   const start = async () => {
-    const ok = await startDay();
-    if (ok) void switchTo('strip');
+    await startDay();
+    void switchTo('strip');
   };
 
   return (
-    <section className="column pick-column" aria-label="Today's pick">
+    <section className={`column pick-column${dropOver ? ' drop-over' : ''}`} aria-label="Today's pick" ref={dropRef}>
       <h2>Today <span className="count">{active.length}</span></h2>
       {day.pick.length === 0 && <p className="muted small empty">Click tasks on the left to pick them. Drag to put them in order.</p>}
         <SortableContext items={active} strategy={verticalListSortingStrategy}>

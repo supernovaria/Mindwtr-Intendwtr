@@ -151,6 +151,10 @@ export const mindwtr = {
     return body.project;
   },
   /** Soft delete (Mindwtr can restore it). Used only to undo a project this app just created. */
+  async deleteTask(id: string): Promise<void> {
+    check(await request({ method: 'DELETE', path: `/tasks/${encodeURIComponent(id)}` }));
+  },
+
   async deleteProject(id: string): Promise<void> {
     check(await request({ method: 'DELETE', path: `/projects/${encodeURIComponent(id)}` }));
   },

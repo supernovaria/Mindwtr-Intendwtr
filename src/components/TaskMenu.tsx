@@ -8,6 +8,7 @@ import { bridge } from '../backend/transport';
 import { linksIn, openLink } from './LinkedText';
 import { activePick, isOpen } from '../state/logic';
 import { useStore } from '../state/store';
+import { okToMarkDone } from './confirmDone';
 
 interface Action {
   id: string;
@@ -95,7 +96,7 @@ function entriesFor(taskId: string, row: HTMLElement | null, options: TaskMenuOp
   if (done) {
     entries.push({ id: 'reopen', label: 'Not done (uncheck)', enabled: online, run: () => void s.reopen(taskId) });
   } else {
-    entries.push({ id: 'done', label: 'Mark done', enabled: online && Boolean(task), run: options.onDone ?? (() => void s.complete(taskId)) });
+    entries.push({ id: 'done', label: 'Mark done', enabled: online && Boolean(task), run: options.onDone ?? (() => void okToMarkDone(task).then((ok) => { if (ok) void s.complete(taskId); })) });
     if (inPick && active[0] !== taskId) {
       entries.push({ id: 'now', label: 'Do now', run: () => void s.reorder([taskId, ...s.day.pick.filter((x) => x !== taskId)]) });
     }
