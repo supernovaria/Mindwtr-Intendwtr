@@ -6,7 +6,9 @@
 // change is written there straight away, and the poll brings changes made in
 // Mindwtr itself back in within a few seconds.
 import { create } from 'zustand';
-import { completeByHand, needsHandCompletion, reopenByHand, type HandCompletion } from '../backend/recurring';
+// Loaded on first use: it pulls in Mindwtr's whole repeat engine.
+import type { HandCompletion } from '../backend/recurring';
+const recurring = () => import('../backend/recurring');
 import { ApiError, mindwtr, newIdempotencyKey, UnreachableError, updateTask, type VersionedTask } from '../backend/mindwtr';
 import { focusTaskLimit, snapshot } from '../backend/transport';
 import type { Area, Project, Task } from '../types';
@@ -439,7 +441,8 @@ export const useStore = create<Store>((set, get) => {
             }
           } catch (error) {
             // A repeat rule Mindwtr's Local API can't step (e.g. weekly on chosen days): do it ourselves.
-            if (!needsHandCompletion(error)) throw error;
+            if (!(error instanceof ApiError && error.code === 'recurrence_requires_app')) throw error;
+            const { completeByHand } = await recurring();
             const hand = await completeByHand(mindwtr, await mindwtr.getTask(id));
             result = hand.done;
             const d = get().day;
@@ -611,6 +614,7 @@ export const useStore = create<Store>((set, get) => {
         await serial(async () => {
           const hand = get().day.handDone?.[id];
           if (hand) {
+            const { reopenByHand } = await recurring();
             applyVersioned(await reopenByHand(mindwtr, id, hand));
             const { [id]: _gone, ...others } = get().day.handDone ?? {};
             saveDay({ ...get().day, handDone: others });
