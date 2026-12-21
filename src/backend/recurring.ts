@@ -12,7 +12,7 @@
 // Undo reverses it: reopen, put the repeat back, delete the new occurrence.
 import { createNextRecurringTask } from '../../vendor/mindwtr-core/src/recurrence';
 import type { Task } from '../types';
-import { ApiError, newIdempotencyKey, type MindwtrClient, type VersionedTask } from './mindwtr';
+import { ApiError, type MindwtrClient, type VersionedTask } from './mindwtr';
 
 export const RECURRENCE_REQUIRES_APP = 'recurrence_requires_app';
 
@@ -54,13 +54,17 @@ export function rejectedField(error: unknown): string | null {
 
 type Client = Pick<MindwtrClient, 'createTask' | 'patchTask' | 'completeTask' | 'deleteTask' | 'reopenTask' | 'getTask'>;
 
-/** Creates the task, dropping fields the API refuses (it names them), one at a time. */
-async function createLenient(client: Client, title: string, props: Record<string, unknown>): Promise<VersionedTask> {
-  const key = newIdempotencyKey();
+/**
+ * Creates the task, dropping fields the API refuses (it names them), one at a time.
+ * The idempotency key comes from the task and its version, so a retry after a lost
+ * reply (same task, same version) gets the copy made the first time, not a second
+ * one; each body variant has its own key.
+ */
+async function createLenient(client: Client, title: string, props: Record<string, unknown>, keyBase: string): Promise<VersionedTask> {
   let rest = { ...props };
   for (let i = 0; ; i += 1) {
     try {
-      return await client.createTask(title, rest, key);
+      return await client.createTask(title, rest, `${keyBase}-${i}`);
     } catch (error) {
       const field = rejectedField(error);
       if (!field || !(field in rest) || field === 'recurrence' || i > 8) throw error;
@@ -73,15 +77,29 @@ async function createLenient(client: Client, title: string, props: Record<string
 export async function completeByHand(client: Client, current: VersionedTask, now = new Date()): Promise<{ done: VersionedTask; undo: HandCompletion }> {
   const task = current.task;
   const next = createNextRecurringTask(task, now.toISOString(), task.status);
-  const created = next ? await createLenient(client, next.title, nextOccurrenceProps(next)) : null;
-  let stripped: VersionedTask | null = null;
+  const keyBase = `intendwtr-next-${task.id}-${current.version.replace(/[^A-Za-z0-9]/g, '').slice(-24)}`;
+  const created = next ? await createLenient(client, next.title, nextOccurrenceProps(next), keyBase) : null;
+  const undo: HandCompletion = { nextId: created?.task.id ?? null, recurrence: task.recurrence };
+  let stripped = false;
   try {
-    stripped = await client.patchTask(task.id, { recurrence: null }, current.version);
-    const done = await client.completeTask(task.id, stripped.version);
-    return { done, undo: { nextId: created?.task.id ?? null, recurrence: task.recurrence } };
+    const plain = await client.patchTask(task.id, { recurrence: null }, current.version);
+    stripped = true;
+    const done = await client.completeTask(task.id, plain.version);
+    return { done, undo };
   } catch (error) {
-    if (stripped) await client.patchTask(task.id, { recurrence: task.recurrence }, stripped.version).catch(() => undefined);
-    if (created) await client.deleteTask(created.task.id).catch(() => undefined);
+    // Look before cleaning up: the step may have gone through with only the reply lost.
+    const fresh = await client.getTask(task.id).catch(() => null);
+    if (fresh?.task.status === 'done') return { done: fresh, undo };
+    const problems: string[] = [];
+    if (stripped && fresh && !fresh.task.recurrence) {
+      await client.patchTask(task.id, { recurrence: task.recurrence }, fresh.version).catch(() => problems.push('its repeat may be off'));
+    } else if (stripped && !fresh) {
+      problems.push('its repeat may be off');
+    }
+    if (created) await client.deleteTask(created.task.id).catch(() => problems.push('there may be an extra copy of the next one'));
+    if (problems.length && error instanceof Error) {
+      error.message += ` Check “${task.title}” in Mindwtr: ${problems.join(', and ')}.`;
+    }
     throw error;
   }
 }

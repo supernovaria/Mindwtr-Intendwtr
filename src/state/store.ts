@@ -242,7 +242,8 @@ export const useStore = create<Store>((set, get) => {
         } catch (error) {
           // A star Mindwtr won't take (focus limit) must not hold up the rest:
           // write the same change without the star, and just mention it.
-          const starOnly = target.focused.has(id);
+          // Only for a plain refusal (4xx, not a version clash): anything else stays a failure and is retried.
+          const starOnly = target.focused.has(id) && error instanceof ApiError && error.status >= 400 && error.status < 500 && !error.isConflict;
           const retried = starOnly
             ? await updateTask(mindwtr, id, (task) => {
                 const patch = patchFor(task, target, pickIds);
@@ -452,10 +453,13 @@ export const useStore = create<Store>((set, get) => {
         });
         await syncToMindwtr(false);
       } catch (error) {
-        // Undo locally so the task isn't lost from view.
+        // Undo locally so the task isn't lost from view, and put back the `today`
+        // tag taken off above, or the next poll would drop it from the pick.
         const d = get().day;
         saveDay({ ...d, done: d.done.filter((x) => x !== id) });
         addError(`Couldn't complete "${title}": ${message(error)}`);
+        await serial(() => updateTask(mindwtr, id, (task) => (isOpen(task) && !hasTodayTag(task) ? { tags: withTodayTag(task.tags, true) } : null)))
+          .then(applyVersioned, () => undefined);
       }
     },
 

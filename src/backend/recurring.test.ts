@@ -3,7 +3,7 @@ import { ApiError, type VersionedTask } from './mindwtr';
 import { completeByHand, needsHandCompletion, rejectedField, reopenByHand } from './recurring';
 import type { Task } from '../types';
 
-function fakeClient(initial: Task, opts: { refuseFields?: string[]; failComplete?: boolean } = {}) {
+function fakeClient(initial: Task, opts: { refuseFields?: string[]; failComplete?: boolean; loseCompleteReply?: boolean; failDelete?: boolean } = {}) {
   const store = new Map<string, Task>([[initial.id, initial]]);
   const log: string[] = [];
   let n = 0;
@@ -33,6 +33,7 @@ function fakeClient(initial: Task, opts: { refuseFields?: string[]; failComplete
       const t = { ...store.get(id)!, status: 'done' } as Task;
       store.set(id, t);
       log.push(`complete ${id}`);
+      if (opts.loseCompleteReply) throw new ApiError('Mindwtr: timeout', 504);
       return v(t);
     },
     async reopenTask(id: string) {
@@ -42,6 +43,7 @@ function fakeClient(initial: Task, opts: { refuseFields?: string[]; failComplete
       return v(t);
     },
     async deleteTask(id: string) {
+      if (opts.failDelete) throw new ApiError('Mindwtr: nope', 500);
       store.delete(id);
       log.push(`delete ${id}`);
     },
@@ -85,6 +87,18 @@ describe('completeByHand', () => {
     await expect(completeByHand(client, await client.getTask('opp38'), new Date('2026-12-21T10:00:00'))).rejects.toThrow('boom');
     expect(store.has('next')).toBe(false);
     expect(store.get('opp38')?.recurrence).toEqual(weeklyTuesday.recurrence);
+  });
+
+  it('a lost reply after a completion that went through counts as done', async () => {
+    const { client, store } = fakeClient(weeklyTuesday, { loseCompleteReply: true });
+    const { done } = await completeByHand(client, await client.getTask('opp38'), new Date('2026-12-21T10:00:00'));
+    expect(done.task.status).toBe('done');
+    expect(store.has('next')).toBe(true);
+  });
+
+  it('says so when cleaning up fails', async () => {
+    const { client } = fakeClient(weeklyTuesday, { failComplete: true, failDelete: true });
+    await expect(completeByHand(client, await client.getTask('opp38'), new Date('2026-12-21T10:00:00'))).rejects.toThrow(/Check “Opp 38” in Mindwtr: there may be an extra copy/);
   });
 
   it('undo reopens, restores the repeat and deletes the new occurrence', async () => {

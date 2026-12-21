@@ -150,11 +150,12 @@ export const mindwtr = {
     if (!body.project?.id) throw new ApiError('Mindwtr returned no project id.', 500);
     return body.project;
   },
-  /** Soft delete (Mindwtr can restore it). Used only to undo a project this app just created. */
+  /** Soft delete (Mindwtr can restore it). Used only to undo a repeat's next copy this app just created. */
   async deleteTask(id: string): Promise<void> {
     check(await request({ method: 'DELETE', path: `/tasks/${encodeURIComponent(id)}` }));
   },
 
+  /** Soft delete (Mindwtr can restore it). Used only to undo a project this app just created. */
   async deleteProject(id: string): Promise<void> {
     check(await request({ method: 'DELETE', path: `/projects/${encodeURIComponent(id)}` }));
   },
