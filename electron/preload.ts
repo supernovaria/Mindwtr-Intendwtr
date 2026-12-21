@@ -12,6 +12,7 @@ const bridge: IntendwtrBridge = {
   snapshot: () => ipcRenderer.invoke(IPC.snapshot),
   switchTo: (to) => ipcRenderer.invoke(IPC.switchTo, to),
   fitHeight: (height) => ipcRenderer.send(IPC.fitHeight, height),
+  compactTriage: (on) => ipcRenderer.send(IPC.compactTriage, on),
   dragWindow: (phase) => ipcRenderer.send(IPC.dragWindow, phase),
   placeStrip: (mode) => ipcRenderer.invoke(IPC.placeStrip, mode),
   showMenu: (entries) => ipcRenderer.invoke(IPC.showMenu, entries),

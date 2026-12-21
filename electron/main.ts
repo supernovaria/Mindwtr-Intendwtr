@@ -171,8 +171,31 @@ function loadState(): Partial<Record<WindowName, Bounds>> {
     return {};
   }
 }
+/** Triage's full size while it is shrunk to the calendar-only view (not saved meanwhile). */
+let triageFull: { bounds: Bounds; maximized: boolean } | null = null;
+const TRIAGE_MIN = { width: 900, height: 560 };
+const CALENDAR_VIEW_WIDTH = 440;
+
+function compactTriage(win: BrowserWindow, on: boolean) {
+  if (on && !triageFull) {
+    const maximized = win.isMaximized();
+    if (maximized) win.unmaximize();
+    const b = win.getBounds();
+    triageFull = { bounds: b, maximized };
+    win.setMinimumSize(340, 400);
+    win.setBounds({ x: b.x + b.width - CALENDAR_VIEW_WIDTH, y: b.y, width: CALENDAR_VIEW_WIDTH, height: b.height });
+  } else if (!on && triageFull) {
+    const full = triageFull;
+    triageFull = null;
+    win.setMinimumSize(TRIAGE_MIN.width, TRIAGE_MIN.height);
+    win.setBounds(full.bounds);
+    if (full.maximized) win.maximize();
+  }
+}
+
 function saveBounds(name: WindowName, win: BrowserWindow) {
   if (win.isMaximized() || win.isMinimized()) return;
+  if (name === 'triage' && triageFull) return; // the calendar-only size isn't its real size
   if (name === 'strip' && readMainSettings().stripMode === 'taskbar') {
     // Dragged along the taskbar or made wider: remember that, and stay on the taskbar.
     const b = win.getBounds();
@@ -214,8 +237,8 @@ function createWindows() {
   const triage = new BrowserWindow({
     width: 1200,
     height: 820,
-    minWidth: 900,
-    minHeight: 560,
+    minWidth: TRIAGE_MIN.width,
+    minHeight: TRIAGE_MIN.height,
     ...visibleBounds(state.triage),
     title: 'Intendwtr',
     icon: iconPath(),
@@ -394,6 +417,10 @@ function registerIpc(gcal: GoogleCalendar) {
       drag = null;
       saveBounds('strip', win);
     }
+  });
+  ipcMain.on(IPC.compactTriage, (event, on: unknown) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win && win === windows.triage) compactTriage(win, on === true);
   });
   ipcMain.on(IPC.fitHeight, (event, height: unknown) => {
     const win = BrowserWindow.fromWebContents(event.sender);

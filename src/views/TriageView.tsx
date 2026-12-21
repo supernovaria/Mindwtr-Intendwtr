@@ -22,6 +22,8 @@ import { formatTime, useCalendar } from '../calendar/events';
 import { moveFocus, numberKey, numberedBlocks } from '../calendar/blockKeys';
 import { useBlockTaskListWriter } from '../calendar/blockWriter';
 import { SettingsPanel } from '../components/SettingsPanel';
+import { ViewSwitch } from '../components/ViewSwitch';
+import { bridge } from '../backend/transport';
 import { LinkedText } from '../components/LinkedText';
 
 /** Drop target: the Today column's free space (adds a dragged task at the end). */
@@ -95,6 +97,10 @@ export function TriageView() {
   }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [calendarOnly, setCalendarOnly] = useState(false);
+  // Calendar view: the window shrinks to the calendar's width, and grows back after.
+  useEffect(() => {
+    bridge?.compactTriage(calendarOnly && calendarShown);
+  }, [calendarOnly, calendarShown]);
   const tasks = useStore((s) => s.tasks);
   const projects = useStore((s) => s.projects);
   const areas = useStore((s) => s.areas);
@@ -130,13 +136,18 @@ export function TriageView() {
 
   return (
     <div className="triage">
-      <header className="triage-header">
+      <header className={`triage-header${calendarOnly ? ' compact' : ''}`}>
+        <div className="header-left">
+          <ViewSwitch calendarOnly={calendarOnly && calendarShown} onCalendar={setCalendarOnly} />
+          {!(calendarOnly && calendarShown) && (
         <div>
           <h1>What do you want to do today?</h1>
           <p className="header-sub">
             <span className="muted">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
             <WeatherBadge />
           </p>
+        </div>
+          )}
         </div>
         <div className="header-actions">
           <button className="icon-button settings-toggle" title="Settings" aria-label="Settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>⚙</button>
@@ -197,7 +208,7 @@ export function TriageView() {
         <PickColumn />
         {calendarShown && (
           <section className="column calendar-column" aria-label="Today's calendar">
-            <CalendarPanel editable only={{ on: calendarOnly, toggle: () => setCalendarOnly(!calendarOnly) }} />
+            <CalendarPanel editable />
           </section>
         )}
       </div>

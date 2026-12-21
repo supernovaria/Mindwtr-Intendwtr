@@ -88,6 +88,8 @@ export interface IntendwtrBridge {
    * so Windows doesn't offer to snap or tile it at screen edges.
    */
   dragWindow: (phase: 'start' | 'move' | 'end') => void;
+  /** Triage: shrink to a narrow calendar-only window (right edge kept), or back to its full size. */
+  compactTriage: (on: boolean) => void;
   /** Strip: float, or sit as a bar on the taskbar. Returns where it is now. */
   placeStrip: (mode: StripMode) => Promise<StripPlacement>;
   /** Shows a native right-click menu at the mouse. Resolves with the chosen id, or null. */
@@ -125,6 +127,7 @@ export const IPC = {
   snapshot: 'mindwtr:snapshot',
   switchTo: 'window:switch-to',
   fitHeight: 'window:fit-height',
+  compactTriage: 'window:compact-triage',
   dragWindow: 'window:drag',
   placeStrip: 'window:place-strip',
   showMenu: 'window:show-menu',

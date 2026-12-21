@@ -55,12 +55,7 @@ export function useCalendarShown(): boolean {
 }
 
 /** Today's events. `editable`: work blocks can be renamed, moved and split. `compact`: now + next few. */
-export function CalendarPanel({ editable, compact, only }: {
-  editable?: boolean;
-  compact?: boolean;
-  /** Triage: show only the calendar, to review the rest of the day. */
-  only?: { on: boolean; toggle: () => void };
-}) {
+export function CalendarPanel({ editable, compact }: { editable?: boolean; compact?: boolean }) {
   const { events, error, provider, lastSynced, syncing, init } = useCalendar();
   useTick(60_000);
   const now = new Date();
@@ -97,17 +92,6 @@ export function CalendarPanel({ editable, compact, only }: {
         >
           <span className={syncing ? 'spin' : undefined}>↻</span>
         </button>
-        {only && (
-          <button
-            className="icon-button small"
-            title={only.on ? 'Back to the full triage view' : 'Show only the calendar, to review the rest of the day'}
-            aria-label={only.on ? 'Back to the full triage view' : 'Show only the calendar'}
-            aria-pressed={only.on}
-            onClick={only.toggle}
-          >
-            {only.on ? '⤡' : '⤢'}
-          </button>
-        )}
       </div>
       {error && <p className="error-text">{error}</p>}
       {events.filter((e) => e.allDay).map((e) => (
