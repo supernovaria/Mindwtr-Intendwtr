@@ -22,7 +22,7 @@ export function UndoKeys() {
       e.preventDefault();
       void undoLast().then(
         (label) => {
-          if (!label) show('Nothing to undo');
+          if (label === null) show('Nothing to undo');
         },
         (error: unknown) => useStore.getState().reportError(`Couldn't undo: ${error instanceof Error ? error.message : String(error)}`),
       );

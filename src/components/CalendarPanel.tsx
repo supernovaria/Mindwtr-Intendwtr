@@ -263,7 +263,9 @@ function BlockTask({ id, title, done }: { id: string; title: string; done: boole
         aria-label={done ? `Not done: ${title}` : `Done: ${title}`}
         title={done ? 'Not done after all? Uncheck it' : 'Mark done'}
         disabled={!online}
+        // Not a drag handle: the row's drag listeners mustn't see clicks or Space/Enter here.
         onPointerDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
         onClick={() => void toggle()}
       >
         {done && (

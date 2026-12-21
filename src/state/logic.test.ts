@@ -145,3 +145,16 @@ describe('insertIntoPick', () => {
     expect(insertIntoPick(['a', 'b', 'c'], ['a'], 'n', 3)).toEqual(['a', 'b', 'c', 'n']);
   });
 });
+
+describe('undo helpers', () => {
+  it('restoreOrder puts shared ids back in the old order and keeps newer ones in place', async () => {
+    const { restoreOrder } = await import('./logic');
+    expect(restoreOrder(['b', 'x', 'a', 'c'], ['a', 'b', 'c'])).toEqual(['a', 'x', 'b', 'c']);
+  });
+  it('reinsert puts an id back before the next old neighbour still there', async () => {
+    const { reinsert } = await import('./logic');
+    expect(reinsert(['a', 'x', 'c'], 'b', ['a', 'b', 'c'])).toEqual(['a', 'x', 'b', 'c']);
+    expect(reinsert(['a'], 'b', ['a', 'b'])).toEqual(['a', 'b']);
+    expect(reinsert(['a', 'b'], 'b', ['b', 'a'])).toEqual(['a', 'b']);
+  });
+});

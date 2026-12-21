@@ -5,7 +5,7 @@
 // blocks (move, rename, split). Edits to a repeating event touch only that
 // occurrence: Google gives each occurrence its own id, which is what we edit.
 import { create } from 'zustand';
-import { recordUndo } from '../state/undo';
+import { undoRecorder } from '../state/undo';
 import { useSettings } from '../state/settings';
 
 export interface CalEvent {
@@ -261,10 +261,11 @@ export const useCalendar = create<CalendarState>((set, get) => ({
     }
   },
   async update(id, change) {
+    const record = undoRecorder();
     const before = get().events.find((e) => e.id === id);
     try {
       await get().provider?.update(id, change);
-      if (before) recordUndo(`Changed “${before.title}”`, () => get().update(id, { title: before.title, start: before.start, end: before.end }));
+      if (before) record(`Changed “${before.title}”`, () => get().update(id, { title: before.title, start: before.start, end: before.end }));
       await get().load();
       announce();
     } catch (error) {
