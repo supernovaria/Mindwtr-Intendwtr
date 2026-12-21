@@ -4,6 +4,7 @@ import { CALENDAR_CHANGED_KEY, formatTime, nowAndNext, useCalendar, type CalEven
 import { EditableTitle } from './EditableTitle';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { useStore } from '../state/store';
+import { okToMarkDone } from './confirmDone';
 
 function toTimeInput(d: Date): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -106,7 +107,15 @@ export function CalendarPanel({ editable, compact }: { editable?: boolean; compa
         return (
           <Fragment key={e.id}>
             {e === gapBefore && <NowGap next={e} now={now} />}
-            <EventRow event={e} num={num} editable={Boolean(editable && e.editable)} past={e.end <= now} now={e.start <= now && e.end > now} />
+            <EventRow
+              event={e}
+              num={num}
+              editable={Boolean(editable && e.editable)}
+              // Work blocks take tasks; once over, any event does, to log what you actually did then.
+              holds={Boolean(editable && (e.editable || e.end <= now))}
+              past={e.end <= now}
+              now={e.start <= now && e.end > now}
+            />
           </Fragment>
         );
       })}
@@ -114,7 +123,7 @@ export function CalendarPanel({ editable, compact }: { editable?: boolean; compa
   );
 }
 
-function EventRow({ event, editable, past, now, num }: { event: CalEvent; editable: boolean; past: boolean; now: boolean; num?: number }) {
+function EventRow({ event, editable, holds, past, now, num }: { event: CalEvent; editable: boolean; holds: boolean; past: boolean; now: boolean; num?: number }) {
   const [picking, setPicking] = useState(false);
   const mainRef = useRef<HTMLDivElement>(null);
   const closePicker = (refocus: boolean) => {
@@ -138,7 +147,7 @@ function EventRow({ event, editable, past, now, num }: { event: CalEvent; editab
     setEditing(true);
   };
 
-  const { setNodeRef, isOver } = useDroppable({ id: `block:${event.id}`, disabled: !editable || past });
+  const { setNodeRef, isOver } = useDroppable({ id: `block:${event.id}`, disabled: !holds });
   return (
     <div ref={setNodeRef} className={`cal-event${past ? ' past' : ''}${now ? ' now' : ''}${editable ? ' editable' : ''}${isOver ? ' drop-over' : ''}`}>
       <span className="cal-bar" style={{ background: event.color ?? 'var(--primary)' }} />
@@ -173,13 +182,20 @@ function EventRow({ event, editable, past, now, num }: { event: CalEvent; editab
             ) : (
               <span className="cal-time">{formatTime(event.start)} – {formatTime(event.end)}</span>
             )}
-            {num && !picking && (
-              <button className="icon-button small block-add" title="Add tasks to this block (Enter)" aria-label="Add tasks to this block" onClick={() => setPicking(true)}>+</button>
+            {holds && !picking && (
+              <button
+                className="icon-button small block-add"
+                title={past ? 'Log what you did in this time' : 'Add tasks to this block (Enter)'}
+                aria-label={past ? 'Log tasks done in this time' : 'Add tasks to this block'}
+                onClick={() => setPicking(true)}
+              >
+                +
+              </button>
             )}
           </span>
           <EditableTitle className="cal-title" value={event.title} disabled={!editable} onSave={(next) => void update(event.id, { title: next })} />
-          {editable && <BlockTasks eventId={event.id} />}
-          {picking && <BlockPicker eventId={event.id} title={`${formatTime(event.start)} ${event.title}`} onClose={closePicker} />}
+          {holds && <BlockTasks eventId={event.id} />}
+          {picking && <BlockPicker eventId={event.id} past={past} title={`${formatTime(event.start)} ${event.title}`} onClose={closePicker} />}
         </div>
       ) : (
         <div className="cal-edit">
@@ -228,11 +244,35 @@ function BlockTasks({ eventId }: { eventId: string }) {
 }
 
 function BlockTask({ id, title, done }: { id: string; title: string; done: boolean }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `chip:${id}`, disabled: done });
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `chip:${id}` });
+  const complete = useStore((s) => s.complete);
+  const reopen = useStore((s) => s.reopen);
+  const online = useStore((s) => s.connection === 'online');
+  const toggle = async () => {
+    if (done) return void reopen(id);
+    const task = useStore.getState().tasks.find((t) => t.id === id);
+    if (task && !(await okToMarkDone(task))) return;
+    void complete(id);
+  };
   return (
-    <li ref={setNodeRef} className={`block-task${done ? ' done' : ''}${isDragging ? ' dragging' : ''}`} title={done ? undefined : 'Drag out to take it out of this block'} {...attributes} {...listeners}>
-      {done ? '✓ ' : ''}
-      {title}
+    <li ref={setNodeRef} className={`block-task${done ? ' done' : ''}${isDragging ? ' dragging' : ''}`} title="Drag to another block, or out to take it out" {...attributes} {...listeners}>
+      <button
+        className={`block-check${done ? ' on' : ''}`}
+        role="checkbox"
+        aria-checked={done}
+        aria-label={done ? `Not done: ${title}` : `Done: ${title}`}
+        title={done ? 'Not done after all? Uncheck it' : 'Mark done'}
+        disabled={!online}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() => void toggle()}
+      >
+        {done && (
+          <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden>
+            <path d="M2.5 6.2 5 8.6 9.5 3.6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        )}
+      </button>
+      <span className="block-task-title">{title}</span>
     </li>
   );
 }
@@ -242,7 +282,7 @@ function BlockTask({ id, title, done }: { id: string; title: string; done: boole
  * to filter, Enter adds the highlighted one and stays open for the next.
  * Enter with no match adds the text as a new task. Esc closes.
  */
-function BlockPicker({ eventId, title, onClose }: { eventId: string; title: string; onClose: (refocus: boolean) => void }) {
+function BlockPicker({ eventId, title, past, onClose }: { eventId: string; title: string; past: boolean; onClose: (refocus: boolean) => void }) {
   const day = useStore((s) => s.day);
   const tasks = useStore((s) => s.tasks);
   const assignBlock = useStore((s) => s.assignBlock);
@@ -257,11 +297,13 @@ function BlockPicker({ eventId, title, onClose }: { eventId: string; title: stri
   const options = useMemo(() => {
     const done = new Set(day.done);
     const byId = new Map(tasks.map((t) => [t.id, t]));
+    // A past event also offers what's already done: logging what happened then.
+    const title = (id: string) => byId.get(id)?.title ?? (done.has(id) ? day.doneTitles?.[id] : undefined);
     return day.pick
-      .filter((id) => !done.has(id) && !day.blocks?.[id] && byId.has(id))
-      .map((id) => ({ id, title: byId.get(id)!.title }))
+      .filter((id) => (past || !done.has(id)) && !day.blocks?.[id] && title(id))
+      .map((id) => ({ id, title: title(id)!, done: done.has(id) }))
       .filter((o) => !q || o.title.toLowerCase().includes(q));
-  }, [day, tasks, q]);
+  }, [day, tasks, q, past]);
   const current = Math.min(selected, Math.max(options.length - 1, 0));
 
   const addNew = async () => {
@@ -332,13 +374,14 @@ function BlockPicker({ eventId, title, onClose }: { eventId: string; title: stri
                 inputRef.current?.focus();
               }}
             >
+              {o.done ? '✓ ' : ''}
               {o.title}
             </button>
           </li>
         ))}
       </ul>
       {!options.length && q && online && <p className="muted small">Enter adds “{query.trim()}” as a new task in this block.</p>}
-      {!options.length && !q && <p className="muted small">Every task in Today is in a block. Type to add a new one.</p>}
+      {!options.length && !q && <p className="muted small">Every task in Today is in a block{past ? ' or event' : ''}. Type to add a new one.</p>}
       {error && <p className="error-text small">{error}</p>}
       <span className="muted small">↑↓ to move · Enter to add · Esc to close</span>
     </div>

@@ -25,6 +25,7 @@ import { SettingsPanel } from '../components/SettingsPanel';
 import { ViewSwitch } from '../components/ViewSwitch';
 import { bridge } from '../backend/transport';
 import { LinkedText } from '../components/LinkedText';
+import { withoutRecording } from '../state/undo';
 
 /** Drop target: the Today column's free space (adds a dragged task at the end). */
 const PICK_END = 'pick-end';
@@ -61,11 +62,20 @@ export function TriageView() {
       if (!overId) return;
       if (overId.startsWith('block:')) return useStore.getState().planInBlock(candidate, overId.slice(6));
       const s = useStore.getState();
-      if (!s.day.pick.includes(candidate)) s.togglePick(candidate);
-      if (overId === PICK_END) return;
-      const rest = useStore.getState().day.pick.filter((x) => x !== candidate);
+      if (overId === PICK_END) {
+        if (!s.day.pick.includes(candidate)) s.togglePick(candidate);
+        return;
+      }
+      // Into Today at a place: one change for undo, not "picked" and then "moved".
+      const rest = s.day.pick.filter((x) => x !== candidate);
       const at = rest.indexOf(overId);
-      if (at >= 0) void reorderPick([...rest.slice(0, at), candidate, ...rest.slice(at)]);
+      if (at < 0) return;
+      if (!s.day.pick.includes(candidate)) {
+        s.togglePick(candidate);
+        void withoutRecording(() => reorderPick([...rest.slice(0, at), candidate, ...rest.slice(at)]));
+      } else {
+        void reorderPick([...rest.slice(0, at), candidate, ...rest.slice(at)]);
+      }
       return;
     }
     const fromBlock = activeId.startsWith('chip:');

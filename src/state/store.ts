@@ -14,6 +14,7 @@ import { focusTaskLimit, snapshot } from '../backend/transport';
 import type { Area, Project, Task } from '../types';
 import { activePick, daysBetween, hasTodayTag, insertIntoPick, isoDate, isOpen, mayReconcile, mergeSubset, planningDay, plannedWrites, patchFor, reconcilePick, rollSkips, skipCurrent, syncTarget, TODAY_TAG, withTodayTag } from './logic';
 import { layoutNow } from '../backend/windows';
+import { recordUndo, withoutRecording } from './undo';
 
 const POLL_MS = 4000;
 const DAY_KEY = 'intendwtr.day';
@@ -170,6 +171,14 @@ export const useStore = create<Store>((set, get) => {
   const saveDay = (day: DayState) => {
     localStorage.setItem(DAY_KEY, JSON.stringify(day));
     set({ day });
+  };
+  const titleOf = (id: string) => get().tasks.find((t) => t.id === id)?.title ?? get().day.doneTitles?.[id] ?? 'task';
+  /** Undo: puts today's list back as it was, and tells Mindwtr (tags of tasks now out of it come off). */
+  const restorePick = async (prev: string[]) => {
+    const { day } = get();
+    const removed = day.pick.filter((x) => !prev.includes(x));
+    saveDay({ ...day, pick: prev });
+    if (day.started) await syncToMindwtr(false, removed);
   };
   const addError = (text: string) => {
     const errors = get().errors;
@@ -393,6 +402,7 @@ export const useStore = create<Store>((set, get) => {
     togglePick(id) {
       const { day } = get();
       const removing = day.pick.includes(id);
+      recordUndo(`${removing ? 'Took out of' : 'Picked for'} today: “${titleOf(id)}”`, () => restorePick(day.pick));
       saveDay({ ...day, pick: removing ? day.pick.filter((x) => x !== id) : [...day.pick, id] });
       // (syncToMindwtr marks the day unsynced until the write gets through)
       if (day.started) void syncToMindwtr(false, removing ? [id] : []);
@@ -449,6 +459,7 @@ export const useStore = create<Store>((set, get) => {
           }
           applyVersioned(result);
         });
+        recordUndo(`Done: “${title}”`, () => get().reopen(id));
         await syncToMindwtr(false);
       } catch (error) {
         // Undo locally so the task isn't lost from view, and put back the `today`
@@ -467,6 +478,7 @@ export const useStore = create<Store>((set, get) => {
       const visible = within ?? active;
       if (visible.length < 2 || visible[0] !== id) return;
       const next = skipCurrent(visible, day.skipped ?? []);
+      recordUndo(`Skipped “${titleOf(id)}”`, () => restorePick(day.pick));
       const doneSet = new Set(day.done);
       const reordered = mergeSubset(active, next.active);
       saveDay({ ...day, pick: [...reordered, ...day.pick.filter((x) => doneSet.has(x))], skipped: next.skipped });
@@ -474,12 +486,15 @@ export const useStore = create<Store>((set, get) => {
     },
 
     async reorder(pick) {
+      const before = get().day.pick;
+      if (before.join() !== pick.join()) recordUndo('Changed the order', () => restorePick(before));
       saveDay({ ...get().day, pick });
       if (get().day.started) await syncToMindwtr(false);
     },
 
     async removeFromPick(id) {
       const { day } = get();
+      recordUndo(`Took out of today: “${titleOf(id)}”`, () => restorePick(day.pick));
       saveDay({ ...day, pick: day.pick.filter((x) => x !== id) });
       if (day.started) await syncToMindwtr(false, [id]);
     },
@@ -521,6 +536,13 @@ export const useStore = create<Store>((set, get) => {
       applyVersioned(created);
       const { day } = get();
       saveDay({ ...day, pick: insertIntoPick(day.pick, day.done, created.task.id, position) });
+      recordUndo(`Added “${created.task.title}”`, async () => {
+        // Mindwtr keeps deleted tasks in its trash, so this can be restored there.
+        const d = get().day;
+        saveDay({ ...d, pick: d.pick.filter((x) => x !== created.task.id) });
+        await serial(() => mindwtr.deleteTask(created.task.id));
+        set({ tasks: get().tasks.filter((t) => t.id !== created.task.id) });
+      });
       if (get().day.started) await syncToMindwtr(false);
       return created.task;
     },
@@ -543,6 +565,7 @@ export const useStore = create<Store>((set, get) => {
           ),
         );
         applyVersioned(result);
+        recordUndo(`Ticked a step of “${titleOf(taskId)}”`, () => get().toggleChecklistItem(taskId, itemId));
       } catch (error) {
         addError(message(error));
       }
@@ -571,6 +594,13 @@ export const useStore = create<Store>((set, get) => {
           ),
         );
         applyVersioned(result);
+        const ids = new Set(added.map((a) => a.id));
+        recordUndo(`Added steps to “${titleOf(id)}”`, async () => {
+          applyVersioned(await serial(() => updateTask(mindwtr, id, (task) => {
+            const list = task.checklist ?? [];
+            return list.some((item) => ids.has(item.id)) ? { checklist: list.filter((item) => !ids.has(item.id)) } : null;
+          })));
+        });
       } catch (error) {
         addError(message(error));
       }
@@ -578,13 +608,24 @@ export const useStore = create<Store>((set, get) => {
 
     assignBlock(taskId, eventId) {
       const { day } = get();
+      const before = day.blocks?.[taskId] ?? null;
+      if (before === eventId) return;
+      recordUndo(eventId ? `Planned “${titleOf(taskId)}” in a block` : `Took “${titleOf(taskId)}” out of its block`, () => get().assignBlock(taskId, before));
       const { [taskId]: _old, ...rest } = day.blocks ?? {};
       saveDay({ ...day, blocks: eventId ? { ...rest, [taskId]: eventId } : rest });
     },
 
     planInBlock(taskId, eventId) {
-      if (!get().day.pick.includes(taskId)) get().togglePick(taskId);
-      get().assignBlock(taskId, eventId);
+      const { day } = get();
+      const blockBefore = day.blocks?.[taskId] ?? null;
+      void withoutRecording(() => {
+        if (!get().day.pick.includes(taskId)) get().togglePick(taskId);
+        get().assignBlock(taskId, eventId);
+      });
+      recordUndo(`Planned “${titleOf(taskId)}” in a block`, async () => {
+        get().assignBlock(taskId, blockBefore);
+        await restorePick(day.pick);
+      });
     },
 
     knowFirstStep(id) {
@@ -601,6 +642,7 @@ export const useStore = create<Store>((set, get) => {
       try {
         const result = await serial(() => updateTask(mindwtr, id, (task) => (task.title === next ? null : { title: next }), base));
         applyVersioned(result);
+        if (before !== undefined) recordUndo(`Renamed “${before}”`, () => get().renameTask(id, before));
       } catch (error) {
         addError(message(error));
         set({ tasks: get().tasks.map((t) => (t.id === id && before !== undefined ? { ...t, title: before } : t)) });
@@ -634,6 +676,7 @@ export const useStore = create<Store>((set, get) => {
           }
           applyVersioned(current);
         });
+        recordUndo(`Unchecked “${titleOf(id)}”`, () => get().complete(id));
         await syncToMindwtr(false); // today tag and star back
       } catch (error) {
         const d = get().day;
@@ -645,6 +688,8 @@ export const useStore = create<Store>((set, get) => {
     },
 
     async moveToSomeday(id) {
+      const prior = get().tasks.find((t) => t.id === id);
+      const pickBefore = get().day.pick;
       try {
         const result = await serial(() =>
           updateTask(
@@ -659,6 +704,12 @@ export const useStore = create<Store>((set, get) => {
         saveSkips(rest);
         const { day } = get();
         if (day.pick.includes(id)) saveDay({ ...day, pick: day.pick.filter((x) => x !== id) });
+        if (prior) {
+          recordUndo(`Moved “${prior.title}” to Someday`, async () => {
+            applyVersioned(await serial(() => updateTask(mindwtr, id, () => ({ status: prior.status, tags: prior.tags ?? [], isFocusedToday: Boolean(prior.isFocusedToday) }))));
+            await restorePick(pickBefore);
+          });
+        }
       } catch (error) {
         addError(message(error));
       }

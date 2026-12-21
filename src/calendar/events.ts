@@ -5,6 +5,8 @@
 // blocks (move, rename, split). Edits to a repeating event touch only that
 // occurrence: Google gives each occurrence its own id, which is what we edit.
 import { create } from 'zustand';
+import { recordUndo } from '../state/undo';
+import { useSettings } from '../state/settings';
 
 export interface CalEvent {
   id: string;
@@ -259,8 +261,10 @@ export const useCalendar = create<CalendarState>((set, get) => ({
     }
   },
   async update(id, change) {
+    const before = get().events.find((e) => e.id === id);
     try {
       await get().provider?.update(id, change);
+      if (before) recordUndo(`Changed “${before.title}”`, () => get().update(id, { title: before.title, start: before.start, end: before.end }));
       await get().load();
       announce();
     } catch (error) {
@@ -278,8 +282,10 @@ export const useCalendar = create<CalendarState>((set, get) => ({
   },
 }));
 
+/** A clock time, in the format chosen in Settings (24-hour or AM/PM). */
 export function formatTime(d: Date): string {
-  return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  const twelve = useSettings.getState().clock === '12h';
+  return d.toLocaleTimeString(undefined, { hour: twelve ? 'numeric' : '2-digit', minute: '2-digit', hour12: twelve });
 }
 
 /** The event running now, and the ones still to come today. */

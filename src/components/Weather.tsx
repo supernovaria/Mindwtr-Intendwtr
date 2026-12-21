@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import type React from 'react';
 import { useSettings, type Place } from '../state/settings';
+import { formatTime } from '../calendar/events';
 import { describe, iconFor, searchPlaces, useWeather, type WeatherIcon } from '../weather';
 
 const deg = (n: number) => `${Math.round(n)}°`;
@@ -54,7 +55,7 @@ export function WeatherBadge() {
             <span>Today {deg(w.min)} to {deg(w.max)}, feels like {deg(w.feelsLikeMin)} to {deg(w.feelsLikeMax)}</span>
             {w.precipitationChance !== null && <span>Chance of rain or snow: {w.precipitationChance}%</span>}
             <span>Wind {Math.round(w.windKmh)} km/h · humidity {w.humidity}%</span>
-            <span className="muted">Updated {w.fetchedAt.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })} · Open-Meteo</span>
+            <span className="muted">Updated {formatTime(w.fetchedAt)} · Open-Meteo</span>
           </>
         ) : (
           error && <span>{error}</span>

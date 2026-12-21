@@ -1,6 +1,7 @@
 // Glue between the UI and the capture parser (src/parser): safe parsing and
 // the preview chips shown under the input.
 import type { Area, Attachment, Project } from '../vendor/mindwtr-core/src/types';
+import { formatTime } from './calendar/events';
 import {
   parseBulk,
   parseCapture,
@@ -64,7 +65,7 @@ export function formatWhen(value: unknown): string {
     ...(sameYear ? {} : { year: 'numeric' }),
   });
   if (dateOnly || /T00:00(:00(\.000)?)?$/.test(value)) return day;
-  return `${day}, ${date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+  return `${day}, ${formatTime(date)}`;
 }
 
 function formatMinutes(value: unknown): string {

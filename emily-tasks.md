@@ -20,6 +20,11 @@ Desktop doesn't need this, because it reads the file from your local Dropbox fol
 ## Try by hand
 New since the last version. Restart Intendwtr first.
 
+- [ ] **Tick off in the calendar:** each task in a block has a small box. Click it: done (it asks first if steps are open). Click again: open again.
+- [ ] **Ctrl+Z:** pick a task, tick one off, move one into a block, then press Ctrl+Z (not in a text field) a few times: each change comes back, newest first, with a short "Undone: …" note at the bottom. Undoing an added task deletes it in Mindwtr (it's in Mindwtr's trash). Splitting a block can't be undone yet.
+- [ ] **Log the past:** hover an event that's over (a meeting too) and click +: pick what you did then, done tasks included. Or drag a task from a block onto it.
+- [ ] **AM/PM:** ⚙ → Times → AM/PM: every time in the app switches.
+
 - [ ] **Drag from the left column:** drag a task from the left column onto a work block: it's picked for today and planned in that block. Drag one onto a task in the Today column: it lands there. A plain click still picks it.
 - [ ] **Views:** four icons next to ⚙ (triage) or in the strip's title bar: main view, calendar view, sidebar view, taskbar view. From each view, each other one is one click away; the current one is highlighted. Calendar view shrinks the window to just the calendar; main view brings it back to its old size.
 - [ ] **Now between events:** when no event is running, a thin blue line with a dot sits above the next event in the calendar. Hover it: how long until it starts.

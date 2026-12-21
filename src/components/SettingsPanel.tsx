@@ -11,6 +11,7 @@ import { useCalendar } from '../calendar/events';
 export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const showNext = useSettings((s) => s.showNext);
   const stripMode = useSettings((s) => s.stripMode);
+  const clock = useSettings((s) => s.clock);
   const triageOpen = useSettings((s) => s.triageOpen);
   const writeBlockTasks = useSettings((s) => s.writeBlockTasks);
   const calendarConnected = useCalendar((s) => s.provider !== null);
@@ -53,6 +54,17 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           </label>
           <label>
             <input type="radio" name="strip-mode" checked={stripMode === 'taskbar'} onChange={() => update({ stripMode: 'taskbar' })} /> Bar on the taskbar
+          </label>
+        </span>
+      </div>
+      <div className="settings-row stacked">
+        <span>Times</span>
+        <span className="settings-choice">
+          <label>
+            <input type="radio" name="clock" checked={clock === '24h'} onChange={() => update({ clock: '24h' })} /> 24-hour (14:30)
+          </label>
+          <label>
+            <input type="radio" name="clock" checked={clock === '12h'} onChange={() => update({ clock: '12h' })} /> AM/PM (2:30 PM)
           </label>
         </span>
       </div>
