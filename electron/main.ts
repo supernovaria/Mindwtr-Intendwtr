@@ -597,14 +597,15 @@ function registerIpc(gcal: GoogleCalendar) {
 function restartOnXwayland(): boolean {
   const wayland = process.env.XDG_SESSION_TYPE === 'wayland' || Boolean(process.env.WAYLAND_DISPLAY);
   if (!isLinux || !wayland || !process.env.DISPLAY || process.argv.some((a) => a.startsWith('--ozone-platform='))) return false;
-  const args = [...process.argv.slice(1), '--ozone-platform=x11'];
-  if (process.env.APPIMAGE) {
-    // app.relaunch can't be used here: an AppImage's files are unmounted as it
-    // exits. So bash (which every AppImage's launcher needs anyway) lets go of
-    // the open files it inherits, waits for this process, and starts the file again.
-    const script = 'for f in /proc/$$/fd/*; do n=${f##*/}; [ "$n" -gt 2 ] && eval "exec $n>&-"; done; while kill -0 "$0" 2>/dev/null; do sleep 0.05; done; exec "$@"';
-    spawn('bash', ['-c', script, String(process.pid), process.env.APPIMAGE, ...args], { detached: true, stdio: 'inherit' }).unref();
-  } else app.relaunch({ args });
+  // Not app.relaunch: it doesn't start again this early, and an AppImage's files
+  // are unmounted as it exits. Instead bash lets go of the open files it
+  // inherits, waits until this process is gone, and starts the app again.
+  const script = 'for f in /proc/$$/fd/*; do n=${f##*/}; [ "$n" -gt 2 ] && eval "exec $n>&-"; done; while kill -0 "$0" 2>/dev/null; do sleep 0.05; done; exec "$@"';
+  const again = [process.env.APPIMAGE ?? process.execPath, ...process.argv.slice(1), '--ozone-platform=x11'];
+  const child = spawn('bash', ['-c', script, String(process.pid), ...again], { detached: true, stdio: 'inherit' });
+  child.on('error', () => undefined);
+  if (child.pid === undefined) return false; // no bash: carry on as a Wayland window
+  child.unref();
   return true;
 }
 

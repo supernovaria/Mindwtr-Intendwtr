@@ -66,17 +66,6 @@ jobs:
             grep -q '^all good' "screenshots/linux-wayland-$1/smoke.log"
           done
 
-      - name: TEMPORARY probe
-        if: runner.os == 'Linux' && !cancelled()
-        run: |
-          mkdir /tmp/probe && cat > /tmp/probe/main.cjs <<'X'
-          const { app, BrowserWindow } = require('electron');
-          app.commandLine.appendSwitch('ozone-platform', 'x11');
-          app.whenReady().then(() => { new BrowserWindow({ title: 'probe', alwaysOnTop: true, x: 50, y: 60 }); setTimeout(() => { console.log('PROBE bounds', JSON.stringify(BrowserWindow.getAllWindows()[0].getBounds())); console.log('PROBE x11 clients', require('child_process').execSync('xprop -root _NET_CLIENT_LIST').toString()); app.exit(); }, 3000); });
-          X
-          export XDG_RUNTIME_DIR="$(mktemp -d)" XDG_SESSION_TYPE=wayland
-          dbus-run-session -- mutter --headless --virtual-monitor 1440x900 --wayland -- npx electron --no-sandbox /tmp/probe/main.cjs 2>&1 | grep PROBE
-
       - name: Install from the disk image and start it (macOS, Apple silicon)
         if: runner.os == 'macOS'
         run: |
