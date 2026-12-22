@@ -15,7 +15,7 @@ import type { Area, Project, Task } from '../types';
 import { activePick, reinsert, restoreOrder, hasTodayTag, insertIntoPick, isoDate, isOpen, mayReconcile, mergeSubset, planningDay, plannedWrites, patchFor, reconcilePick, rollSkips, SKIP_PROMPT_THRESHOLD, skipCurrent, syncTarget, TODAY_TAG, withTodayTag } from './logic';
 import { layoutNow } from '../backend/windows';
 import { recordUndo, undoRecorder, withoutRecording } from './undo';
-import { useReviews } from './review';
+import { useReviews, type StepTaken } from './review';
 
 const POLL_MS = 4000;
 const DAY_KEY = 'intendwtr.day';
@@ -48,13 +48,18 @@ export interface DayState {
   /** Tasks taken out of the pick whose `today` tag still has to be removed in Mindwtr. */
   removedPending?: string[];
   /** First steps taken on ick tasks today: shown in the review, and not a miss. */
-  steps?: Record<string, { title: string; step: string }>;
+  steps?: Record<string, { title: string; steps: string[] }>;
   /** The day was closed in the review, and then picked up again. */
   resumed?: boolean;
   /** The line from the last review was read and put away. */
   lineSeen?: boolean;
   /** Repeating tasks completed by hand (see backend/recurring.ts): what Undo needs. */
   handDone?: Record<string, HandCompletion>;
+}
+
+/** First steps taken that day, one entry each. */
+export function stepsOf(day: DayState): StepTaken[] {
+  return Object.entries(day.steps ?? {}).flatMap(([id, s]) => s.steps.map((step) => ({ id, title: s.title, step })));
 }
 
 export interface AppError {
@@ -277,7 +282,7 @@ export const useStore = create<Store>((set, get) => {
     const open = new Set(tasks.filter(isOpen).map((t) => t.id));
     saveSkips(rollSkips(get().skips, day.pick, day.done, open, Object.keys(day.steps ?? {})));
     const named = (ids: string[]) => ids.map((id) => ({ id, title: titleOf(id) }));
-    const steps = Object.entries(day.steps ?? {}).map(([id, s]) => ({ id, ...s }));
+    const steps = stepsOf(day);
     if (day.pick.length || steps.length) {
       useReviews.getState().keepDay({
         date: day.date,
@@ -517,6 +522,7 @@ export const useStore = create<Store>((set, get) => {
       });
       const { [id]: _cleared, ...rest } = get().skips;
       saveSkips(rest);
+      let untagged = false;
       try {
         await serial(async () => {
           let current = known(id) ?? (await mindwtr.getTask(id));
@@ -524,6 +530,7 @@ export const useStore = create<Store>((set, get) => {
           // `today` off first, so tomorrow's copy doesn't land back in today's pick.
           if (current.task.recurrence && hasTodayTag(current.task)) {
             current = await updateTask(mindwtr, id, (task) => (hasTodayTag(task) ? { tags: withTodayTag(task.tags, false) } : null), current);
+            untagged = true;
           }
           let result: VersionedTask;
           try {
@@ -555,7 +562,7 @@ export const useStore = create<Store>((set, get) => {
         const d = get().day;
         saveDay({ ...d, done: d.done.filter((x) => x !== id) });
         addError(`Couldn't complete "${title}": ${message(error)}`);
-        await serial(() => updateTask(mindwtr, id, (task) => (isOpen(task) && !hasTodayTag(task) ? { tags: withTodayTag(task.tags, true) } : null)))
+        if (untagged) await serial(() => updateTask(mindwtr, id, (task) => (isOpen(task) && !hasTodayTag(task) ? { tags: withTodayTag(task.tags, true) } : null)))
           .then(applyVersioned, () => undefined);
       }
     },
@@ -687,7 +694,7 @@ export const useStore = create<Store>((set, get) => {
     },
     tookStep(id, step) {
       const { day } = get();
-      saveDay({ ...day, steps: { ...(day.steps ?? {}), [id]: { title: titleOf(id), step } } });
+      saveDay({ ...day, steps: { ...(day.steps ?? {}), [id]: { title: titleOf(id), steps: [...(day.steps?.[id]?.steps ?? []), step] } } });
       get().clearMisses(id);
     },
     patchDay(patch) {

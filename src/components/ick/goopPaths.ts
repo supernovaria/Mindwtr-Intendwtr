@@ -148,15 +148,16 @@ const OVERFLOW: [number, number, number, number, number, number][] = [
 
 /** Goop over a button's top right corner. `droop`: 0 at rest, 1 on hover. `over`: 0 to 1 swallows the button. */
 export function buttonGoop(id: string, w: number, h: number, droop: number, over: number): string {
+  const small = clamp(w / 300, 0.5, 1); // narrow buttons get finer drips
   const x0 = lerp(w * 0.6, -3, over);
-  const thick = lerp(lerp(6, 11, droop), h + 10, over);
+  const thick = lerp(lerp(6, 11, droop) * small, h + 10, over);
   const top = (x: number) =>
-    over ? thick + 1.2 * Math.sin(x / 13) : lerp(0.5, thick, smooth(clamp((x - x0 - 6) / 64))) + 1.1 * Math.sin(x / 13) * clamp((x - x0) / 60);
+    over ? thick + 1.2 * Math.sin(x / 13) : lerp(0.5, thick, smooth(clamp((x - x0 - 6) / (64 * small)))) + 1.1 * Math.sin(x / 13) * clamp((x - x0) / 60);
   const drips = (over ? [...OVERFLOW, ...BUTTON] : BUTTON).map(([u, r, n, rest, hover, full]) => ({
     x: u * w,
-    r: r * lerp(lerp(0.8, 1, droop), 1.25, over),
+    r: r * small * lerp(lerp(0.8, 1, droop), 1.25, over),
     n,
-    len: lerp(lerp(rest, hover, droop), full, over),
+    len: lerp(lerp(rest, hover, droop), full, over) * small,
     lean: 0,
   }));
   const c = contour(drips.filter((k) => k.x > x0), top, x0, w + 2);

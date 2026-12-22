@@ -42,7 +42,9 @@ export interface Review {
   dismissed?: boolean;
   closedAt?: string;
   /** What the day looked like when it was closed. */
-  closed?: { done: TitledTask[]; steps: StepTaken[]; left: (TitledTask & { choice: Choice })[] };
+  closed?: { done: TitledTask[]; steps: StepTaken[]; left: (TitledTask & { choice: Choice })[]; /** For the next day: task ids and the line. */ next: string[]; line: string };
+  /** A closed day opened again; its changes count once it is closed again. */
+  editing?: boolean;
 }
 
 export function emptyReview(date: string): Review {
@@ -144,10 +146,13 @@ export function reviewDue(input: {
   return age <= OFFER_DAYS ? last : null;
 }
 
-/** What the last closed review hands to the day that follows it: tasks kept for it, and the line to self. */
-export function handedOver(reviews: Record<string, Review>, today: string): { from: string; ids: string[]; line: string } | null {
+/**
+ * What a closed review hands to the day that follows it: tasks kept for it, and
+ * the line to self. Only to the next day with a list, not to every one after.
+ */
+export function handedOver(reviews: Record<string, Review>, days: Record<string, DayRecord>, today: string): { from: string; ids: string[]; line: string } | null {
   const last = Object.values(reviews).filter((r) => r.closedAt && r.date < today).sort((a, b) => a.date.localeCompare(b.date)).at(-1);
-  if (!last) return null;
-  const ids = Object.keys(last.choices).filter((id) => last.choices[id] === 'next');
-  return ids.length || last.forNext ? { from: last.date, ids, line: last.forNext } : null;
+  if (!last?.closed || Object.keys(days).some((d) => d > last.date && d < today)) return null;
+  const { next: ids, line } = last.closed;
+  return ids.length || line ? { from: last.date, ids, line } : null;
 }

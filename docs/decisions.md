@@ -50,7 +50,7 @@
 - Skip moves the current task down one. Tasks already skipped since the last check-off are passed over, so two skipped tasks don't swap back and forth; when everything has been skipped, the round starts over.
 - "Due this week" = the next 6 days after today. Overdue tasks are shown under "Due today".
 - Browsing shows next/inbox/waiting tasks that are available (no future start date); someday and reference are hidden.
-- Skip counter: at the first poll of a new day, each task from yesterday's pick that wasn't done and is still open gets +1; done tasks reset. From 3 on, triage asks "Still want this, or move it to someday?" (Keep resets the count).
+- Skip counter: at the first poll of a new day, each task from yesterday's pick that wasn't done and is still open gets +1; done tasks reset. From 3 on, adding it to today asks what's in the way (D22).
 
 ## D9. Licence
 - AGPL-3.0-only, same as Mindwtr and QuickAdd, because `vendor/mindwtr-core` and QuickAdd's parser are included.
@@ -99,7 +99,7 @@ Changed:
 - **Move to someday** also removes `#today`.
 - **One owner of the pick:** only the triage window rebuilds the pick from Mindwtr's tags; the strip follows via shared storage. While either window writes to Mindwtr, a shared write lock (`intendwtr.writing`, expires after 60 s) stops the rebuild.
 - **Offline:** pick changes made while Mindwtr is unreachable are kept (the day is marked unsynced, removed tasks remembered) and written when it's back; until then the poll doesn't rebuild the pick from stale tags. A failed write is retried every minute. A banner says changes are waiting.
-- **Day reset:** the planning day starts at 04:00, so working past midnight keeps the pick. Skip counts add one per day since that pick, including days the app wasn't open.
+- **Day reset:** the planning day starts at 04:00, so working past midnight keeps the pick. Misses add one per day a task was on the list (changed in D21; days the app wasn't open no longer count).
 - **Errors:** a list of dismissable messages instead of one banner that the next error replaces.
 - **Calendar:** split creates the second half before shortening the original, and checks end-after-start and that the split time is inside the block (sample and Google paths share the rules). Only work blocks are editable or can hold tasks: your own timed events with no other guests (rooms don't count). Calendar changes reach the other window at once.
 - **Strip:** "Switch" opens the rest of the list (pick ↑ or drag to reorder) without turning on Next.
@@ -143,3 +143,17 @@ Changed:
 ## D20. Icons (Emily, 2026-12-14)
 - Intendwtr: Mindwtr's white check on Mindwtr's blue gradient tile, enlarged, with its short stroke more upright and a dot above it so it reads as an "i". Intend-style ripples (flat oval rings, as in intend.do's logo): closed rings above, made a tilted crosshair by thin lines that are masked out where they cross the rings (so overlapping translucent layers don't add up to brighter spots); below, rings split into left and right crescents, with the check's low point in their middle. Emily picked this (variant C, top rings closed) over a tilted-crosshair version. QuickAdd: Mindwtr's logo with a plus in place of the check.
 - Source: `build-resources/icon.svg`; `npm run icons` renders `src/public/icon.png` and `icon.ico` with Electron's Chromium (`scripts/make-icons.cjs`). Windows, tray and the Start menu entry use the .ico. electron.exe's own icon stays Electron's (changing the exe would trip Smart App Control, D15).
+
+## D21. Review of the day (Emily, 2026-12-21)
+- **Design:** three steps, one at a time (what got done; what's left; was it enough), filling the window, with choices visible per task and room to write. Picked from the "Intendwtr: review of the day" canvas; the other options stay there.
+- **Diary icon**, not a moon: the review can also be done the next morning for yesterday. A dot on it, and one dismissible line, when a day is waiting: from a set time (Settings, 18:00 by default), once everything is done, or the next morning. An unreviewed day is offered for 4 days. It never blocks anything.
+- **Where it is kept:** only inside Intendwtr for now (localStorage `intendwtr.reviews`, `intendwtr.days`). Emily also likes an Obsidian daily note, for later.
+- Answers are saved as typed; what happens to tasks waits for "Close the day". "Back to the list" is the default. Tomorrow = offered at the top of the next triage, as Today still starts empty; in a morning review, "Today" puts it on today's list. Editing a closed day only carries out what changed; Someday, waiting and done stay as they are.
+- "Also did" lines live in the diary only, not in Mindwtr.
+
+## D22. "What's in the way?" and ick tasks (Emily, 2026-12-21)
+- **A miss** = a day a task was on today and wasn't done. After 3 (`SKIP_PROMPT_THRESHOLD`), the next time it is added to today a prompt asks what's in the way. It is already added by then, so closing the prompt costs nothing and starts the count over. No counts are shown, and nothing is red.
+- **Answers:** just didn't get to it; too big (smaller tasks in the same project; the big one is never deleted, moving it to Someday is optional); an ick task; Someday; waiting (note goes into the task's notes). Also in a task's right-click menu in triage, and per task in the review.
+- **Ick view:** what the ick is, what gets better, smallest first step, reward, when. Then only that step with a timer. "Did it" counts as a win: not a miss, and shown in the review. Leaving keeps answers and never refills the goop. A planned time shows on the task; there is no reminder.
+- **Goop** is plain SVG drawn from numbers (`components/ick/goopPaths.ts`), no images or filters. Any key or click ends an animation; with reduced motion, screens fade.
+- Answers are kept inside Intendwtr (`intendwtr.ick`) and cleared when the first step is done.

@@ -129,6 +129,7 @@ export function Dialog({ label, onClose, children }: { label: string; onClose: (
         className="dialog"
         role="dialog"
         aria-modal="true"
+        tabIndex={-1}
         aria-label={label}
         onKeyDown={(e) => {
           if (e.key !== 'Escape') return;

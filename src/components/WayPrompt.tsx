@@ -31,7 +31,8 @@ export function WayPrompt({ task }: { task: Task }) {
   useEffect(() => {
     if (page !== 'ask') return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || !/^[1-4]$/.test(e.key)) return;
+      // The number that put the task in a work block may be what opened this.
+      if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.repeat || !/^[1-4]$/.test(e.key)) return;
       const button = document.querySelector<HTMLButtonElement>(`.way-choice[data-n="${e.key}"], [data-n="${e.key}"] .ick-button`);
       if (!button) return;
       e.preventDefault();

@@ -28,9 +28,12 @@ describe('when the review is offered', () => {
   });
   it('hands over the kept tasks and the line, from a closed review only', () => {
     const r: Review = { ...emptyReview('2026-12-21'), choices: { a: 'next', b: 'list' }, forNext: 'Outline first' };
-    expect(handedOver({ [r.date]: r }, '2026-12-22')).toBeNull();
-    expect(handedOver({ [r.date]: { ...r, closedAt: 'x' } }, '2026-12-22')).toEqual({ from: '2026-12-21', ids: ['a'], line: 'Outline first' });
-    expect(handedOver({ [r.date]: { ...r, closedAt: 'x' } }, '2026-12-21')).toBeNull();
+    const closed = { ...r, closedAt: 'x', closed: { done: [], steps: [], left: [], next: ['a'], line: 'Outline first' } };
+    expect(handedOver({ [r.date]: r }, {}, '2026-12-22')).toBeNull();
+    expect(handedOver({ [r.date]: closed }, {}, '2026-12-22')).toEqual({ from: '2026-12-21', ids: ['a'], line: 'Outline first' });
+    expect(handedOver({ [r.date]: closed }, {}, '2026-12-21')).toBeNull();
+    // Only to the next day with a list, not every day until another review.
+    expect(handedOver({ [r.date]: closed }, { '2026-12-22': rec('2026-12-22') }, '2026-12-23')).toBeNull();
   });
 });
 

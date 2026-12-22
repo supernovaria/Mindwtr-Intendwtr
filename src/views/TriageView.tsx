@@ -119,6 +119,7 @@ export function TriageView() {
   const areas = useStore((s) => s.areas);
   const day = useStore((s) => s.day);
   const reviews = useReviews((s) => s.reviews);
+  const days = useReviews((s) => s.days);
   const icks = useIcks((s) => s.icks);
   const due = useReviewDue();
   const overlay = useOverlay((s) => s.overlay !== null);
@@ -143,7 +144,7 @@ export function TriageView() {
   const starred = visible.filter((t) => t.isFocusedToday);
   starred.sort((a, b) => (a.focusOrder ?? 99) - (b.focusOrder ?? 99));
   // Kept for today in the last review, and ick tasks planned for today.
-  const handed = useMemo(() => handedOver(reviews, day.date), [reviews, day.date]);
+  const handed = useMemo(() => handedOver(reviews, days, day.date), [reviews, days, day.date]);
   const forToday = visible.filter((t) => !picked.has(t.id) && (handed?.ids.includes(t.id) || (icks[t.id]?.when && planningDay(new Date(icks[t.id].when!)) === day.date)));
 
   const q = query.trim().toLowerCase();
@@ -364,7 +365,7 @@ function PickColumn() {
   const events = useCalendar((s) => s.events);
   const today = isoDate(new Date());
   const icks = useIcks((s) => s.icks);
-  const line = useReviews((s) => handedOver(s.reviews, day.date)?.line.trim());
+  const line = useReviews((s) => handedOver(s.reviews, s.days, day.date)?.line);
   const { setNodeRef: dropRef, isOver: dropOver } = useDroppable({ id: PICK_END });
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const done = new Set(day.done);

@@ -69,7 +69,7 @@ export function FloodHost() {
   const current = useFloods((s) => s.flood);
   const svg = useRef<SVGSVGElement>(null);
   const id = cssId(useId());
-  const tween = useTween();
+  const tween = useTween(true);
   useEffect(() => {
     if (!current) return;
     let gone = false;

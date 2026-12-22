@@ -1,7 +1,7 @@
 // An ick task, one question per screen: what the ick is, what gets better, the
 // smallest first step, a reward, and when. Then only that first step, with a
 // timer. The goop is the progress bar. Everything is saved as it is typed.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../state/store';
 import { advance, back, emptyIck, FEELS, STEP_HINTS, useIcks, type Ick } from '../state/ick';
 import { useOverlay } from '../state/overlay';
@@ -81,16 +81,21 @@ export function IckView({ taskId }: { taskId: string }) {
     ensureOnToday(taskId);
     save({ ...advance({ ...ick, screen: 'when' }), endsAt: Date.now() + ick.minutes * 60_000, when: undefined });
   };
+  const planning = useRef(false);
   const planAt = (when: string) => {
+    if (planning.current) return;
     const go = () => {
-      save({ ...ick, when, endsAt: undefined });
-      close();
+      save({ ...(useIcks.getState().icks[taskId] ?? ick), when, endsAt: undefined });
+      const top = useOverlay.getState().overlay; // closed meanwhile with Esc: leave what's there now
+      if (top?.kind === 'ick' && top.taskId === taskId) close();
     };
     if (planningDay(new Date(when)) <= planningDay()) {
       ensureOnToday(taskId);
       return go();
     }
+    planning.current = true;
     void useStore.getState().planFor(taskId, when).then((ok) => {
+      planning.current = false;
       if (!ok) return;
       if (review) {
         // It has its day now: the review needn't ask about it.

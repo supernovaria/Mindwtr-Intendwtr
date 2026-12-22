@@ -7,19 +7,47 @@ const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 /**
  * Returns `run(ms, frame)`: calls `frame(0..1)` each animation frame and resolves
  * at the end. Starting another one, reduced motion, a key or a click jumps to 1.
+ * `covering`: the motion hides a change of screen, so the key or click that ends
+ * it is used up; it must not also press something on the screen it reveals.
  */
-export function useTween() {
+export function useTween(covering = false) {
   const finish = useRef<(() => void) | null>(null);
   useEffect(() => {
-    const skip = () => finish.current?.();
+    let held: string | null = null;
+    let clickToo = false;
+    const useUp = (e: Event) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    const skip = (e: Event) => {
+      if (!covering) return finish.current?.();
+      const key = e instanceof KeyboardEvent ? e : null;
+      if (e.type === 'pointerdown') clickToo = false;
+      if (key?.repeat && (finish.current || key.key === held)) return useUp(e); // still held down from before
+      if (!finish.current) return;
+      useUp(e);
+      held = key?.key ?? null;
+      clickToo = !key;
+      setTimeout(() => finish.current?.()); // the new screen comes after this event
+    };
+    const onClick = (e: Event) => {
+      if (!clickToo) return;
+      clickToo = false;
+      useUp(e);
+    };
+    const onKeyUp = () => (held = null);
     window.addEventListener('pointerdown', skip, true);
     window.addEventListener('keydown', skip, true);
+    window.addEventListener('click', onClick, true);
+    window.addEventListener('keyup', onKeyUp, true);
     return () => {
+      window.removeEventListener('click', onClick, true);
+      window.removeEventListener('keyup', onKeyUp, true);
       window.removeEventListener('pointerdown', skip, true);
       window.removeEventListener('keydown', skip, true);
       finish.current?.();
     };
-  }, []);
+  }, [covering]);
   return useCallback((ms: number, frame: (t: number) => void) => {
     finish.current?.();
     return new Promise<void>((resolve) => {

@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../state/store';
 import { emptyReview, useReviews, type Choice, type Enough, type Review } from '../state/review';
-import { closeDay, daySoFar, SETTLED } from '../state/dayReview';
+import { closeDay, daySoFar, isSettled } from '../state/dayReview';
 import { hasFirstStep, useIcks } from '../state/ick';
 import { useOverlay } from '../state/overlay';
 import { dayName, longDate } from '../state/dayNames';
@@ -40,14 +40,13 @@ export function ReviewView({ date }: { date: string }) {
   const update = (patch: Partial<Review>) => useReviews.getState().update(date, patch);
   const open = useOverlay((s) => s.open);
   const close = useOverlay((s) => s.close);
-  const [editing, setEditing] = useState(false);
   const [closing, setClosing] = useState(false);
   const [big, setBig] = useState<Task | null>(null);
   useReturnFocus();
 
   const isToday = day.date === date;
   const now = useMemo(() => daySoFar({ date, day, record: days[date], tasks, online }), [date, day, days, tasks, online]);
-  const reading = Boolean(review.closedAt) && !editing;
+  const reading = Boolean(review.closedAt) && !review.editing;
   const step = review.step;
 
   // ‹ › goes through every day there is something about.
@@ -55,7 +54,6 @@ export function ReviewView({ date }: { date: string }) {
   const at = all.indexOf(date);
   const turn = (to: string | undefined) => {
     if (!to) return;
-    setEditing(false);
     open({ kind: 'review', date: to });
   };
 
@@ -69,7 +67,6 @@ export function ReviewView({ date }: { date: string }) {
     } finally {
       setClosing(false);
     }
-    setEditing(false);
     if (!isToday) close(); // the morning after: on to today
   };
 
@@ -82,7 +79,7 @@ export function ReviewView({ date }: { date: string }) {
         close();
       } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !reading) {
         e.preventDefault();
-        void forward();
+        if (!e.repeat) void forward(); // held a little long: still one step
       } else if (!reading && step === 3 && !typing(e.target) && !e.ctrlKey && !e.altKey && !e.metaKey) {
         const pick = ENOUGH.find((x) => x.key.toLowerCase() === e.key.toLowerCase());
         if (!pick) return;
@@ -113,7 +110,7 @@ export function ReviewView({ date }: { date: string }) {
         <ConnectionBanner />
         <div className="review-scroll">
           {reading ? (
-            <ClosedDay review={review} isToday={isToday} onEdit={() => { update({ step: 1 }); setEditing(true); }} onClose={close} />
+            <ClosedDay review={review} isToday={isToday} onEdit={() => update({ step: 1, editing: true })} onClose={close} />
           ) : (
             <section className="review-card" key={`${date}-${step}`}>
               <div className="review-steps" aria-label={`Step ${step} of 3`}>
@@ -176,8 +173,8 @@ function Done({ done, steps, also, onAlso }: { done: { id: string; title: string
       <h2>What got done</h2>
       <ul className="done-lines">
         {done.map((t) => <li key={t.id}><Icon name="check" weight={2} /> <span>{t.title}</span></li>)}
-        {steps.map((t) => (
-          <li key={`s-${t.id}`}><Icon name="step" size={13} /> <span>{t.step} <span className="muted small">{t.title}</span></span></li>
+        {steps.map((t, i) => (
+          <li key={`s-${i}`}><Icon name="step" size={13} /> <span>{t.step} <span className="muted small">{t.title}</span></span></li>
         ))}
         {also.map((t, i) => (
           <li key={`a-${i}`}>
@@ -211,8 +208,7 @@ function Left({ date, left, review, isToday, online, update, onBig }: {
   const projects = useStore((s) => s.projects);
   const icks = useIcks((s) => s.icks);
   const list = useRef<HTMLUListElement>(null);
-  const settled = new Map((review.closed?.left ?? []).filter((t) => SETTLED.has(t.choice)).map((t) => [t.id, t.choice]));
-  const rows = left.filter((t) => !settled.has(t.id));
+  const rows = left.filter((t) => !isSettled(t.id, review, tasks, isToday));
   const next = isToday ? 'Tomorrow' : 'Today';
   const options: { id: Choice; label: string; key: string; write?: boolean }[] = [
     { id: 'next', label: next, key: 'T' },
@@ -326,7 +322,7 @@ function ClosedDay({ review, isToday, onEdit, onClose }: { review: Review; isTod
       {review.note.trim() && <p className="closed-note">{review.note}</p>}
       <ul className="done-lines">
         {done.map((t) => <li key={t.id}><Icon name="check" weight={2} /> <span>{t.title}</span></li>)}
-        {steps.map((t) => <li key={`s-${t.id}`}><Icon name="step" size={13} /> <span>{t.step} <span className="muted small">{t.title}</span></span></li>)}
+        {steps.map((t, i) => <li key={`s-${i}`}><Icon name="step" size={13} /> <span>{t.step} <span className="muted small">{t.title}</span></span></li>)}
         {review.also.map((t, i) => <li key={`a-${i}`}><Icon name="check" weight={2} /> <span>{t}</span></li>)}
         {left.map((t) => <li key={`l-${t.id}`} className="moved"><Icon name="arrow" size={14} /> <span>{t.title}</span> <span className="muted small">{where[t.choice]}{t.choice === 'waiting' && review.waitingOn[t.id] ? `: ${review.waitingOn[t.id]}` : ''}</span></li>)}
       </ul>

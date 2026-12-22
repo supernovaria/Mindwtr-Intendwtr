@@ -368,6 +368,19 @@ describe('closing the day', () => {
     expect(reviews.getState().reviews[DATE].closed!.left.map((t) => [t.id, t.choice])).toEqual([['t1', 'next'], ['t2', 'someday'], ['t3', 'waiting']]);
   });
 
+  it('a choice taken back with undo can be given another place', async () => {
+    const { store, reviews, close } = await setup(DATE);
+    reviews.getState().update(DATE, { choices: { t2: 'someday' } });
+    await close();
+    const { undoLast } = await import('./undo');
+    await undoLast();
+    expect(pickOf(store)).toContain('t2');
+    reviews.getState().update(DATE, { choices: { t2: 'next' }, editing: true });
+    await close();
+    expect(fake.get('t2')!.status).toBe('next');
+    expect(reviews.getState().reviews[DATE]).toMatchObject({ editing: false, closed: { next: ['t2'] } });
+  });
+
   it('the next morning: kept tasks go on today without a question, done ones count for yesterday', async () => {
     const { store, reviews, close, now } = await setup('2026-12-22');
     reviews.getState().keepDay({ date: DATE, done: [], left: [{ id: 't1', title: 'A' }, { id: 't2', title: 'B' }, { id: 'gone', title: 'Deleted' }], steps: [] });
