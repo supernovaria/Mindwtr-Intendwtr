@@ -1,5 +1,5 @@
 // Thin line icons (24 grid), the same weight as the view icons.
-export type IconName = 'diary' | 'close' | 'back' | 'forward' | 'check' | 'gift' | 'minus' | 'plus' | 'waiting' | 'arrow' | 'sun' | 'step' | 'caret' | 'pen' | 'list' | 'one' | 'archive';
+export type IconName = 'diary' | 'close' | 'back' | 'forward' | 'check' | 'gift' | 'minus' | 'plus' | 'waiting' | 'arrow' | 'sun' | 'step' | 'caret' | 'pen' | 'list' | 'one' | 'archive' | 'folder';
 
 const PATHS: Record<IconName, React.ReactNode> = {
   diary: (
@@ -42,6 +42,7 @@ const PATHS: Record<IconName, React.ReactNode> = {
       <path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4" />
     </>
   ),
+  folder: <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.900 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z" />,
   step: <path d="m7 4 13 8-13 8z" />,
 };
 

@@ -19,10 +19,12 @@ const fake = {
   tasks: [] as FakeTask[],
   offline: false,
   requests: [] as string[],
+  projects: [] as { id: string; title: string; status: string }[],
   seq: 0,
   reset(tasks: Partial<FakeTask>[]) {
     this.offline = false;
     this.requests = [];
+    this.projects = [];
     this.tasks = tasks.map((t, i) => ({ id: `t${i + 1}`, title: `Task ${i + 1}`, status: 'next', tags: [], rev: 1, ...t }) as FakeTask);
   },
   get(id: string) {
@@ -48,8 +50,10 @@ function handle(req: RawRequest): RawResponse {
     const list = fake.tasks.filter(open);
     return ok({ tasks: structuredClone(list), versions: Object.fromEntries(list.map((t) => [t.id, version(t)])) });
   }
-  if (req.method === 'GET' && path === '/projects') return ok({ projects: [] });
+  if (req.method === 'GET' && path === '/projects') return ok({ projects: fake.projects });
   if (req.method === 'GET' && path === '/areas') return ok({ areas: [] });
+  if (req.method === 'POST' && path === '/projects') return ok({ project: { id: 'p-new', status: 'active', ...(req.body as object) } }, 201);
+  if (req.method === 'DELETE' && parts[0] === 'projects') return ok({});
   if (req.method === 'POST' && path === '/tasks') {
     const { title, props } = req.body as { title: string; props: object };
     if (title === 'refuse me') return ok({ error: 'no' }, 400);
@@ -232,6 +236,42 @@ describe('store: version conflicts', () => {
     expect(fake.get('t1')?.description).toBe('edited in Mindwtr meanwhile');
     expect(fake.requests.filter((r) => r === 'PATCH /tasks/t1')).toHaveLength(2); // 412, then OK
     expect(store.getState().errors).toEqual([]);
+  });
+
+  it('moves a task to an area, a project, a new project, and back with undo', async () => {
+    const store = await openWindow();
+    const { undoLast } = await import('./undo');
+    fake.touch('t1', { projectId: 'p1', sectionId: 's1', order: 2 });
+    await store.getState().refresh(true);
+    expect(await store.getState().moveToPlace('t1', { areaId: 'a1' })).toBe('a:a1');
+    expect(fake.get('t1')).toMatchObject({ projectId: null, sectionId: null, areaId: 'a1' });
+    await undoLast();
+    expect(fake.get('t1')).toMatchObject({ projectId: 'p1', sectionId: 's1', areaId: null, order: 2 });
+    fake.touch('t1', { description: 'edited meanwhile' }); // our copy is now stale
+    expect(await store.getState().moveToPlace('t1', { newProject: 'Balcony' })).toBe('p:p-new');
+    expect(fake.get('t1')).toMatchObject({ projectId: 'p-new', sectionId: null, description: 'edited meanwhile' });
+    await undoLast();
+    expect(fake.get('t1')).toMatchObject({ projectId: 'p1', sectionId: 's1' });
+    expect(fake.requests).toContain('DELETE /projects/p-new');
+    expect(store.getState().projects).toEqual([]);
+    expect(store.getState().errors).toEqual([]);
+  });
+
+  it('uses a project made elsewhere a moment ago instead of making a second one', async () => {
+    const store = await openWindow();
+    await store.getState().refresh(true);
+    fake.projects = [{ id: 'p-there', title: 'Balcony', status: 'active' }];
+    expect(await store.getState().moveToPlace('t1', { newProject: 'balcony' })).toBe('p:p-there');
+    expect(fake.requests).not.toContain('POST /projects');
+  });
+
+  it('puts it back when Mindwtr cannot be reached', async () => {
+    const store = await openWindow();
+    await store.getState().refresh(true);
+    fake.offline = true;
+    expect(await store.getState().moveToPlace('t1', { areaId: 'a1' })).toBeNull();
+    expect(store.getState().tasks.find((t) => t.id === 't1')?.areaId).toBeUndefined();
+    expect(store.getState().errors).toHaveLength(1);
   });
 
   it('ticking a checklist item keeps fields this app does not know', async () => {

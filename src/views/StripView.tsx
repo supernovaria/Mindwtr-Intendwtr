@@ -16,6 +16,7 @@ import { ConnectionBanner } from '../components/ConnectionBanner';
 import { QuickAddBox } from '../components/QuickAddBox';
 import { okToMarkDone } from '../components/confirmDone';
 import { ViewSwitch } from '../components/ViewSwitch';
+import { PlacePickerHost, usePlacing } from '../components/PlacePicker';
 import { TaskMeta } from '../components/TaskMeta';
 import { SettingsPanel } from '../components/SettingsPanel';
 import { taskMenuHandler, useTaskMenuOpen } from '../components/TaskMenu';
@@ -78,7 +79,8 @@ export function StripView() {
     void bridge.placeStrip(stripMode).then((p) => setBarHeight(p.taskbarHeight));
   }, [stripMode]);
   const menuOpen = useTaskMenuOpen();
-  const expanded = !taskbar || pinned || hovered || adding || settingsOpen || menuOpen;
+  const placing = usePlacing((s) => s.placing !== null);
+  const expanded = !taskbar || pinned || hovered || adding || settingsOpen || menuOpen || placing;
   const onEnter = () => {
     clearTimeout(collapseTimer.current);
     setHovered(true);
@@ -190,6 +192,7 @@ export function StripView() {
             <div className="strip-content" ref={contentRef}>
               {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
               {adding && <QuickAddBox compact autoFocus placeholder="Add for today…" />}
+              <PlacePickerHost inline />
               {due && (current || due !== day.date) && <ReviewOffer due={due} />}
               {current ? (
                 <div className="now-card" onContextMenu={taskMenuHandler(current.id, { onDone: () => markDone(current) })}>

@@ -77,7 +77,26 @@ html.layout-triage #root { height: 100vh; }
 .candidate-body, .pick-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .task-title { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .task-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
-.meta-project { display: inline-flex; align-items: center; gap: 4px; }
+.meta-project { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.meta-project:hover { color: var(--foreground); text-decoration: underline; text-underline-offset: 2px; }
+.place-button { flex: none; align-self: flex-start; margin: -2px 0 -4px; color: var(--muted-foreground); opacity: 0; }
+.candidate:hover > .place-button, .candidate:focus-visible > .place-button, .pick-item:hover > .place-button, .pick-item:focus-visible > .place-button, .place-button:focus-visible { opacity: 1; }
+
+/* Which project or area: a searchable list next to the task (in the strip: part of its content) */
+.places-back { position: fixed; inset: 0; z-index: 39; }
+.places { position: fixed; z-index: 40; display: flex; flex-direction: column; width: 300px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px rgb(15 23 42 / 0.18); overflow: hidden; }
+.places.inline { position: static; width: auto; max-height: 320px; box-shadow: none; }
+.places-search { flex: none; width: 100%; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--foreground); font: inherit; font-size: 14px; outline: none; }
+.places-list { overflow-y: auto; padding: 4px; min-height: 0; }
+.place { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); font: inherit; font-size: 13.5px; line-height: 20px; text-align: left; cursor: pointer; }
+.place.indent { padding-left: 24px; }
+.place.active { background: var(--accent-tint); }
+.place.divider { position: relative; margin-top: 9px; }
+.place.divider::before { content: ""; position: absolute; left: 4px; right: 4px; top: -5px; height: 1px; background: var(--border); }
+.place-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.place-hint { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted-foreground); }
+.place > .icon { flex: none; color: var(--primary); }
+.place > .icon:first-child { margin: 0 -2px; }
 .meta-due.today { color: var(--primary); font-weight: 500; }
 .meta-due.overdue { color: var(--destructive); font-weight: 500; }
 .meta-status { text-transform: uppercase; font-size: 10px; letter-spacing: 0.05em; }

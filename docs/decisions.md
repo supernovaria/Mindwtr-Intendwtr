@@ -175,3 +175,8 @@ Changed:
 ## D25. What helps can be the first step (Emily, 2026-12-22)
 - On the step screens, whatever was picked under "what would help" is a button that puts it in as a step ("Gloves on" becomes "Put gloves on"; `AS_STEP` in `state/ick.ts`). It goes in front of steps already typed and never replaces them; a second tap takes it out.
 - Ideas that can't be a step (a shower after, race the timer) aren't offered there. The buttons take the place of the example hint, which stays when there are none.
+
+## D26. Putting a task in a project or area (Emily, 2026-12-22)
+- One searchable list (`PlacePicker`), opened four ways: a click on the project or area under a task, a folder icon on hover for tasks that have neither, P on a focused row, and the right-click menu. In triage it opens beside the task; in the strip it is part of the content, because that window is only as tall as what is in it.
+- The last three places used come first, so P then Enter repeats the last one. A name that doesn't exist offers a new project, in the area the task is in now.
+- Mindwtr allows a project or an area, not both, and drops the section when the project changes. All three fields are always sent, so undo can restore them.
