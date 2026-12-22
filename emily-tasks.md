@@ -20,6 +20,11 @@ Desktop doesn't need this, because it reads the file from your local Dropbox fol
 ## Try by hand
 New since the last version. Restart Intendwtr first.
 
+- [ ] **Review of the day:** click the diary icon next to ⚙ (a dot means a day is waiting). Go through the three steps, close the day, and look at the strip: it says "Day closed". Tomorrow morning, tasks you kept for tomorrow are at the top of triage. ⚙ sets the time, or turns it off.
+- [ ] **Yesterday's review:** skip it one evening. The next morning triage offers "Review yesterday".
+- [ ] **What's in the way?:** right-click a task in triage → What's in the way? (it comes by itself after three days on the list). Try "It's too big" and "It's an ick task".
+- [ ] **Ick task:** leave halfway with Esc and open it again: you should be back at the same question. Then do one first step and click Did it.
+
 - [ ] **Tick off in the calendar:** each task in a block has a small box. Click it: done (it asks first if steps are open). Click again: open again.
 - [ ] **Ctrl+Z:** pick a task, tick one off, move one into a block, then press Ctrl+Z (not in a text field) a few times: each change comes back, newest first, with a short "Undone: …" note at the bottom. Undoing an added task deletes it in Mindwtr (it's in Mindwtr's trash). Splitting a block can't be undone yet.
 - [ ] **Log the past:** hover an event that's over (a meeting too) and click +: pick what you did then, done tasks included. Or drag a task from a block onto it.

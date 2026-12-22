@@ -24,6 +24,9 @@ export interface Settings {
   triageView: 'full' | 'calendar';
   /** Clock times: 24-hour (14:30) or AM/PM (2:30 PM). */
   clock: '24h' | '12h';
+  /** Offer the review of the day, from this time on (or once everything is done). */
+  review: boolean;
+  reviewTime: string;
   /** Triage: which of Mindwtr's sections start open. */
   triageOpen: Record<'today' | 'reviewDue' | 'next' | 'upcoming', boolean>;
 }
@@ -37,6 +40,8 @@ export const DEFAULT_SETTINGS: Settings = {
   pomodoro: false,
   triageView: 'full',
   clock: '24h',
+  review: true,
+  reviewTime: '18:00',
   triageOpen: { today: true, reviewDue: false, next: false, upcoming: false },
   weatherPlace: { name: 'Berlin', label: 'Berlin, Germany', latitude: 52.52437, longitude: 13.41053, timezone: 'Europe/Berlin' },
 };

@@ -15,6 +15,8 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const triageOpen = useSettings((s) => s.triageOpen);
   const writeBlockTasks = useSettings((s) => s.writeBlockTasks);
   const calendarConnected = useCalendar((s) => s.provider !== null);
+  const review = useSettings((s) => s.review);
+  const reviewTime = useSettings((s) => s.reviewTime);
   const place = useSettings((s) => s.weatherPlace);
   const update = useSettings((s) => s.update);
   const [changingPlace, setChangingPlace] = useState(false);
@@ -67,6 +69,13 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             <input type="radio" name="clock" checked={clock === '12h'} onChange={() => update({ clock: '12h' })} /> AM/PM (2:30 PM)
           </label>
         </span>
+      </div>
+      <div className="settings-row">
+        <label className="settings-row">
+          <input type="checkbox" checked={review} onChange={(e) => update({ review: e.target.checked })} />
+          <span>Offer a review of the day from</span>
+        </label>
+        <input type="time" className="text-input settings-time" aria-label="Review from" disabled={!review} value={reviewTime} onChange={(e) => { if (e.target.value) update({ reviewTime: e.target.value }); }} />
       </div>
       <div className="settings-row stacked">
         <span>Open when triage starts</span>

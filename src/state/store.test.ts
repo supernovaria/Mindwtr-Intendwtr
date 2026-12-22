@@ -50,6 +50,13 @@ function handle(req: RawRequest): RawResponse {
   }
   if (req.method === 'GET' && path === '/projects') return ok({ projects: [] });
   if (req.method === 'GET' && path === '/areas') return ok({ areas: [] });
+  if (req.method === 'POST' && path === '/tasks') {
+    const { title, props } = req.body as { title: string; props: object };
+    if (title === 'refuse me') return ok({ error: 'no' }, 400);
+    const t = { id: `t-new-${++fake.seq}`, title, status: 'inbox', tags: [], rev: 1, ...props } as FakeTask;
+    fake.tasks.push(t);
+    return ok({ task: structuredClone(t), version: version(t) }, 201);
+  }
   if (parts[0] === 'tasks' && parts[1]) {
     const t = fake.get(decodeURIComponent(parts[1]));
     if (!t) return ok({ error: 'Task not found' }, 404);
@@ -237,7 +244,7 @@ describe('store: version conflicts', () => {
 });
 
 describe('store: day reset', () => {
-  it('a pick from two days ago is cleared, and each missed day counts as a skip', async () => {
+  it('a pick from two days ago is cleared, counts as one miss, and is kept for the review', async () => {
     const twoDaysAgo = new Date(Date.now() - 4 * 3600_000 - 2 * 86_400_000);
     const date = `${twoDaysAgo.getFullYear()}-${String(twoDaysAgo.getMonth() + 1).padStart(2, '0')}-${String(twoDaysAgo.getDate()).padStart(2, '0')}`;
     storage.set('intendwtr.day', JSON.stringify({ date, pick: ['t1', 't2'], done: ['t2'], started: true }));
@@ -246,7 +253,10 @@ describe('store: day reset', () => {
     await vi.waitFor(() => expect(store.getState().day.date).toBe(today()));
     stop();
     expect(pickOf(store)).toEqual([]);
-    expect(store.getState().skips).toEqual({ t1: 2 });
+    expect(store.getState().skips).toEqual({ t1: 1 });
+    const days = JSON.parse(storage.get('intendwtr.days')!);
+    expect(days[date].left).toEqual([{ id: 't1', title: 'Write report' }]);
+    expect(days[date].done.map((t: { id: string }) => t.id)).toEqual(['t2']);
   });
 
   it("today's pick survives the poll", async () => {
@@ -274,5 +284,120 @@ describe('store: unchecking a task', () => {
     await store.getState().refresh(true);
     expect(store.getState().day.done).toEqual([]);
     expect(pickOf(store)).toEqual(['t1', 't2']);
+  });
+});
+
+describe("store: what's in the way", () => {
+  const ready = async (skips: Record<string, number>) => {
+    storage.set('intendwtr.skips', JSON.stringify(skips));
+    const store = await openWindow();
+    await store.getState().refresh(true);
+    return store;
+  };
+
+  it('asks after three misses, with the task already added, and is quiet once answered', async () => {
+    const store = await ready({ t1: 3, t2: 2 });
+    store.getState().togglePick('t2');
+    expect(store.getState().asking).toBeNull();
+    store.getState().togglePick('t1');
+    expect(store.getState().asking).toBe('t1');
+    expect(pickOf(store)).toEqual(['t2', 't1']);
+    store.getState().stopAsking();
+    store.getState().togglePick('t1');
+    store.getState().togglePick('t1');
+    expect(store.getState().asking).toBeNull();
+  });
+
+  it('waiting takes it off today and keeps its notes', async () => {
+    fake.touch('t1', { description: 'Old notes', tags: ['#today', 'x'] });
+    const store = await ready({ t1: 3 });
+    store.getState().setPick(['t1', 't2']);
+    expect(await store.getState().moveToWaiting('t1', 'the landlord')).toBe(true);
+    expect(fake.get('t1')).toMatchObject({ status: 'waiting', description: 'Old notes\n\nWaiting on: the landlord', tags: ['x'] });
+    expect(pickOf(store)).toEqual(['t2']);
+    const { undoLast } = await import('./undo');
+    await undoLast();
+    expect(fake.get('t1')).toMatchObject({ status: 'next', description: 'Old notes' });
+    expect(pickOf(store)).toEqual(['t1', 't2']);
+  });
+
+  it('breaking down makes real tasks in the same project and leaves the original alone', async () => {
+    fake.touch('t1', { projectId: 'p1', tags: ['#today', 'x'] });
+    const store = await ready({});
+    const made = await store.getState().breakDown('t1', ['One', 'Two', 'refuse me', 'Never']);
+    expect(made.map((t) => t.title)).toEqual(['One', 'Two']);
+    expect(fake.get(made[0].id)).toMatchObject({ projectId: 'p1', status: 'next', tags: ['x'] });
+    expect(fake.get('t1')?.status).toBe('next');
+    expect(store.getState().errors).toHaveLength(1);
+  });
+
+  it('a task done on an earlier day is completed without joining today', async () => {
+    const store = await ready({});
+    storage.set('intendwtr.days', JSON.stringify({ '2026-01-01': { date: '2026-01-01', done: [], steps: [], left: [{ id: 't1', title: 'Write report' }] } }));
+    await store.getState().complete('t1', '2026-01-01');
+    expect(fake.get('t1')?.status).toBe('done');
+    expect(store.getState().day.done).toEqual([]);
+    expect(JSON.parse(storage.get('intendwtr.days')!)['2026-01-01']).toMatchObject({ left: [], done: [{ id: 't1' }] });
+  });
+});
+
+describe('closing the day', () => {
+  const DATE = '2026-12-21';
+  const setup = async (dayDate: string) => {
+    fake.reset([{ title: 'A' }, { title: 'B' }, { title: 'C' }]);
+    const store = await openWindow();
+    const review = await import('./review');
+    const { closeDay, daySoFar } = await import('./dayReview');
+    await store.getState().refresh(true);
+    store.setState({ day: { date: dayDate, pick: dayDate === DATE ? ['t1', 't2', 't3'] : [], done: [], started: false }, skips: { t1: 5 } });
+    const now = () => daySoFar({ date: DATE, day: store.getState().day, record: review.useReviews.getState().days[DATE], tasks: store.getState().tasks, online: true });
+    const close = () => closeDay(DATE, now(), review.useReviews.getState().reviews[DATE]);
+    return { store, reviews: review.useReviews, now, close };
+  };
+
+  it('in the evening: carries out the choices once, also when closed again', async () => {
+    const { store, reviews, close } = await setup(DATE);
+    reviews.getState().update(DATE, { choices: { t1: 'next', t2: 'someday', t3: 'waiting' }, waitingOn: { t3: 'Sam' } });
+    await close();
+    expect(fake.get('t2')!.status).toBe('someday');
+    expect(fake.get('t3')).toMatchObject({ status: 'waiting', description: 'Waiting on: Sam' });
+    expect(store.getState().day.pick).toEqual(['t1']); // still today's: tomorrow it is offered, and today counts as a miss
+    fake.requests.length = 0;
+    await close();
+    expect(fake.requests.filter((r) => r.startsWith('PATCH'))).toEqual([]);
+    expect(reviews.getState().reviews[DATE].closed!.left.map((t) => [t.id, t.choice])).toEqual([['t1', 'next'], ['t2', 'someday'], ['t3', 'waiting']]);
+  });
+
+  it('a choice taken back with undo can be given another place', async () => {
+    const { store, reviews, close } = await setup(DATE);
+    reviews.getState().update(DATE, { choices: { t2: 'someday' } });
+    await close();
+    const { undoLast } = await import('./undo');
+    await undoLast();
+    expect(pickOf(store)).toContain('t2');
+    reviews.getState().update(DATE, { choices: { t2: 'next' }, editing: true });
+    await close();
+    expect(fake.get('t2')!.status).toBe('next');
+    expect(reviews.getState().reviews[DATE]).toMatchObject({ editing: false, closed: { next: ['t2'] } });
+  });
+
+  it('the next morning: kept tasks go on today without a question, done ones count for yesterday', async () => {
+    const { store, reviews, close, now } = await setup('2026-12-22');
+    reviews.getState().keepDay({ date: DATE, done: [], left: [{ id: 't1', title: 'A' }, { id: 't2', title: 'B' }, { id: 'gone', title: 'Deleted' }], steps: [] });
+    expect(now().left.map((t) => t.id)).toEqual(['t1', 't2']);
+    reviews.getState().update(DATE, { choices: { t1: 'next', t2: 'done' } });
+    await close();
+    expect(store.getState().day).toMatchObject({ pick: ['t1'], done: [] });
+    expect(store.getState().asking).toBeNull();
+    expect(fake.get('t2')!.status).toBe('done');
+    expect(reviews.getState().reviews[DATE].closed!.done.map((t) => t.title)).toEqual(['B']);
+  });
+
+  it('a choice Mindwtr did not take goes back to the list', async () => {
+    const { reviews, close } = await setup(DATE);
+    reviews.getState().update(DATE, { choices: { t2: 'someday' } });
+    fake.offline = true;
+    await close();
+    expect(reviews.getState().reviews[DATE].closed!.left.find((t) => t.id === 't2')!.choice).toBe('list');
   });
 });

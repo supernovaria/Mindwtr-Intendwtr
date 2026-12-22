@@ -32,7 +32,7 @@ describe('day rules', () => {
   it('counts days between dates, across months', () => {
     expect(daysBetween('2026-11-30', '2026-12-02')).toBe(2);
   });
-  it('days the app was closed count as skips', () => {
-    expect(rollSkips({}, ['a', 'b'], ['b'], new Set(['a', 'b']), 3)).toEqual({ a: 3 });
+  it('a day counts once, and a first step taken starts the count over', () => {
+    expect(rollSkips({ c: 2 }, ['a', 'b', 'c'], ['b'], new Set(['a', 'b', 'c']), ['c'])).toEqual({ a: 1 });
   });
 });
