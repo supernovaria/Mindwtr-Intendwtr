@@ -20,3 +20,6 @@ build/
 src-tauri/target/
 src-tauri/gen/
 .dev-profile/
+
+# CI smoke test
+screenshots/

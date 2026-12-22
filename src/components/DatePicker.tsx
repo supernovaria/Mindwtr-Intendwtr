@@ -5,6 +5,7 @@
 // away the selection is, offers one-click dates, and lists what is already due.
 import { useEffect, useState } from 'react';
 import type { CalendarPanelSettings } from '../types';
+import { shortcut } from '../backend/platform';
 import { addMonths, describeDates, monthGrid, quickPicks, rowWeekNumber, sameDay, startOfDay, toIsoDate, weekdayLabels, type WeekStart } from '../calendar';
 
 interface Props {
@@ -80,7 +81,7 @@ export function DatePicker({ command, selected, anchor, today, weekStart, allowR
             tabIndex={-1}
             className="datepicker-step"
             aria-label="Previous month"
-            title="Previous month (Ctrl+←)"
+            title={`Previous month (${shortcut('←')})`}
             onMouseDown={(e) => {
               e.preventDefault(); // keep the caret in the field
               onNavigate(addMonths(selected, -1));
@@ -105,7 +106,7 @@ export function DatePicker({ command, selected, anchor, today, weekStart, allowR
             tabIndex={-1}
             className="datepicker-step"
             aria-label="Next month"
-            title="Next month (Ctrl+→)"
+            title={`Next month (${shortcut('→')})`}
             onMouseDown={(e) => {
               e.preventDefault();
               onNavigate(addMonths(selected, 1));
@@ -222,7 +223,7 @@ export function DatePicker({ command, selected, anchor, today, weekStart, allowR
       ) : null}
       </div>
       <div className="suggest-hint">
-        Arrows move · Ctrl+←→ month · Ctrl+↑↓ top/bottom
+        Arrows move · {shortcut('←→')} month · {shortcut('↑↓')} top/bottom
         {allowRange ? ' · Shift or drag: start–due range' : ''} · {tabOnly ? 'Tab puts it in' : 'Tab or Space picks'}
       </div>
     </div>

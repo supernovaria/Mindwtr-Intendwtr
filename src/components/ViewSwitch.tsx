@@ -1,5 +1,7 @@
-// The four ways to look at the day, the same set in every view: triage's three
-// columns, only the calendar, the bar on the taskbar, the floating strip.
+// The ways to look at the day, the same set in every view: triage's three
+// columns, only the calendar, the floating strip, and on Windows the bar on the
+// taskbar.
+import { hasTaskbarView } from '../backend/platform';
 import { switchTo } from '../backend/windows';
 import { useSettings } from '../state/settings';
 import { useOverlay } from '../state/overlay';
@@ -12,7 +14,7 @@ const Icon = ({ children }: { children: React.ReactNode }) => (
   </svg>
 );
 
-const VIEWS: { name: ViewName; label: string; title: string; icon: React.ReactNode }[] = [
+const ALL_VIEWS: { name: ViewName; label: string; title: string; icon: React.ReactNode }[] = [
   {
     name: 'main',
     label: 'Main view',
@@ -58,6 +60,7 @@ const VIEWS: { name: ViewName; label: string; title: string; icon: React.ReactNo
     ),
   },
 ];
+const VIEWS = ALL_VIEWS.filter((v) => v.name !== 'taskbar' || hasTaskbarView);
 
 /** `current`: none while the diary is open. */
 export function ViewSwitch({ current }: { current?: ViewName }) {

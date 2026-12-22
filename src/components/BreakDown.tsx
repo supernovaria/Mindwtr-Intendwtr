@@ -1,6 +1,7 @@
 // "It's too big": smaller tasks, one per line, made next to the big one in
 // Mindwtr. The big one is never deleted.
 import { useRef, useState } from 'react';
+import { shortcut } from '../backend/platform';
 import { useStore } from '../state/store';
 import type { Task } from '../types';
 import { Icon } from './icons';
@@ -70,7 +71,7 @@ export function BreakDown({ task, dayLabel, onBack, onClose, onMade }: {
                 keep([...lines.slice(0, i), ...(l.title.trim() ? [l] : []), ...parts.map((t, n) => line(t, i === 0 && n === 0 && !l.title.trim())), ...lines.slice(i + 1).filter((x) => x.title.trim())]);
               }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && (e.ctrlKey || !l.title.trim())) {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || !l.title.trim())) {
                   e.preventDefault();
                   void add();
                 } else if (e.key === 'Enter' || (e.key === 'ArrowDown' && i < lines.length - 1)) {
@@ -101,7 +102,7 @@ export function BreakDown({ task, dayLabel, onBack, onClose, onMade }: {
       {problem && <p className="dialog-problem" role="alert">{problem}</p>}
       <div className="dialog-foot">
         <button type="button" className="quiet-button" onClick={onBack}><Icon name="back" /> Back</button>
-        <button type="button" className="btn btn-primary btn-large" disabled={!filled.length || busy || !online} title="Ctrl+Enter" onClick={() => void add()}>
+        <button type="button" className="btn btn-primary btn-large" disabled={!filled.length || busy || !online} title={shortcut('Enter')} onClick={() => void add()}>
           {busy ? 'Adding…' : filled.length > 1 ? `Add ${filled.length} tasks` : 'Add task'}
         </button>
       </div>

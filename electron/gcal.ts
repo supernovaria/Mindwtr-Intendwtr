@@ -4,7 +4,8 @@
 // Files in the app's userData folder, never in the repo:
 //   credentials.json   the "Desktop app" OAuth client Emily downloads
 //   google-token.bin   refresh + access token after signing in, encrypted with
-//                      Windows DPAPI via Electron safeStorage
+//                      Electron safeStorage (Windows DPAPI, the macOS Keychain,
+//                      or the Linux keyring)
 //
 // Recurring events are listed with singleEvents=true, so every occurrence has
 // its own id; editing that id changes only that occurrence.
@@ -37,6 +38,9 @@ interface Token {
 }
 
 const b64url = (buf: Buffer) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+/** Without a keyring, Linux "encrypts" with a fixed password; that doesn't count. */
+const canEncrypt = () => safeStorage.isEncryptionAvailable() && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text');
 
 export class GoogleCalendar {
   constructor(
@@ -163,7 +167,13 @@ export class GoogleCalendar {
   }
 
   private saveToken(token: Token) {
-    if (!safeStorage.isEncryptionAvailable()) throw new Error("Can't store the Google sign-in securely on this computer");
+    if (!canEncrypt()) {
+      throw new Error(
+        process.platform === 'linux'
+          ? "Can't store the Google sign-in securely: no keyring found. Install GNOME Keyring or KWallet, log in again, then retry."
+          : "Can't store the Google sign-in securely on this computer",
+      );
+    }
     mkdirSync(this.dir, { recursive: true });
     writeFileSync(this.tokenPath, safeStorage.encryptString(JSON.stringify(token)));
     rmSync(this.legacyTokenPath, { force: true });

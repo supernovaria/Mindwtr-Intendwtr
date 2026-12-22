@@ -11,12 +11,13 @@
     "dev:mock": "node scripts/dev-mock.mjs",
     "dev:web": "vite",
     "build": "node scripts/build.mjs",
-    "dist": "node scripts/build.mjs && electron-builder --win nsis --publish never",
+    "dist": "node scripts/build.mjs && electron-builder --publish never",
     "start": "electron .",
     "mock-api": "node scripts/mock-local-api.mjs --port 3457 --token dev-token",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "icons": "electron scripts/make-icons.cjs build-resources/icon.svg src/public"
+    "icons": "electron scripts/make-icons.cjs build-resources/icon.svg src/public build-resources/tray.svg",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "@babel/runtime": "^7.29.17",
@@ -73,6 +74,57 @@
       "oneClick": true,
       "perMachine": false,
       "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build-resources/icon.icns",
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "notarize": false,
+      "artifactName": "${productName}-${version}-mac-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build-resources/icon.png",
+      "category": "Office",
+      "executableName": "intendwtr",
+      "syncDesktopName": true,
+      "maintainer": "Intendwtr contributors <noreply@users.noreply.github.com>",
+      "synopsis": "Daily focus layer for Mindwtr",
+      "artifactName": "${productName}-${version}-linux-${arch}.${ext}"
+    },
+    "toolsets": {
+      "appimage": "1.0.3"
     }
-  }
+  },
+  "desktopName": "intendwtr.desktop"
 }

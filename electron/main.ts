@@ -1,15 +1,20 @@
 // Electron main process: the triage window, the always-on-top focus strip, and
 // the IPC surface behind `window.intendwtr` (bridge.ts). The Mindwtr token
 // stays here; the page only sees API responses.
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, screen, shell, Tray } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, Notification, screen, shell, Tray } from 'electron';
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { autostartOn, refreshAutostart, setAutostart } from './autostart';
 import { IPC, type AppSettings, type RawRequest, type StripMode, type StripPlacement, type WindowName } from './bridge';
 import { GoogleCalendar } from './gcal';
 import * as mindwtr from './mindwtr';
 
 const devUrl = process.env.VITE_DEV_SERVER_URL;
+const isWindows = process.platform === 'win32';
+const isMac = process.platform === 'darwin';
+const isLinux = process.platform === 'linux';
 const windows: Partial<Record<WindowName, BrowserWindow>> = {};
 let quitting = false;
 let tray: Tray | null = null;
@@ -19,12 +24,12 @@ let lastShown: WindowName = 'triage';
 
 // Settings the main process needs before any window loads (the page keeps the rest).
 interface MainSettings {
-  /** The focus strip floats, or sits as a bar over the taskbar. */
+  /** The focus strip floats, or sits as a bar over the taskbar (Windows only). */
   stripMode: StripMode;
   /** Taskbar bar: distance from the screen's left edge, and its width. */
   taskbarLeft: number;
   taskbarWidth: number;
-  /** Start with Windows was switched on once, on the first run; after that it's the user's. */
+  /** Windows: Start with Windows was switched on once, on the first run; after that it's the user's. */
   loginItemSetUp: boolean;
 }
 const MAIN_DEFAULTS: MainSettings = { stripMode: 'floating', taskbarLeft: 900, taskbarWidth: 480, loginItemSetUp: false };
@@ -33,7 +38,7 @@ function readMainSettings(): MainSettings {
   try {
     const raw = JSON.parse(readFileSync(settingsPath(), 'utf8')) as Partial<MainSettings>;
     return {
-      stripMode: raw.stripMode === 'taskbar' ? 'taskbar' : 'floating',
+      stripMode: isWindows && raw.stripMode === 'taskbar' ? 'taskbar' : 'floating',
       taskbarLeft: typeof raw.taskbarLeft === 'number' ? raw.taskbarLeft : MAIN_DEFAULTS.taskbarLeft,
       taskbarWidth: typeof raw.taskbarWidth === 'number' ? raw.taskbarWidth : MAIN_DEFAULTS.taskbarWidth,
       loginItemSetUp: raw.loginItemSetUp === true,
@@ -50,26 +55,49 @@ function writeMainSettings(change: Partial<MainSettings>) {
   }
 }
 /**
- * Start with Windows. Run from source (no installer: Smart App Control blocks
+ * Starting at login. On Linux this is a .desktop file (autostart.ts); on macOS
+ * a login item, which can only be the app itself, so not a run from source.
+ *
+ * On Windows, run from source (no installer: Smart App Control blocks
  * unsigned installers), the login item starts this electron.exe with the app
  * folder, which loads the last build (`npm run build`).
  */
 const loginItem = () => (app.isPackaged || devUrl ? {} : { path: process.execPath, args: [app.getAppPath()] });
+const openAtLoginLabel = isWindows ? 'Start with Windows' : isMac ? 'Open at login' : 'Start when you log in';
+/** What starts this app on Linux: the AppImage file (it runs from a temporary mount), or the program. */
+const linuxCommand = () => (process.env.APPIMAGE ? [process.env.APPIMAGE] : [process.execPath, ...(app.isPackaged ? [] : [app.getAppPath()])]);
+function openAtLoginBlocked(): AppSettings['openAtLoginBlocked'] {
+  if (isMac && !app.isPackaged) return { note: 'only in the installed app', hint: 'Not when run from source' };
+  if (devUrl) return { note: 'not in a dev run', hint: 'Not in a dev run (npm run dev); use npm start' };
+  // Opened from the disk image or Downloads, the login item would point at a place that goes away.
+  if (isMac && !app.isInApplicationsFolder()) return { note: 'move the app to Applications first', hint: 'Drag Intendwtr into your Applications folder, then open it from there' };
+  return null;
+}
 function openAtLogin(): boolean {
-  return !devUrl && app.getLoginItemSettings(loginItem()).openAtLogin;
+  if (openAtLoginBlocked()) return false;
+  return isLinux ? autostartOn() : app.getLoginItemSettings(loginItem()).openAtLogin;
 }
 function setOpenAtLogin(on: boolean) {
-  if (!devUrl) app.setLoginItemSettings({ openAtLogin: on, ...loginItem() });
+  if (openAtLoginBlocked()) return;
+  if (isLinux) {
+    setAutostart(on, linuxCommand());
+    tray?.setContextMenu(trayMenu()); // its tick
+  } else app.setLoginItemSettings({ openAtLogin: on, ...loginItem() });
 }
-/** Start with Windows is on by default (like Mindwtr QuickAdd): switch it on at the first run. */
+/**
+ * Start with Windows is on by default (like Mindwtr QuickAdd): switch it on at
+ * the first run. On macOS and Linux it stays off until it's switched on.
+ */
 function setUpLoginItem() {
-  if (devUrl || readMainSettings().loginItemSetUp) return;
+  if (isLinux && !devUrl) refreshAutostart(linuxCommand());
+  if (!isWindows || devUrl || readMainSettings().loginItemSetUp) return;
   setOpenAtLogin(true);
   writeMainSettings({ loginItemSetUp: true });
 }
 
-/** The app icon (an .ico, so Windows picks the right size for tray, taskbar and title bar). */
-const iconPath = () => join(__dirname, '..', '..', devUrl ? 'src/public' : 'dist', 'icon.ico');
+const publicFile = (name: string) => join(__dirname, '..', '..', devUrl ? 'src/public' : 'dist', name);
+/** The app icon (on Windows an .ico, so it picks the right size for tray, taskbar and title bar). */
+const iconPath = () => publicFile(isWindows ? 'icon.ico' : 'icon.png');
 const APP_ID = 'com.supernovaria.intendwtr';
 
 /**
@@ -94,7 +122,7 @@ function shortcutIconPath(): string {
  * each start (pointing at wherever it runs from now).
  */
 function writeStartMenuShortcut() {
-  if (devUrl || process.platform !== 'win32') return;
+  if (devUrl || !isWindows) return;
   const link = join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Intendwtr.lnk');
   const fromSource = !app.isPackaged;
   shell.writeShortcutLink(link, 'create', {
@@ -111,7 +139,8 @@ function writeStartMenuShortcut() {
 function appSettings(): AppSettings {
   return {
     openAtLogin: openAtLogin(),
-    canOpenAtLogin: !devUrl,
+    openAtLoginLabel,
+    openAtLoginBlocked: openAtLoginBlocked(),
   };
 }
 
@@ -266,16 +295,21 @@ function createWindows() {
     // A tool window: no taskbar button and not in Alt+Tab (it is always on top anyway).
     // The tray brings it back after it's hidden.
     skipTaskbar: true,
-    ...(process.platform === 'win32' ? { type: 'toolbar' } : {}),
+    ...(isWindows ? { type: 'toolbar' } : {}),
+    // macOS: only a panel can float over another app's full-screen window.
+    ...(isMac ? { type: 'panel', maximizable: false, fullscreenable: false } : {}),
     show: false,
     resizable: true,
     webPreferences: webPreferences(),
   });
+  // Virtual desktops and Spaces: the strip comes along. A panel needs no change
+  // of process type for that (which would hide the Dock icon for a moment).
+  if (!isWindows) strip.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   applyStripMode(strip);
   // The taskbar button takes its icon from these window properties (else from a
   // cached copy of the Start menu entry's); the content-named copy keeps it fresh.
   // The relaunch command also makes "Pin to taskbar" start Intendwtr, not bare Electron.
-  if (process.platform === 'win32' && !devUrl) {
+  if (isWindows && !devUrl) {
     const details = {
       appId: APP_ID,
       appIconPath: shortcutIconPath(),
@@ -289,23 +323,42 @@ function createWindows() {
   // strip; turn that into hide (a minimized tool window would have no taskbar
   // button to come back from). The strip has no other way to maximize.
   strip.on('maximize', () => {
+    if (isMac) return; // not maximizable there
     strip.unmaximize();
-    strip.hide();
+    if (isWindows) strip.hide();
   });
   windows.triage = triage;
   windows.strip = strip;
   for (const [name, win] of Object.entries(windows) as [WindowName, BrowserWindow][]) {
     load(win, name);
-    win.on('moved', () => saveBounds(name, win));
-    win.on('resized', () => saveBounds(name, win));
+    if (isLinux) {
+      // No "finished moving" events here: save once it has been still for a moment.
+      let timer: ReturnType<typeof setTimeout>;
+      const save = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          if (!win.isDestroyed()) saveBounds(name, win);
+        }, 500);
+      };
+      win.on('move', save);
+      win.on('resize', save);
+    } else {
+      win.on('moved', () => saveBounds(name, win));
+      win.on('resized', () => saveBounds(name, win));
+    }
     // Closing a window hides it; the app keeps running in the tray (Quit is in the tray menu).
     win.on('close', (event) => {
       if (quitting) return;
       event.preventDefault();
       win.hide();
-      if (!toldAboutTray && tray && process.platform === 'win32') {
+      if (toldAboutTray) return;
+      if (isWindows && tray) {
         toldAboutTray = true;
         tray.displayBalloon({ title: 'Intendwtr is still running', content: 'Find it in the tray. Quit from its menu there.', iconType: 'info' });
+      } else if (isLinux) {
+        // Not every Linux desktop shows tray icons, so name the way back that always works.
+        toldAboutTray = true;
+        new Notification({ title: 'Intendwtr is still running', body: 'Open it again from your apps or its tray icon. To quit, press Ctrl+Q in its main window.' }).show();
       }
     });
     win.webContents.setWindowOpenHandler(({ url }) => {
@@ -349,23 +402,55 @@ function fitStripHeight(win: BrowserWindow, contentHeight: number) {
   }
 }
 
+function trayMenu() {
+  return Menu.buildFromTemplate([
+    { label: 'Focus strip', click: () => switchTo('strip') },
+    { label: 'Plan today (triage)', click: () => switchTo('triage') },
+    { type: 'separator' },
+    ...(openAtLoginBlocked() ? [] : [{ label: openAtLoginLabel, type: 'checkbox' as const, checked: openAtLogin(), click: (item: Electron.MenuItem) => setOpenAtLogin(item.checked) }]),
+    { label: 'Quit Intendwtr', click: () => { quitting = true; app.quit(); } },
+  ]);
+}
+
 function createTray() {
-  tray = new Tray(nativeImage.createFromPath(iconPath()));
+  // macOS: a black shape with "Template" in its name, which the menu bar recolours.
+  tray = new Tray(nativeImage.createFromPath(isMac ? publicFile('trayTemplate.png') : iconPath()));
   tray.setToolTip('Intendwtr');
-  const menu = () =>
+  if (isMac) {
+    // Menu bar icons open their menu on any click; the Dock icon brings the window back.
+    tray.on('click', () => tray?.popUpContextMenu(trayMenu()));
+  } else {
+    tray.on('click', () => {
+      const visible = Object.values(windows).find((w) => w?.isVisible() && !w.isMinimized());
+      if (visible) visible.focus();
+      else switchTo(lastShown);
+    });
+  }
+  // Linux draws the menu itself, so it has to be handed over beforehand.
+  if (isLinux) tray.setContextMenu(trayMenu());
+  else tray.on('right-click', () => tray?.popUpContextMenu(trayMenu()));
+}
+
+/** macOS: the menu bar. Copy, paste and undo in text fields only work through its Edit menu. */
+function createMacMenu() {
+  Menu.setApplicationMenu(
     Menu.buildFromTemplate([
-      { label: 'Focus strip', click: () => switchTo('strip') },
-      { label: 'Plan today (triage)', click: () => switchTo('triage') },
-      { type: 'separator' },
-      ...(devUrl ? [] : [{ label: 'Start with Windows', type: 'checkbox' as const, checked: openAtLogin(), click: (item: Electron.MenuItem) => setOpenAtLogin(item.checked) }]),
-      { label: 'Quit Intendwtr', click: () => { quitting = true; app.quit(); } },
-    ]);
-  tray.on('click', () => {
-    const visible = Object.values(windows).find((w) => w?.isVisible() && !w.isMinimized());
-    if (visible) visible.focus();
-    else switchTo(lastShown);
-  });
-  tray.on('right-click', () => tray?.popUpContextMenu(menu()));
+      { role: 'appMenu' },
+      { role: 'fileMenu' },
+      { role: 'editMenu' },
+      ...(app.isPackaged ? [] : [{ role: 'viewMenu' as const }]),
+      { role: 'windowMenu' },
+    ]),
+  );
+}
+
+/** Started again, or clicked in the Dock: show the window that was there last. */
+function bringBack() {
+  const visible = Object.values(windows).find((w) => w?.isVisible());
+  if (visible) {
+    if (visible.isMinimized()) visible.restore();
+    visible.focus();
+  } else switchTo(lastShown);
 }
 
 function switchTo(to: WindowName) {
@@ -433,7 +518,7 @@ function registerIpc(gcal: GoogleCalendar) {
     return appSettings();
   });
   ipcMain.handle(IPC.placeStrip, (_e, mode: unknown) => {
-    const next: StripMode = mode === 'taskbar' ? 'taskbar' : 'floating';
+    const next: StripMode = isWindows && mode === 'taskbar' ? 'taskbar' : 'floating';
     if (next !== readMainSettings().stripMode) {
       writeMainSettings({ stripMode: next });
       if (windows.strip) applyStripMode(windows.strip);
@@ -503,21 +588,32 @@ function registerIpc(gcal: GoogleCalendar) {
   );
 }
 
-if (!app.requestSingleInstanceLock()) {
+/**
+ * Linux with Wayland: a Wayland app can't place its own windows or keep one on
+ * top, which is all the focus strip is. Through XWayland it can, so start
+ * again with that. It has to be on the command line: by the time this code
+ * runs, Electron has already chosen. Passing --ozone-platform=… overrides this.
+ */
+function restartOnXwayland(): boolean {
+  const wayland = process.env.XDG_SESSION_TYPE === 'wayland' || Boolean(process.env.WAYLAND_DISPLAY);
+  if (!isLinux || !wayland || !process.env.DISPLAY || process.argv.some((a) => a.startsWith('--ozone-platform='))) return false;
+  spawn(process.env.APPIMAGE ?? process.execPath, [...process.argv.slice(1), '--ozone-platform=x11'], { detached: true, stdio: 'inherit' }).unref();
+  return true;
+}
+
+if (restartOnXwayland()) {
+  app.exit();
+} else if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
-    const visible = Object.values(windows).find((w) => w?.isVisible());
-    if (visible) {
-      if (visible.isMinimized()) visible.restore();
-      visible.focus();
-    } else switchTo(lastShown);
-  });
+  app.on('second-instance', bringBack);
+  if (isMac) app.on('activate', () => { if (windows.triage) bringBack(); });
   app.whenReady().then(() => {
     app.setAppUserModelId(APP_ID);
     setUpLoginItem();
     writeStartMenuShortcut();
     registerIpc(new GoogleCalendar(app.getPath('userData'), (url) => shell.openExternal(url)));
+    if (isMac) createMacMenu();
     createWindows();
     createTray();
   });

@@ -1,6 +1,7 @@
 // Settings shared by both windows (stored on this machine only).
 import { useEffect, useRef, useState } from 'react';
 import type { AppSettings } from '../../electron/bridge';
+import { hasTaskbarView } from '../backend/platform';
 import { bridge } from '../backend/transport';
 import { useSettings } from '../state/settings';
 import { SECTION_TITLES, type SectionKey } from '../state/sections';
@@ -49,17 +50,19 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
         <input type="checkbox" checked={showNext} onChange={(e) => update({ showNext: e.target.checked })} />
         <span>Show next tasks in the focus strip</span>
       </label>
-      <div className="settings-row stacked">
-        <span>Focus strip</span>
-        <span className="settings-choice">
-          <label>
-            <input type="radio" name="strip-mode" checked={stripMode === 'floating'} onChange={() => update({ stripMode: 'floating' })} /> Floating window
-          </label>
-          <label>
-            <input type="radio" name="strip-mode" checked={stripMode === 'taskbar'} onChange={() => update({ stripMode: 'taskbar' })} /> Bar on the taskbar
-          </label>
-        </span>
-      </div>
+      {hasTaskbarView && (
+        <div className="settings-row stacked">
+          <span>Focus strip</span>
+          <span className="settings-choice">
+            <label>
+              <input type="radio" name="strip-mode" checked={stripMode === 'floating'} onChange={() => update({ stripMode: 'floating' })} /> Floating window
+            </label>
+            <label>
+              <input type="radio" name="strip-mode" checked={stripMode === 'taskbar'} onChange={() => update({ stripMode: 'taskbar' })} /> Bar on the taskbar
+            </label>
+          </span>
+        </div>
+      )}
       <div className="settings-row stacked">
         <span>Times</span>
         <span className="settings-choice">
@@ -132,7 +135,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Desktop app only: start with Windows. */
+/** Desktop app only: start with the computer. */
 function DesktopSettings() {
   const [app, setApp] = useState<AppSettings | null>(null);
   useEffect(() => {
@@ -140,14 +143,14 @@ function DesktopSettings() {
   }, []);
   if (!app || !bridge) return null;
   return (
-    <label className="settings-row" title={app.canOpenAtLogin ? undefined : 'Not in a dev run (npm run dev); use npm start'}>
+    <label className="settings-row" title={app.openAtLoginBlocked?.hint}>
       <input
         type="checkbox"
         checked={app.openAtLogin}
-        disabled={!app.canOpenAtLogin}
+        disabled={app.openAtLoginBlocked !== null}
         onChange={async (e) => setApp(await bridge!.app.setOpenAtLogin(e.target.checked))}
       />
-      <span>Start with Windows{app.canOpenAtLogin ? '' : ' (not in a dev run)'}</span>
+      <span>{app.openAtLoginLabel}{app.openAtLoginBlocked && ` (${app.openAtLoginBlocked.note})`}</span>
     </label>
   );
 }
