@@ -144,6 +144,7 @@ const start = () => {
 };
 const running = () => fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`).then(() => true, () => false);
 const app = start();
+let onTop; // Linux: the strip's X11 window id
 
 try {
   const triage = await connect('triage');
@@ -184,8 +185,9 @@ try {
   if (isLinux) {
     // Asked of the X server, so this also shows the app runs on X11 / XWayland.
     const ids = (tryRun('xprop', ['-root', '_NET_CLIENT_LIST_STACKING']) ?? '').match(/0x[0-9a-f]+/g) ?? [];
-    const windows = ids.map((id) => tryRun('xprop', ['-id', id, '_NET_WM_STATE', 'WM_CLASS']) ?? '').filter((w) => w.includes('intendwtr'));
-    check('the strip is kept on top', windows.some((w) => w.includes('_NET_WM_STATE_ABOVE')), windows.map((w) => w.replace(/\s+/g, ' ').trim()).join(' | '));
+    const windows = ids.map((id) => ({ id, props: (tryRun('xprop', ['-id', id, '_NET_WM_STATE', 'WM_CLASS']) ?? '').replace(/\s+/g, ' ').trim() })).filter((w) => w.props.includes('intendwtr'));
+    onTop = windows.find((w) => w.props.includes('_NET_WM_STATE_ABOVE'))?.id;
+    check('the strip is kept on top', Boolean(onTop), windows.map((w) => w.props).join(' | '));
   }
 
   // Start at login, switched on and off again.
@@ -199,7 +201,10 @@ try {
   check('and it can be switched off', off.openAtLogin === false);
 
   // Closing hides; the app keeps running; opening it again brings the window back.
-  await strip.evaluate(`setTimeout(() => window.close(), 0)`);
+  // Closed from outside, as a person would: window.close() in the page takes another path.
+  if (isLinux) tryRun('wmctrl', ['-i', '-c', onTop]);
+  else if (isMac) tryRun('osascript', ['-e', 'tell application "System Events" to keystroke "w" using command down']);
+  else tryRun('taskkill', ['/pid', String(app.pid)]);
   await until('the strip to hide', async () => !(await strip.visible()));
   await sleep(1500);
   check('closing hides the window, the app keeps running', await running());
