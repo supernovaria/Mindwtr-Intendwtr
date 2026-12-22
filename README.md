@@ -4,9 +4,39 @@ A daily-focus layer for [Mindwtr](https://github.com/dongdongbh/Mindwtr): pick a
 
 See `project-description.md` (product spec) and `docs/decisions.md` (settled decisions; these win where they differ).
 
-## Run
+## Install
 
-Electron app (React + TypeScript). Needs Node 20+.
+Intendwtr runs on Windows, Linux and macOS. Mindwtr must be running on the same computer, with **Settings → Advanced → Enable local API server** turned on. Intendwtr finds the rest in Mindwtr's own config, so there is nothing to set up.
+
+There are no releases yet. The installers are made for every pull request: open the latest run of [Build](../../actions/workflows/build.yml) and download them under **Artifacts** (needs a GitHub login; they are kept for 14 days). Or build them yourself with `npm run dist`, on the system they are for. None of them is signed.
+
+**Windows:** run it from source, see [below](#everyday-use-run-from-source). The installer (`Intendwtr-Setup-….exe`) works only where Smart App Control is off.
+
+**Linux** (x64):
+- Ubuntu, Debian and relatives: `sudo apt install ./Intendwtr-…-linux-amd64.deb`
+- Others: make the `.AppImage` file executable (`chmod +x`) and open it.
+
+**macOS** 13 or newer: open the `.dmg` (`arm64` for Apple silicon, `x64` for Intel) and drag Intendwtr into Applications. The first time, macOS says it can't check the app, because it isn't signed by a registered developer:
+1. Open Intendwtr, and click **Done** in the message.
+2. Go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to Intendwtr.
+3. Confirm. After that it opens normally. A new version needs this again.
+
+If macOS says the app "is damaged", run `xattr -dr com.apple.quarantine /Applications/Intendwtr.app` in Terminal.
+
+### What differs per system
+
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| Taskbar view | yes | no | no |
+| Start at login | on from the first run | off until you turn it on in ⚙ Settings; needs the app in Applications | off until you turn it on in ⚙ Settings |
+| Closed the window? | tray icon | Dock or menu bar icon | open it again from your apps, or the tray icon if your desktop shows those |
+| Quit | tray menu | ⌘Q | Ctrl+Q in the main window, or the tray menu |
+
+On Linux with Wayland, Intendwtr runs through XWayland, because Wayland doesn't let an app keep a window on top or place it. With fractional scaling it can look slightly blurry. `--ozone-platform=wayland` turns this off, and with it the always-on-top strip.
+
+## Run from source
+
+Electron app (React + TypeScript). Needs Node 20+ (22+ for `npm run smoke`).
 
 Electron is pinned to 45.0.0 on purpose: Smart App Control on Windows blocks Electron builds it doesn't know yet (see docs/decisions.md, D10).
 
@@ -14,8 +44,6 @@ Electron is pinned to 45.0.0 on purpose: Smart App Control on Windows blocks Ele
 npm install
 npm run dev          # desktop app, talks to your running Mindwtr
 ```
-
-Mindwtr must be running with **Settings → Advanced → Enable local API server** turned on. Intendwtr finds the port and token in Mindwtr's own config, so there is nothing to set up.
 
 ### Against the mock (no real data touched)
 
@@ -28,9 +56,11 @@ Or just the UI in a browser: `npm run mock-api` and `npm run dev:web`, then open
 ### Tests
 
 ```powershell
-npm test             # parser + sync rules
+npm test             # parser + sync rules, where Mindwtr's files are per system
 npm run typecheck
 ```
+
+Every pull request also builds the installers on Windows, Linux and macOS and starts them against the mock (`scripts/smoke.mjs`); screenshots are under the run's Artifacts. Don't run the smoke test on your own Windows PC: it would add a login item and a Start menu entry.
 
 ## How it talks to Mindwtr
 
@@ -42,18 +72,18 @@ npm run typecheck
 
 ## Google Calendar
 
-Open ⚙ Settings → Google Calendar, choose the downloaded OAuth client file (a "Desktop app" client; steps in `emily-tasks.md`), and click **Connect Google Calendar**. Then choose which calendars to show. The calendar is hidden until it is connected. The file is kept as `credentials.json` in `%APPDATA%\intendwtr\`.
+Open ⚙ Settings → Google Calendar, choose the downloaded OAuth client file (a "Desktop app" client; steps in `emily-tasks.md`), and click **Connect Google Calendar**. Then choose which calendars to show. The calendar is hidden until it is connected. The file is kept as `credentials.json` in `%APPDATA%\intendwtr\` (macOS: `~/Library/Application Support/Intendwtr/`, Linux: `~/.config/Intendwtr/`). The sign-in itself is stored encrypted; on Linux that needs a keyring (GNOME Keyring or KWallet), and without one Intendwtr won't connect to Google.
 
 ## Everyday use: run from source
 
-There is no installer for now: Smart App Control blocks unsigned installers, and builds aren't signed (docs/decisions.md, D17). Run the built app from the repo instead:
+On Windows with Smart App Control on, unsigned installers are blocked (docs/decisions.md, D17). Run the built app from the repo instead; this works on Linux and macOS too:
 
 ```powershell
 npm run build
 npm start
 ```
 
-Rebuild after pulling changes. "Start with Windows" in ⚙ Settings works with `npm start` (not with `npm run dev`). `npm run dist` still builds an installer, but Smart App Control stops it.
+Rebuild after pulling changes. "Start with Windows" in ⚙ Settings works with `npm start` (not with `npm run dev`; on macOS only the installed app can start at login).
 
 ## License
 

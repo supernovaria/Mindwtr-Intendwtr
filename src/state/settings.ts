@@ -1,5 +1,6 @@
 // App settings, local to this machine (localStorage, shared by both windows).
 import { create } from 'zustand';
+import { hasTaskbarView } from '../backend/platform';
 
 export interface Place {
   name: string;
@@ -16,7 +17,7 @@ export interface Settings {
   weatherPlace: Place;
   /** Time blocks: also write each work block's tasks into the calendar event's description. */
   writeBlockTasks: boolean;
-  /** The focus strip floats, or sits as a bar on the taskbar (desktop). */
+  /** The focus strip floats, or sits as a bar on the taskbar (Windows). */
   stripMode: 'floating' | 'taskbar';
   /** Focus strip: the Pomodoro panel is open (the titlebar's timer button). */
   pomodoro: boolean;
@@ -57,7 +58,8 @@ function load(): Settings {
     const raw = localStorage.getItem(KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const saved = JSON.parse(raw) as Partial<Settings>;
-    return { ...DEFAULT_SETTINGS, ...saved, triageOpen: { ...DEFAULT_SETTINGS.triageOpen, ...saved.triageOpen } };
+    const settings = { ...DEFAULT_SETTINGS, ...saved, triageOpen: { ...DEFAULT_SETTINGS.triageOpen, ...saved.triageOpen } };
+    return hasTaskbarView ? settings : { ...settings, stripMode: 'floating' };
   } catch {
     return DEFAULT_SETTINGS;
   }

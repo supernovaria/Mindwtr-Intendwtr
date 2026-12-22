@@ -1,0 +1,97 @@
+# Checks and builds Intendwtr for Windows, Linux and macOS, starts each build
+# against a mock Mindwtr, and keeps installers and screenshots as artifacts of
+# the run. Nothing is signed, released or published.
+name: Build
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      # electron-builder skips signing in pull requests, also the ad-hoc kind that
+      # Apple silicon needs. There are no certificates or secrets here to protect.
+      CSC_FOR_PULL_REQUEST: 'true'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run dist
+
+      - name: Start it (Windows)
+        if: runner.os == 'Windows'
+        run: node scripts/smoke.mjs --out screenshots/windows -- release/win-unpacked/Intendwtr.exe
+
+      - name: Install what a Linux desktop has
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb openbox x11-utils wmctrl xdotool imagemagick mutter xwayland dbus-x11
+      - name: Install the .deb and start it (Linux, X11)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y -q ./release/*.deb
+          xvfb-run -a -s '-screen 0 1440x900x24' dbus-run-session -- bash -c 'openbox & sleep 1; node scripts/smoke.mjs --out screenshots/linux-deb -- /usr/bin/intendwtr'
+      - name: Start the AppImage (Linux, X11)
+        if: runner.os == 'Linux' && !cancelled()
+        run: |
+          chmod +x release/*.AppImage
+          xvfb-run -a -s '-screen 0 1440x900x24' bash -c 'openbox & sleep 1; node scripts/smoke.mjs --out screenshots/linux-appimage -- "$(ls "$PWD"/release/*.AppImage)"'
+      - name: Start both in a Wayland session (Linux, GNOME's window manager)
+        if: runner.os == 'Linux' && !cancelled()
+        run: |
+          export XDG_RUNTIME_DIR="$(mktemp -d)" XDG_SESSION_TYPE=wayland
+          for app in "deb /usr/bin/intendwtr" "appimage $(ls "$PWD"/release/*.AppImage)"; do
+            set -- $app
+            dbus-run-session -- mutter --headless --virtual-monitor 1440x900 --wayland -- node scripts/smoke.mjs --out "screenshots/linux-wayland-$1" -- "$2"
+            grep -q '^all good' "screenshots/linux-wayland-$1/smoke.log"
+          done
+
+      - name: Install from the disk image and start it (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          arch=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)
+          hdiutil attach -quiet -nobrowse -mountpoint /tmp/dmg release/*-mac-$arch.dmg
+          cp -R /tmp/dmg/Intendwtr.app /Applications/
+          codesign --verify --deep --strict --verbose=2 /Applications/Intendwtr.app
+          node scripts/smoke.mjs --out screenshots/macos-$arch -- /Applications/Intendwtr.app/Contents/MacOS/Intendwtr
+
+      - uses: actions/upload-artifact@v7
+        if: '!cancelled()'
+        with:
+          name: screenshots-${{ matrix.os }}
+          path: screenshots
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        if: matrix.os != 'macos-15-intel' # the other Mac builds both kinds too
+        with:
+          name: installers-${{ runner.os }}
+          path: |
+            release/*.exe
+            release/*.AppImage
+            release/*.deb
+            release/*.dmg
+            release/*.zip
+          if-no-files-found: error
+          retention-days: 14

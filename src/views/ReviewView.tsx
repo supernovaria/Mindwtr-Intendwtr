@@ -2,6 +2,7 @@
 // goes, and whether it was enough. Works for today and, the next morning, for
 // yesterday. Looking back at a day opens it as a diary (DiaryBook).
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { shortcut } from '../backend/platform';
 import { useStore } from '../state/store';
 import { emptyReview, useReviews, type Choice, type Review, type StepTaken, type TitledTask } from '../state/review';
 import { useSettings } from '../state/settings';
@@ -177,7 +178,7 @@ export function ReviewView({ date }: { date: string }) {
               <footer className="review-foot">
                 {step > 1 ? <button type="button" className="quiet-button" onClick={() => go((step - 1) as 1 | 2)}><Icon name="back" /> Back</button> : <span />}
                 <button type="button" className="btn btn-primary btn-large" disabled={closing} onClick={() => void forward()}>
-                  {step < 3 ? 'Continue' : closing ? 'Saving…' : 'Close the day'} <kbd>Ctrl ↵</kbd>
+                  {step < 3 ? 'Continue' : closing ? 'Saving…' : 'Close the day'} <kbd>{shortcut('↵').replace('+', ' ')}</kbd>
                 </button>
               </footer>
             </section>
@@ -351,7 +352,7 @@ function Left({ oneByOne, date, left, review, isToday, online, update, onBig, br
                   {choice === 'waiting' && (
                     <label className="left-waiting">
                       <Icon name="waiting" size={14} /> Waiting on
-                      <input className="text-input" autoFocus={isOpen} placeholder="a reply from Sam" value={review.waitingOn[t.id] ?? ''} onChange={(e) => update({ waitingOn: { ...review.waitingOn, [t.id]: e.target.value } })} onKeyDown={(e) => { if (e.key === 'Enter' && oneByOne && !e.ctrlKey && !e.nativeEvent.isComposing) { e.preventDefault(); put(t.id, 'waiting'); } }} />
+                      <input className="text-input" autoFocus={isOpen} placeholder="a reply from Sam" value={review.waitingOn[t.id] ?? ''} onChange={(e) => update({ waitingOn: { ...review.waitingOn, [t.id]: e.target.value } })} onKeyDown={(e) => { if (e.key === 'Enter' && oneByOne && !e.ctrlKey && !e.metaKey && !e.nativeEvent.isComposing) { e.preventDefault(); put(t.id, 'waiting'); } }} />
                     </label>
                   )}
                 </div>

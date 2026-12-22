@@ -15,6 +15,7 @@ import { CalendarPanel, useCalendarShown, useCalendarSync } from '../components/
 import { ConnectionBanner } from '../components/ConnectionBanner';
 import { QuickAddBox } from '../components/QuickAddBox';
 import { okToMarkDone } from '../components/confirmDone';
+import { TurnArrow } from '../components/TurnArrow';
 import { ViewSwitch } from '../components/ViewSwitch';
 import { PlacePickerHost, usePlacing } from '../components/PlacePicker';
 import { saveTitle, useTitleEditing } from '../components/TitleField';
@@ -159,13 +160,13 @@ export function StripView() {
   // Done, or Undo in its place right after Done.
   const doneButton = (task: Task | undefined) =>
     lastDone ? (
-      <button ref={undoRef} className="btn btn-undo" onClick={undo} title={`Undo: mark "${lastDone.title}" not done`}>↶ Undo</button>
+      <button ref={undoRef} className="btn btn-undo" onClick={undo} title={`Undo: mark "${lastDone.title}" not done`}><TurnArrow back /> Undo</button>
     ) : task ? (
       <button className="btn btn-primary btn-done" disabled={!online} onClick={(e) => markDone(task, e.currentTarget)} title="Done" aria-label="Done">✓</button>
     ) : null;
   const skipButton = (task: Task) => (
     <button className="btn btn-muted btn-skip" onClick={() => void skip(task.id, focus.ids)} disabled={!online || rest.length === 0} title="Skip: move down one, passing over tasks you already skipped" aria-label="Skip">
-      ↷
+      <TurnArrow />
     </button>
   );
   const switchButton = !showNext && rest.length > 0 && (

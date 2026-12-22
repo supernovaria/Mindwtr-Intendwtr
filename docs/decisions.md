@@ -103,7 +103,7 @@ Changed:
 - **Errors:** a list of dismissable messages instead of one banner that the next error replaces.
 - **Calendar:** split creates the second half before shortening the original, and checks end-after-start and that the split time is inside the block (sample and Google paths share the rules). Only work blocks are editable or can hold tasks: your own timed events with no other guests (rooms don't count). Calendar changes reach the other window at once.
 - **Strip:** "Switch" opens the rest of the list (pick ↑ or drag to reorder) without turning on Next.
-- **Desktop:** closing a window hides it; the app lives in the tray (Quit is there). Start with Windows (Settings or tray) is switched on at the first run, like QuickAdd; after that it's Emily's choice. Run from source it starts this electron.exe with the last build, so it's off for `npm run dev`. Each start also writes a Start menu entry "Intendwtr" (run from source there's no installer to make one), so it can be started again after Quit. Both point at the folder it runs from: if that folder moves, start it once from the new place and toggle Start with Windows off and on.
+- **Desktop:** closing a window hides it; the app lives in the tray (Quit is there). Start with Windows (Settings or tray) is switched on at the first run, like QuickAdd; after that it's Emily's choice. Run from source it starts this electron.exe with the last build, so it's off for `npm run dev`. (macOS and Linux: D28.) Each start also writes a Start menu entry "Intendwtr" (run from source there's no installer to make one), so it can be started again after Quit. Both point at the folder it runs from: if that folder moves, start it once from the new place and toggle Start with Windows off and on.
 - **Google sign-in** is stored encrypted with Electron safeStorage (Windows DPAPI); an old plain-text token is encrypted on first use and the plain file removed.
 - Quick add removes the project it just created if creating the task then fails (Mindwtr's project delete is a soft delete). Ticking checklist items keeps fields Intendwtr doesn't know.
 - **Installer:** Smart App Control (On here) blocks the unsigned NSIS installer; it even stops `npm run dist`, which runs the installer stub to extract the uninstaller (Code Integrity event 3077). Electron's own exe isn't signed either; 45.0.0 runs only because its exact file has a reputation, so any changed exe is blocked too. Options are Emily's: keep running from source; sign builds with a code-signing certificate (e.g. Azure Trusted Signing); or turn off Smart App Control, which Windows can't turn back on without a reset. Nothing is signed.
@@ -121,7 +121,7 @@ Changed:
 ## D17. No installer for now: run from source (Emily, 2026-12-11)
 - Intendwtr runs from the repo: `npm run build`, then `npm start`. "Start with Windows" uses that setup.
 - No code signing, and Smart App Control stays on. The unsigned installer isn't used (SAC blocks it; see D15).
-- Revisit if a signed build is wanted later, e.g. for other machines.
+- Revisit if a signed build is wanted later, e.g. for other machines. (Unsigned builds for other systems: D28.)
 
 ## D18. Right-click menu; triage lists as in Mindwtr (Emily, 2026-12-12)
 - **Right-click a task** anywhere it is listed (triage lists, today's pick, the done list, the strip, its Next list, the taskbar bar): Show in Mindwtr, Mark done / Not done, Do now, Add to / Remove from today, Rename, Copy title, Move to someday. Items that don't apply are left out or greyed out.
@@ -142,7 +142,7 @@ Changed:
 
 ## D20. Icons (Emily, 2026-12-14)
 - Intendwtr: Mindwtr's white check on Mindwtr's blue gradient tile, enlarged, with its short stroke more upright and a dot above it so it reads as an "i". Intend-style ripples (flat oval rings, as in intend.do's logo): closed rings above, made a tilted crosshair by thin lines that are masked out where they cross the rings (so overlapping translucent layers don't add up to brighter spots); below, rings split into left and right crescents, with the check's low point in their middle. Emily picked this (variant C, top rings closed) over a tilted-crosshair version. QuickAdd: Mindwtr's logo with a plus in place of the check.
-- Source: `build-resources/icon.svg`; `npm run icons` renders `src/public/icon.png` and `icon.ico` with Electron's Chromium (`scripts/make-icons.cjs`). Windows, tray and the Start menu entry use the .ico. electron.exe's own icon stays Electron's (changing the exe would trip Smart App Control, D15).
+- Source: `build-resources/icon.svg`; `npm run icons` renders `src/public/icon.png` and `icon.ico` with Electron's Chromium (`scripts/make-icons.cjs`), plus the macOS and Linux icons and the menu bar icon (`tray.svg`). Windows, tray and the Start menu entry use the .ico. electron.exe's own icon stays Electron's (changing the exe would trip Smart App Control, D15).
 
 ## D21. Review of the day (Emily, 2026-12-21)
 - **Design:** three steps, one at a time (what got done; what's left; was it enough), filling the window, with choices visible per task and room to write. Picked from the "Intendwtr: review of the day" canvas; the other options stay there.
@@ -186,3 +186,14 @@ Changed:
 - Only newly typed ones count: words that were in the title before stay, and so do numbers (`#3`, `+49`) and unknown areas. Dates and quick add's other commands aren't read here.
 - Names that don't exist yet are made only on Enter. Leaving the field, or renaming in the taskbar bar (no room for suggestions), only uses existing ones.
 - One write and one undo for the whole change (`editTask`).
+
+## D28. Linux and macOS (Emily, 2026-12-22)
+- **Builds:** Linux AppImage and .deb (x64), macOS .dmg and .zip (Apple silicon and Intel), next to the Windows installer. Made by GitHub Actions (`.github/workflows/build.yml`) for every pull request, kept as artifacts of the run. Nothing is released or signed (D17 still holds). macOS builds are ad-hoc signed, because Apple silicon doesn't start apps without any signature; people still have to allow the app once (README).
+- **Each build is started in CI** against the mock (`scripts/smoke.mjs`), with Mindwtr's config in a temporary home: tasks show, Start my day opens the strip, closing hides, opening again brings it back. On Linux on X11 and in a Wayland session.
+- **Mindwtr's files** (`candidateDirs` in `electron/mindwtr.ts`, from Mindwtr's `storage.rs`): on Windows and macOS config and data are subfolders of one folder, before Mindwtr 1.3.2 the folder itself; on Linux they are two separate XDG folders. The Flatpak, snap and Mac App Store builds keep them in their own places, which are tried after the usual ones.
+- **Taskbar view is Windows only.** Elsewhere it isn't offered, and a saved choice becomes the floating strip.
+- **Strip on top, Linux:** Wayland has no way for an app to stay on top or to place its window, so in a Wayland session Intendwtr restarts itself through XWayland (`--ozone-platform=x11`), where both work. The switch only counts on the command line, hence the restart. Without XWayland it runs as a plain Wayland window.
+- **Strip on top, macOS:** the strip is a panel, the only kind of window that can sit over another app's full-screen window. It is on all Spaces; on Linux on all workspaces.
+- **Start at login** is off until switched on, on both: an AppImage or an app opened from the disk image may still move. Linux uses `~/.config/autostart/intendwtr.desktop`, rewritten at each start so it follows a new AppImage. macOS offers it only from the Applications folder.
+- **Google sign-in on Linux** needs a keyring. Without one Electron would "encrypt" with a fixed password, so Intendwtr refuses.
+- Shortcut hints show ⌘ on a Mac (`shortcut` in `src/backend/platform.ts`).

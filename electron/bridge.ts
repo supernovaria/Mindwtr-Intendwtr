@@ -64,10 +64,12 @@ export interface StripPlacement {
 }
 
 export interface AppSettings {
-  /** Start with Windows. */
+  /** Start with Windows (or the Mac, or the Linux session). */
   openAtLogin: boolean;
-  /** False with the Vite dev server (`npm run dev`), which won't be running at login. */
-  canOpenAtLogin: boolean;
+  /** What this system calls it. */
+  openAtLoginLabel: string;
+  /** Why it can't be switched on here (e.g. a dev run, which won't be running at login), or null. */
+  openAtLoginBlocked: { note: string; hint: string } | null;
 }
 
 /** One line of a right-click menu. */
@@ -76,6 +78,7 @@ export type MenuEntry = { id: string; label: string; enabled?: boolean } | { typ
 export interface IntendwtrBridge {
   /** Which window this page is in. */
   window: WindowName;
+  platform: NodeJS.Platform;
   request: (req: RawRequest) => Promise<RawResponse>;
   connection: () => Promise<ConnectionInfo>;
   focusLimit: () => Promise<number | null>;
@@ -96,7 +99,7 @@ export interface IntendwtrBridge {
   showMenu: (entries: MenuEntry[]) => Promise<string | null>;
   /** Native yes/no question over this window. True for the first (OK) button. */
   confirm: (q: { message: string; detail?: string; ok: string; cancel: string }) => Promise<boolean>;
-  /** Opens the task in the Mindwtr app (mindwtr://open?task=…). False if Windows couldn't open it. */
+  /** Opens the task in the Mindwtr app (mindwtr://open?task=…). False if the system couldn't open it. */
   openInMindwtr: (taskId: string) => Promise<boolean>;
   /** Puts text on the clipboard (from the main process: works while the window isn't focused). */
   copyText: (text: string) => Promise<void>;

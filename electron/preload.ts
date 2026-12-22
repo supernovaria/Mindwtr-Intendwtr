@@ -6,6 +6,7 @@ const windowName: WindowName = new URLSearchParams(globalThis.location.search).g
 
 const bridge: IntendwtrBridge = {
   window: windowName,
+  platform: process.platform,
   request: (req) => ipcRenderer.invoke(IPC.request, req),
   connection: () => ipcRenderer.invoke(IPC.connection),
   focusLimit: () => ipcRenderer.invoke(IPC.focusLimit),
