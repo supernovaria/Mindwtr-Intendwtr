@@ -238,9 +238,8 @@ export function TriageView() {
 
 /** A task title you can rename by double-clicking it (saved to Mindwtr). */
 function TaskTitle({ task }: { task: Task }) {
-  const renameTask = useStore((s) => s.renameTask);
   const online = useStore((s) => s.connection === 'online');
-  return <EditableTitle className="task-title" value={task.title} disabled={!online} onSave={(title) => void renameTask(task.id, title)} />;
+  return <EditableTitle className="task-title" value={task.title} task={task} disabled={!online} />;
 }
 
 function CandidateRow({ task, picked, onToggle, projects, areas, today }: {

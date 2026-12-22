@@ -21,6 +21,7 @@ Desktop doesn't need this, because it reads the file from your local Dropbox fol
 New since the last version. Restart Intendwtr first.
 
 - [ ] **Project or area:** in triage, click the project name under a task, or the folder that shows when you hover a task without one. Type a few letters and press Enter. Also try P on a selected task, right-click → Project or area…, and a new project name. Ctrl+Z takes it back. Check one of them in Mindwtr.
+- [ ] **Assign while typing:** double-click a task's title and type + (project), ! (area), @ (context) or # (tag): a list opens, Space or Enter picks. Enter saves. The same works when you add a task.
 - [ ] **Review of the day:** when a day is waiting, the diary icon turns into a blue "Review" button. In step 2, try the switch at the top right (one at a time, or a list). Close the day; the strip then says "Day closed". Tomorrow morning, tasks you kept for tomorrow are at the top of triage.
 - [ ] **Yesterday's review:** skip it one evening. The next morning the button offers yesterday. Check that yesterday's calendar shows on the left.
 - [ ] **What's in the way?:** right-click a task in triage → What's in the way? (it comes by itself after three days on the list). Try "It's too big" and "It's an ick task".

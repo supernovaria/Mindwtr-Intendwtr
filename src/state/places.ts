@@ -36,19 +36,21 @@ export function placeOptions(task: Task, projects: Project[], areas: Area[], que
   const ofProject = (p: Project) => withKey({ place: { projectId: p.id }, label: p.title, color: p.color });
   const hinted = (p: Project) => ({ ...ofProject(p), hint: p.areaId ? areaById.get(p.areaId)?.name : undefined });
 
-  const text = query.trim();
-  if (text) {
+  // `+` only projects, `!` only areas, as in quick add.
+  const marker = /^\s*([+!])/.exec(query)?.[1];
+  const text = query.trim().replace(/^[+!]\s*/, '');
+  if (text || marker) {
     const q = fold(text);
     const rank = (label: string) => {
       const l = fold(label);
       return l === q ? 0 : l.startsWith(q) ? 1 : l.split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(q)) ? 2 : l.includes(q) ? 3 : 9;
     };
-    const found = [...open.map(hinted), ...areas.map(ofArea)]
+    const found = [...(marker === '!' ? [] : open.map(hinted)), ...(marker === '+' ? [] : areas.map(ofArea))]
       .map((o) => ({ o, r: rank(o.label) }))
       .filter((x) => x.r < 9)
       .sort((a, b) => a.r - b.r)
       .map((x) => x.o);
-    if (sameTitle(open, text)) return found;
+    if (!text || marker === '!' || sameTitle(open, text)) return found;
     // A new project goes in the area the task is in now.
     const areaId = (task.projectId ? projects.find((p) => p.id === task.projectId)?.areaId : task.areaId) ?? undefined;
     const area = areaId ? areaById.get(areaId) : undefined;

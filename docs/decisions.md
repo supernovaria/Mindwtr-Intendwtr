@@ -181,6 +181,12 @@ Changed:
 - The last three places used come first, so P then Enter repeats the last one. A name that doesn't exist offers a new project, in the area the task is in now.
 - Mindwtr allows a project or an area, not both, and drops the section when the project changes. All three fields are always sent, so undo can restore them.
 
+## D27. +project !area @context #tag while renaming (Emily, 2026-12-22)
+- Double-clicking a task's title opens a field with quick add's suggestions for these four (`TitleField`, `state/assign.ts`). They leave the title and are added to the task; contexts and tags are only ever added, never removed. Typing just an assignment keeps the title.
+- Only newly typed ones count: words that were in the title before stay, and so do numbers (`#3`, `+49`) and unknown areas. Dates and quick add's other commands aren't read here.
+- Names that don't exist yet are made only on Enter. Leaving the field, or renaming in the taskbar bar (no room for suggestions), only uses existing ones.
+- One write and one undo for the whole change (`editTask`).
+
 ## D28. Linux and macOS (Emily, 2026-12-22)
 - **Builds:** Linux AppImage and .deb (x64), macOS .dmg and .zip (Apple silicon and Intel), next to the Windows installer. Made by GitHub Actions (`.github/workflows/build.yml`) for every pull request, kept as artifacts of the run. Nothing is released or signed (D17 still holds). macOS builds are ad-hoc signed, because Apple silicon doesn't start apps without any signature; people still have to allow the app once (README).
 - **Each build is started in CI** against the mock (`scripts/smoke.mjs`), with Mindwtr's config in a temporary home: tasks show, Start my day opens the strip, closing hides, opening again brings it back. On Linux on X11 and in a Wayland session.
