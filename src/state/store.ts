@@ -15,7 +15,8 @@ import type { Area, Project, Task } from '../types';
 import { activePick, reinsert, restoreOrder, hasTodayTag, insertIntoPick, isoDate, isOpen, mayReconcile, mergeSubset, planningDay, plannedWrites, patchFor, reconcilePick, rollSkips, SKIP_PROMPT_THRESHOLD, skipCurrent, syncTarget, TODAY_TAG, withTodayTag } from './logic';
 import { layoutNow } from '../backend/windows';
 import { recordUndo, undoRecorder, withoutRecording } from './undo';
-import { useReviews, type StepTaken } from './review';
+import { useReviews, type StepTaken, type TitledTask } from './review';
+import { useIcks } from './ick';
 
 const POLL_MS = 4000;
 const DAY_KEY = 'intendwtr.day';
@@ -37,6 +38,9 @@ export interface DayState {
   started: boolean;
   /** Titles of done tasks: Mindwtr's open-task list no longer has them. */
   doneTitles?: Record<string, string>;
+  /** When each was checked off (ISO), and which of them were ick tasks (with what gets better now). For the review. */
+  doneAt?: Record<string, string>;
+  icks?: Record<string, string>;
   /** Tasks skipped since the last check-off; skipping passes over them. */
   skipped?: string[];
   /** Picked tasks whose "First step?" prompt was answered with "I know it". */
@@ -55,6 +59,30 @@ export interface DayState {
   lineSeen?: boolean;
   /** Repeating tasks completed by hand (see backend/recurring.ts): what Undo needs. */
   handDone?: Record<string, HandCompletion>;
+}
+
+/** A task as the review shows it once it's done. */
+export function doneTask(day: DayState, id: string, title: string): TitledTask {
+  const at = day.doneAt?.[id];
+  const ick = day.icks?.[id];
+  return { id, title, ...(at && { at }), ...(ick !== undefined && { ick }) };
+}
+
+/** What finishing these tasks adds to the day besides `done`. */
+function finishing(day: DayState, ids: string[]): Pick<DayState, 'doneAt' | 'icks'> {
+  const doneAt = { ...day.doneAt };
+  const icks = { ...day.icks };
+  for (const id of ids) {
+    doneAt[id] = new Date().toISOString();
+    const ick = ickBeaten(day, id);
+    if (ick !== undefined) icks[id] = ick;
+  }
+  return { doneAt, icks };
+}
+/** For a task that had an ick worked on: what gets better once it's done, or ''. */
+function ickBeaten(day: DayState, id: string): string | undefined {
+  const ick = useIcks.getState().icks[id];
+  return ick?.begun || ick?.step.trim() || day.steps?.[id] ? (ick?.better.trim() || day.icks?.[id] || '') : undefined;
 }
 
 /** First steps taken that day, one entry each. */
@@ -99,7 +127,7 @@ interface Actions {
   /** True when Mindwtr got every change. */
   startDay: () => Promise<boolean>;
   /** `pastDay`: it was done on an earlier day (a morning review), so it doesn't join today's done list. */
-  complete: (id: string, pastDay?: string) => Promise<void>;
+  complete: (id: string, pastDay?: string) => Promise<boolean>;
   /** Moves the current task down one. `within`: the list the strip shows (e.g. the running block's tasks); defaults to all of today. */
   skip: (id: string, within?: string[]) => Promise<void>;
   reorder: (pick: string[]) => Promise<void>;
@@ -286,7 +314,7 @@ export const useStore = create<Store>((set, get) => {
     if (day.pick.length || steps.length) {
       useReviews.getState().keepDay({
         date: day.date,
-        done: named(day.done),
+        done: named(day.done).map((t) => doneTask(day, t.id, t.title)),
         left: named(day.pick.filter((id) => !day.done.includes(id) && open.has(id))),
         steps,
       });
@@ -452,7 +480,7 @@ export const useStore = create<Store>((set, get) => {
           if (finished.length) {
             const titles = { ...(day.doneTitles ?? {}) };
             for (const id of finished) titles[id] ??= before.find((t) => t.id === id)?.title ?? '';
-            saveDay({ ...day, done: [...day.done, ...finished], doneTitles: titles });
+            saveDay({ ...day, done: [...day.done, ...finished], doneTitles: titles, ...finishing(day, finished) });
           }
         }
         // Back online with pick changes Mindwtr hasn't seen: write them now (one window does it).
@@ -514,8 +542,11 @@ export const useStore = create<Store>((set, get) => {
       const title = get().tasks.find((t) => t.id === id)?.title ?? '';
       const { day } = get();
       const listed = !pastDay || day.pick.includes(id);
+      const ick = ickBeaten(day, id);
+      const answers = useIcks.getState().icks[id];
       if (listed) saveDay({
         ...day,
+        ...finishing(day, [id]),
         done: day.done.includes(id) ? day.done : [...day.done, id],
         doneTitles: { ...(day.doneTitles ?? {}), [id]: title },
         skipped: [],
@@ -553,9 +584,13 @@ export const useStore = create<Store>((set, get) => {
           }
           applyVersioned(result);
         });
-        if (pastDay) useReviews.getState().markDoneOn(pastDay, id);
-        if (listed) record(`Done: “${title}”`, () => get().reopen(id));
+        if (pastDay) useReviews.getState().markDoneOn(pastDay, id, ick);
+        if (listed) record(`Done: “${title}”`, () => {
+          if (answers) useIcks.getState().save(id, answers); // cleared once it was done
+          return get().reopen(id);
+        });
         await syncToMindwtr(false);
+        return true;
       } catch (error) {
         // Undo locally so the task isn't lost from view, and put back the `today`
         // tag taken off above, or the next poll would drop it from the pick.
@@ -564,6 +599,7 @@ export const useStore = create<Store>((set, get) => {
         addError(`Couldn't complete "${title}": ${message(error)}`);
         if (untagged) await serial(() => updateTask(mindwtr, id, (task) => (isOpen(task) && !hasTodayTag(task) ? { tags: withTodayTag(task.tags, true) } : null)))
           .then(applyVersioned, () => undefined);
+        return false;
       }
     },
 

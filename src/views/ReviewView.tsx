@@ -3,7 +3,8 @@
 // yesterday. Closed days are pages to look back on.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../state/store';
-import { emptyReview, useReviews, type Choice, type Enough, type Review } from '../state/review';
+import { emptyReview, useReviews, type Choice, type Enough, type Review, type StepTaken, type TitledTask } from '../state/review';
+import { useSettings } from '../state/settings';
 import { closeDay, daySoFar, isSettled } from '../state/dayReview';
 import { hasFirstStep, useIcks } from '../state/ick';
 import { useOverlay } from '../state/overlay';
@@ -12,8 +13,10 @@ import { withoutRecording } from '../state/undo';
 import type { Task } from '../types';
 import { BreakDown, Dialog } from '../components/BreakDown';
 import { DiaryButton } from '../components/DiaryButton';
+import { DayRecordPanel } from '../components/DayRecordPanel';
+import { CleanSparkles } from '../components/ick/Cheer';
 import { ConnectionBanner } from '../components/ConnectionBanner';
-import { Icon } from '../components/icons';
+import { Icon, type IconName } from '../components/icons';
 import { IckButton } from '../components/ick/Goop';
 import { openIck } from '../components/WayPrompt';
 import { ViewSwitch } from '../components/ViewSwitch';
@@ -24,6 +27,8 @@ const ENOUGH: { id: Enough; label: string; key: string }[] = [
   { id: 'no', label: 'Not enough', key: 'N' },
   { id: 'off', label: 'Day off', key: 'D' },
 ];
+
+const ORDER: Choice[] = ['done', 'next', 'list', 'someday', 'waiting'];
 
 /** Scrolls what just opened into view. */
 const showAll = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
@@ -43,11 +48,26 @@ export function ReviewView({ date }: { date: string }) {
   const [closing, setClosing] = useState(false);
   const [big, setBig] = useState<Task | null>(null);
   useReturnFocus();
+  const held = useRef<string | null>(null);
+  /** Counts the tasks broken down here, so "what's left" moves on. */
+  const [brokenDown, setBrokenDown] = useState(0);
+  const wasBig = useRef<string | null>(null);
+  useEffect(() => {
+    if (big) wasBig.current = big.id;
+    else if (wasBig.current) document.querySelector<HTMLElement>(`.left-task[data-id="${CSS.escape(wasBig.current)}"]`)?.focus();
+  }, [big]);
 
   const isToday = day.date === date;
   const now = useMemo(() => daySoFar({ date, day, record: days[date], tasks, online }), [date, day, days, tasks, online]);
   const reading = Boolean(review.closedAt) && !review.editing;
   const step = review.step;
+  const oneByOne = useSettings((s) => s.reviewLeft === 'one');
+  const setSettings = useSettings((s) => s.update);
+  const labels: Record<Choice, string> = { next: isToday ? 'Tomorrow' : 'Today', list: 'List', someday: 'Someday', waiting: 'Waiting', done: 'Did it' };
+  const placed = now.left
+    .filter((t) => review.choices[t.id] || step === 3)
+    .map((t) => ({ ...t, choice: review.choices[t.id] ?? ('list' as Choice) }))
+    .sort((a, b) => ORDER.indexOf(a.choice) - ORDER.indexOf(b.choice));
 
   // ‹ › goes through every day there is something about.
   const all = [...new Set([...Object.keys(days), ...Object.keys(reviews).filter((d) => reviews[d].closedAt), day.date, date])].sort();
@@ -72,6 +92,9 @@ export function ReviewView({ date }: { date: string }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // A letter held down answers once: not the next screen, and not into the notes.
+      if (e.repeat && e.key === held.current) return e.preventDefault();
+      if (!e.repeat) held.current = !typing(e.target) && e.key.length === 1 ? e.key : null;
       if (e.defaultPrevented || big) return;
       if (e.key === 'Escape') {
         if (document.querySelector('.settings-panel')) return;
@@ -112,6 +135,8 @@ export function ReviewView({ date }: { date: string }) {
           {reading ? (
             <ClosedDay review={review} isToday={isToday} onEdit={() => update({ step: 1, editing: true })} onClose={close} />
           ) : (
+            <>
+            <DayRecordPanel date={date} now={now} review={review} withDone={step > 1} placed={step > 1 ? placed : []} labels={labels} />
             <section className="review-card" key={`${date}-${step}`}>
               <div className="review-steps" aria-label={`Step ${step} of 3`}>
                 {([1, 2, 3] as const).map((n) => (
@@ -120,7 +145,19 @@ export function ReviewView({ date }: { date: string }) {
               </div>
               <div className="review-body">
               {step === 1 && <Done done={now.done} steps={now.steps} also={review.also} onAlso={(also) => update({ also })} />}
-              {step === 2 && <Left date={date} left={now.left} review={review} isToday={isToday} online={online} update={update} onBig={setBig} />}
+              {step === 2 && (
+                <>
+                  <div className="left-heading">
+                    <h2>What’s left</h2>
+                    <div className="view-switch" role="group" aria-label="Show">
+                      {([['one', 'one', 'One at a time'], ['all', 'list', 'All in a list']] as ['one' | 'all', IconName, string][]).map(([id, icon, label]) => (
+                        <button key={id} type="button" className={`icon-button${(id === 'one') === oneByOne ? ' on' : ''}`} title={label} aria-label={label} aria-pressed={(id === 'one') === oneByOne} onClick={() => setSettings({ reviewLeft: id })}><Icon name={icon} /></button>
+                      ))}
+                    </div>
+                  </div>
+                  <Left key={String(oneByOne)} oneByOne={oneByOne} date={date} left={now.left} review={review} isToday={isToday} online={online} update={update} onBig={setBig} brokenDown={brokenDown} onEnd={() => go(3)} />
+                </>
+              )}
               {step === 3 && <Enoughness name={dayName(date)} isToday={isToday} review={review} update={update} />}
               </div>
               <footer className="review-foot">
@@ -130,6 +167,7 @@ export function ReviewView({ date }: { date: string }) {
                 </button>
               </footer>
             </section>
+            </>
           )}
         </div>
       </div>
@@ -146,7 +184,10 @@ export function ReviewView({ date }: { date: string }) {
               else for (const t of chosen) withoutRecording(() => useStore.getState().togglePick(t.id));
               if (!rest) choices[big.id] = bigToSomeday ? 'someday' : 'list';
               update({ choices });
-              if (!rest) setBig(null);
+              if (!rest) {
+                setBig(null);
+                setBrokenDown((n) => n + 1);
+              }
             }}
           />
         </Dialog>
@@ -155,7 +196,32 @@ export function ReviewView({ date }: { date: string }) {
   );
 }
 
-function Done({ done, steps, also, onAlso }: { done: { id: string; title: string }[]; steps: { id: string; title: string; step: string }[]; also: string[]; onAlso: (also: string[]) => void }) {
+/** What got done. A finished ick comes first, in its own colours, with the steps that led there folded into it. */
+function DoneLines({ done, steps, sparkle }: { done: TitledTask[]; steps: StepTaken[]; sparkle?: boolean }) {
+  const icks = done.filter((t) => t.ick !== undefined);
+  const beaten = new Set(icks.map((t) => t.id));
+  return (
+    <>
+      {icks.map((t) => (
+        <li key={t.id} className="ick-beaten">
+          {sparkle && <CleanSparkles first={7} />}
+          <span className="ick-dot"><Icon name="check" size={18} weight={3.2} /></span>
+          <span>
+            <strong>{t.title}</strong>
+            {t.ick && <span className="ick-better">{t.ick}</span>}
+          </span>
+          <small>No more ick</small>
+        </li>
+      ))}
+      {done.filter((t) => t.ick === undefined).map((t) => <li key={t.id}><Icon name="check" weight={2} /> <span>{t.title}</span></li>)}
+      {steps.filter((t) => !beaten.has(t.id)).map((t, i) => (
+        <li key={`s-${i}`}><span className="ick-dot small"><Icon name="step" size={9} weight={3} /></span> <span>{t.step} <span className="muted small">{t.title}</span></span></li>
+      ))}
+    </>
+  );
+}
+
+function Done({ done, steps, also, onAlso }: { done: TitledTask[]; steps: StepTaken[]; also: string[]; onAlso: (also: string[]) => void }) {
   const [text, setText] = useState('');
   const latest = useRef({ text, also, onAlso });
   latest.current = { text, also, onAlso };
@@ -172,10 +238,7 @@ function Done({ done, steps, also, onAlso }: { done: { id: string; title: string
     <>
       <h2>What got done</h2>
       <ul className="done-lines">
-        {done.map((t) => <li key={t.id}><Icon name="check" weight={2} /> <span>{t.title}</span></li>)}
-        {steps.map((t, i) => (
-          <li key={`s-${i}`}><Icon name="step" size={13} /> <span>{t.step} <span className="muted small">{t.title}</span></span></li>
-        ))}
+        <DoneLines done={done} steps={steps} sparkle />
         {also.map((t, i) => (
           <li key={`a-${i}`}>
             <Icon name="check" weight={2} /> <span>{t}</span>
@@ -200,8 +263,10 @@ function Done({ done, steps, also, onAlso }: { done: { id: string; title: string
   );
 }
 
-function Left({ date, left, review, isToday, online, update, onBig }: {
-  date: string; left: { id: string; title: string }[]; review: Review; isToday: boolean; online: boolean; update: (p: Partial<Review>) => void; onBig: (task: Task) => void;
+function Left({ oneByOne, date, left, review, isToday, online, update, onBig, brokenDown, onEnd }: {
+  oneByOne: boolean; date: string; left: { id: string; title: string }[]; review: Review; isToday: boolean; online: boolean; update: (p: Partial<Review>) => void; onBig: (task: Task) => void; brokenDown: number;
+  /** One at a time: the last one has its place. */
+  onEnd: () => void;
 }) {
   const [openFor, setOpenFor] = useState<string | null>(null);
   const tasks = useStore((s) => s.tasks);
@@ -210,74 +275,94 @@ function Left({ date, left, review, isToday, online, update, onBig }: {
   const list = useRef<HTMLUListElement>(null);
   const rows = left.filter((t) => !isSettled(t.id, review, tasks, isToday));
   const next = isToday ? 'Tomorrow' : 'Today';
-  const options: { id: Choice; label: string; key: string; write?: boolean }[] = [
-    { id: 'next', label: next, key: 'T' },
-    { id: 'list', label: 'Back to the list', key: 'L' },
-    { id: 'someday', label: 'Someday', key: 'S', write: true },
-    { id: 'done', label: 'Did it', key: 'D', write: true },
+  const options: { id: Choice; label: string; key: string; icon: IconName; write?: boolean }[] = [
+    { id: 'next', label: next, key: 'T', icon: 'arrow' },
+    { id: 'list', label: 'Back to the list', key: 'L', icon: 'list' },
+    { id: 'someday', label: 'Someday', key: 'S', icon: 'archive', write: true },
+    { id: 'done', label: 'Did it', key: 'D', icon: 'check', write: true },
   ];
   const choose = (id: string, choice: Choice) => update({ choices: { ...review.choices, [id]: choice } });
-  // The first row has the keyboard, so T L S D work straight away.
+  // One at a time starts at the first without a place.
+  const [at, setAt] = useState(() => Math.max(0, rows.findIndex((t) => !review.choices[t.id])));
+  const here = Math.min(at, rows.length - 1);
+  // The row in view has the keyboard, so T L S D work straight away.
   useEffect(() => {
     list.current?.querySelector<HTMLElement>('.left-task')?.focus({ preventScroll: true });
-  }, []);
+  }, [here]);
+  const onward = () => (here < rows.length - 1 ? setAt(here + 1) : onEnd());
+  const put = (id: string, choice: Choice, row?: HTMLElement) => {
+    choose(id, choice);
+    if (oneByOne) onward();
+    else (row?.nextElementSibling as HTMLElement | null)?.focus();
+  };
+  const counted = useRef(brokenDown);
+  useEffect(() => {
+    if (counted.current === brokenDown) return;
+    counted.current = brokenDown;
+    if (oneByOne) onward();
+  });
 
+  if (!rows.length) return <p className="muted review-none">Nothing. The list is clear.</p>;
   return (
     <>
-      <h2>What’s left</h2>
-      {rows.length === 0 && <p className="muted review-none">Nothing. The list is clear.</p>}
-      <ul className="left-tasks" ref={list}>
-        {rows.map((t) => {
+      <ul className={`left-tasks${oneByOne ? ' one' : ''}`} ref={list}>
+        {(oneByOne ? [rows[here]] : rows).map((t) => {
           const choice = review.choices[t.id] ?? 'list';
           const task = tasks.find((x) => x.id === t.id);
           const project = projects.find((p) => p.id === task?.projectId)?.title;
-          const isOpen = openFor === t.id;
+          const isOpen = oneByOne || openFor === t.id;
+          const showWay = (isOpen || choice === 'waiting') && task;
           return (
             <li
               key={t.id}
               className="left-task"
+              data-id={t.id}
               tabIndex={0}
               aria-label={t.title}
               onKeyDown={(e) => {
-                if (typing(e.target) || e.ctrlKey || e.altKey || e.metaKey) return;
+                if (typing(e.target) || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
                 const option = options.find((o) => o.key.toLowerCase() === e.key.toLowerCase());
                 if (option && !(option.write && !online)) {
                   e.preventDefault();
-                  choose(t.id, option.id);
-                  if (e.target === e.currentTarget) (e.currentTarget.nextElementSibling as HTMLElement | null)?.focus();
+                  put(t.id, option.id, e.target === e.currentTarget ? e.currentTarget : undefined);
                 } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                   e.preventDefault();
-                  (e.currentTarget[e.key === 'ArrowDown' ? 'nextElementSibling' : 'previousElementSibling'] as HTMLElement | null)?.focus();
+                  if (oneByOne) setAt(Math.min(rows.length - 1, Math.max(0, here + (e.key === 'ArrowDown' ? 1 : -1))));
+                  else (e.currentTarget[e.key === 'ArrowDown' ? 'nextElementSibling' : 'previousElementSibling'] as HTMLElement | null)?.focus();
                 }
               }}
             >
               <div className="left-head">
                 <span className="left-title">{t.title}</span>
                 {project && <span className="muted small">{project}</span>}
-                <button type="button" className="way-toggle" aria-expanded={isOpen} disabled={!online || !task} onClick={() => setOpenFor(isOpen ? null : t.id)}>
-                  What’s in the way? <Icon name="caret" size={12} />
-                </button>
+                {!oneByOne && (
+                  <button type="button" className="way-toggle" aria-expanded={isOpen} disabled={!online || !task} onClick={() => setOpenFor(isOpen ? null : t.id)}>
+                    What’s in the way? <Icon name="caret" size={12} />
+                  </button>
+                )}
               </div>
               <div className="left-options" role="group" aria-label={`Where “${t.title}” goes`}>
                 {options.map((o) => (
-                  <button key={o.id} type="button" className={`left-option${choice === o.id ? (review.choices[t.id] ? ' on' : ' default') : ''}`} aria-pressed={choice === o.id} disabled={o.write && !online} onClick={() => choose(t.id, o.id)}>
+                  <button key={o.id} type="button" className={`left-option${choice === o.id ? (review.choices[t.id] ? ' on' : ' default') : ''}`} aria-pressed={choice === o.id} disabled={o.write && !online} onClick={() => (oneByOne ? put(t.id, o.id) : choose(t.id, o.id))}>
+                    {oneByOne && <Icon name={o.icon} size={20} />}
                     {o.label}<kbd>{o.key}</kbd>
                   </button>
                 ))}
               </div>
-              {(isOpen || choice === 'waiting') && task && (
-                <div className="left-way" ref={isOpen ? showAll : undefined}>
+              {showWay && (
+                <div className="left-way" ref={isOpen && !oneByOne ? showAll : undefined}>
                   {choice !== 'waiting' && (
                     <>
-                      <button type="button" className="way-small" onClick={() => onBig(task)}>It’s too big</button>
+                      {oneByOne && <span className="muted">What’s in the way?</span>}
+                      <button type="button" className="way-small" disabled={!online} onClick={() => onBig(task)}>It’s too big</button>
                       <IckButton className="way-small" onOpen={() => openIck(t.id, undefined, { kind: 'review', date })}>{hasFirstStep(icks[t.id]) ? icks[t.id].step : 'It’s an ick task'}</IckButton>
-                      <button type="button" className="way-quiet" onClick={() => choose(t.id, 'waiting')}><Icon name="waiting" size={13} /> Waiting on something</button>
+                      <button type="button" className="way-quiet" disabled={!online} onClick={() => choose(t.id, 'waiting')}><Icon name="waiting" size={13} /> Waiting on something</button>
                     </>
                   )}
                   {choice === 'waiting' && (
                     <label className="left-waiting">
                       <Icon name="waiting" size={14} /> Waiting on
-                      <input className="text-input" autoFocus={isOpen} placeholder="a reply from Sam" value={review.waitingOn[t.id] ?? ''} onChange={(e) => update({ waitingOn: { ...review.waitingOn, [t.id]: e.target.value } })} />
+                      <input className="text-input" autoFocus={isOpen} placeholder="a reply from Sam" value={review.waitingOn[t.id] ?? ''} onChange={(e) => update({ waitingOn: { ...review.waitingOn, [t.id]: e.target.value } })} onKeyDown={(e) => { if (e.key === 'Enter' && oneByOne && !e.ctrlKey && !e.nativeEvent.isComposing) { e.preventDefault(); put(t.id, 'waiting'); } }} />
                     </label>
                   )}
                 </div>
@@ -286,6 +371,13 @@ function Left({ date, left, review, isToday, online, update, onBig }: {
           );
         })}
       </ul>
+      {oneByOne && rows.length > 1 && (
+        <div className="left-others">
+          <button type="button" className="icon-button" title="The one before (↑)" aria-label="The one before" disabled={here === 0} onClick={() => setAt(here - 1)}><Icon name="back" /></button>
+          <button type="button" className="icon-button" title="The next one (↓)" aria-label="The next one" disabled={here === rows.length - 1} onClick={() => setAt(here + 1)}><Icon name="forward" /></button>
+          {rows[here + 1] && <span>Then: {rows[here + 1].title}</span>}
+        </div>
+      )}
     </>
   );
 }
@@ -305,7 +397,7 @@ function Enoughness({ name, isToday, review, update }: { name: string; isToday: 
       </div>
       <label className="review-label" htmlFor="review-note">Notes</label>
       <textarea id="review-note" className="text-input" value={review.note} onChange={(e) => update({ note: e.target.value })} />
-      <label className="review-label" htmlFor="review-next">{isToday ? 'For tomorrow' : 'For today'}</label>
+      <label className="review-label" htmlFor="review-next">{isToday ? 'Note for tomorrow' : 'Note for today'}</label>
       <input id="review-next" className="text-input" placeholder="One line to start with" value={review.forNext} onChange={(e) => update({ forNext: e.target.value })} />
     </>
   );
@@ -321,8 +413,7 @@ function ClosedDay({ review, isToday, onEdit, onClose }: { review: Review; isTod
       <h2>{verdict ?? 'Day closed'}</h2>
       {review.note.trim() && <p className="closed-note">{review.note}</p>}
       <ul className="done-lines">
-        {done.map((t) => <li key={t.id}><Icon name="check" weight={2} /> <span>{t.title}</span></li>)}
-        {steps.map((t, i) => <li key={`s-${i}`}><Icon name="step" size={13} /> <span>{t.step} <span className="muted small">{t.title}</span></span></li>)}
+        <DoneLines done={done} steps={steps} />
         {review.also.map((t, i) => <li key={`a-${i}`}><Icon name="check" weight={2} /> <span>{t}</span></li>)}
         {left.map((t) => <li key={`l-${t.id}`} className="moved"><Icon name="arrow" size={14} /> <span>{t.title}</span> <span className="muted small">{where[t.choice]}{t.choice === 'waiting' && review.waitingOn[t.id] ? `: ${review.waitingOn[t.id]}` : ''}</span></li>)}
       </ul>

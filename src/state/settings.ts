@@ -27,6 +27,10 @@ export interface Settings {
   /** Offer the review of the day, from this time on (or once everything is done). */
   review: boolean;
   reviewTime: string;
+  /** Ick tasks: slime dripping from the top, or a slimed window wiped clean stripe by stripe. */
+  goop: 'drips' | 'wipe';
+  /** Review, what's left: one task at a time, or all of them in a list. */
+  reviewLeft: 'one' | 'all';
   /** Triage: which of Mindwtr's sections start open. */
   triageOpen: Record<'today' | 'reviewDue' | 'next' | 'upcoming', boolean>;
 }
@@ -42,6 +46,8 @@ export const DEFAULT_SETTINGS: Settings = {
   clock: '24h',
   review: true,
   reviewTime: '18:00',
+  goop: 'wipe',
+  reviewLeft: 'one',
   triageOpen: { today: true, reviewDue: false, next: false, upcoming: false },
   weatherPlace: { name: 'Berlin', label: 'Berlin, Germany', latitude: 52.52437, longitude: 13.41053, timezone: 'Europe/Berlin' },
 };

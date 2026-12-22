@@ -12,6 +12,10 @@ export type Choice = 'next' | 'list' | 'someday' | 'waiting' | 'done';
 export interface TitledTask {
   id: string;
   title: string;
+  /** Set when it was an ick task that got finished: what gets better now, or ''. */
+  ick?: string;
+  /** When it was finished (ISO). */
+  at?: string;
 }
 
 /** A first step taken on an ick task: progress that day, though the task isn't done. */
@@ -69,7 +73,7 @@ interface ReviewStore {
   /** Keeps a finished day's list. The first record of a day wins: the other window may roll the same day. */
   keepDay: (record: DayRecord) => void;
   /** A task from a past day turned out to be done. */
-  markDoneOn: (date: string, id: string) => void;
+  markDoneOn: (date: string, id: string, ick?: string) => void;
   update: (date: string, patch: Partial<Review>) => void;
 }
 
@@ -91,12 +95,12 @@ export const useReviews = create<ReviewStore>((set, get) => {
       const days = read<DayRecord>(DAYS_KEY);
       if (!days[record.date]) saveDays({ ...days, [record.date]: record });
     },
-    markDoneOn(date, id) {
+    markDoneOn(date, id, ick) {
       const days = read<DayRecord>(DAYS_KEY);
       const record = days[date];
       const task = record?.left.find((t) => t.id === id);
       if (!record || !task) return;
-      saveDays({ ...days, [date]: { ...record, left: record.left.filter((t) => t.id !== id), done: [...record.done, task] } });
+      saveDays({ ...days, [date]: { ...record, left: record.left.filter((t) => t.id !== id), done: [...record.done, ick === undefined ? task : { ...task, ick }] } });
     },
     update(date, patch) {
       const reviews = read<Review>(REVIEWS_KEY); // fresh: the other window writes here too

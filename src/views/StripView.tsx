@@ -182,7 +182,7 @@ export function StripView() {
             <button className="icon-button" title="Quick add" aria-label="Quick add" aria-expanded={adding} onClick={() => setAdding(!adding)}>＋</button>
             <ViewSwitch current={taskbar ? 'taskbar' : 'sidebar'} />
             <span className="header-divider" aria-hidden />
-            <DiaryButton />
+            <DiaryButton small />
             <button className="icon-button settings-toggle" title="Settings" aria-label="Settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>⚙</button>
           </div>
           <ConnectionBanner />

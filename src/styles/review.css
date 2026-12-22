@@ -43,11 +43,15 @@ kbd { font: inherit; font-size: 11px; opacity: 0.6; }
 /* The way in */
 .diary-button { position: relative; }
 .diary-button.on { color: var(--primary); background: var(--accent-tint); }
-.due-dot { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); border: 1.5px solid var(--card); box-sizing: content-box; width: 6px; height: 6px; }
-.review-offer { display: flex; align-items: center; gap: 2px; align-self: flex-start; }
-.triage > .review-offer { margin: 0 24px 10px; }
-.review-offer-open { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 8px; border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent); border-radius: 8px; background: var(--accent-tint); color: var(--primary); font-weight: 500; font-size: 13px; }
-.review-offer-open:hover { border-color: var(--primary); }
+.review-offer { position: relative; display: inline-flex; align-self: flex-start; flex: none; }
+.bar-row .review-offer { align-self: center; }
+.review-offer-open { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 12px 0 8px; border: 0; border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font-weight: 600; font-size: 13px; }
+.review-offer-open .icon:nth-child(2) { margin: 0 3px 0 -2px; }
+.review-offer-open:hover { background: var(--primary-hover); }
+/* Put away: shows on hover, over the corner, so nothing moves. */
+.review-offer-close { position: absolute; top: -7px; right: -7px; display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--card); color: var(--muted-foreground); opacity: 0; }
+.review-offer:hover .review-offer-close, .review-offer-close:focus-visible { opacity: 1; }
+.review-offer-close:hover { color: var(--foreground); }
 .all-done { display: flex; align-items: center; gap: 8px; }
 .all-done .icon { color: var(--primary); }
 .settings-time { width: auto; padding: 2px 6px; font-size: 13px; }
@@ -59,8 +63,8 @@ kbd { font: inherit; font-size: 11px; opacity: 0.6; }
 .review-date h1 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; min-width: 236px; text-align: center; }
 .review-date .icon-button:disabled { opacity: 0.35; }
 .review-page > .banner { margin: 0 24px 8px; }
-.review-scroll { flex: 1; min-height: 0; padding: 0 24px 24px; display: flex; justify-content: center; }
-.review-card { width: min(1000px, 100%); max-height: 100%; display: flex; flex-direction: column; overflow: hidden; --side: clamp(24px, 7vw, 88px); padding: 28px 0 0; background: var(--card); border: 1px solid var(--border); border-radius: 14px; animation: screen-in 200ms cubic-bezier(.22, 1, .36, 1); }
+.review-scroll { flex: 1; min-height: 0; padding: 0 24px 24px; display: flex; justify-content: center; gap: 20px; }
+.review-card { flex: 1; min-width: 0; max-width: 1000px; max-height: 100%; display: flex; flex-direction: column; overflow: hidden; --side: clamp(24px, 5.5vw, 72px); padding: 28px 0 0; background: var(--card); border: 1px solid var(--border); border-radius: 14px; animation: screen-in 200ms cubic-bezier(.22, 1, .36, 1); }
 .review-card h2 { margin: 26px 0 16px; font-size: 26px; line-height: 34px; font-weight: 600; letter-spacing: -0.2px; }
 .review-card.closed h2 { margin-top: 8px; }
 .review-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 0 calc(var(--side) - 10px) 4px; scrollbar-gutter: stable both-edges; }
@@ -74,6 +78,30 @@ kbd { font: inherit; font-size: 11px; opacity: 0.6; }
 .review-foot { display: flex; align-items: center; justify-content: space-between; padding: 14px var(--side) 22px; }
 .review-none { margin: 0; font-size: 16px; }
 
+.day-record { flex: none; width: clamp(190px, 23vw, 270px); padding: 12px 0 0; overflow-y: auto; font-size: 13.5px; line-height: 20px; }
+.day-record ul { list-style: none; margin: 0; padding: 0; }
+.day-record li { display: flex; gap: 9px; padding: 6px 0; }
+.day-record li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.day-record time { flex: none; width: 58px; font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.day-record li > .icon { margin-top: 4px; color: var(--primary); }
+.record-bar { flex: none; width: 3px; margin: 2px 5px; border-radius: 2px; opacity: 0.7; }
+.record-placed { margin-top: 10px !important; padding-top: 10px !important; border-top: 1px solid var(--border); }
+@media (max-width: 820px) { .day-record { display: none; } }
+
+/* An ick that was beaten */
+.ick-dot { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #bfe320; color: #1f2608; }
+.ick-dot .icon { color: inherit !important; width: auto; }
+.ick-dot.small { width: 18px; height: 18px; }
+.day-record .ick-dot { width: 15px; height: 15px; margin: 3px -1px 0; }
+.review .done-lines .ick-beaten { position: relative; gap: 16px; margin-bottom: 10px; padding: 14px 20px 14px 16px; border: 0; border-radius: 16px; background: #eff9c4; color: #1f2608; }
+.ick-beaten strong { display: block; font-weight: 700; font-size: 18px; }
+.ick-better { display: block; font-size: 14.5px; line-height: 21px; color: #55611c; }
+.ick-beaten > small { margin-left: auto; flex: none; color: #55611c; font-size: 13px; }
+@media (prefers-color-scheme: dark) {
+  .review .done-lines .ick-beaten { background: #2a3312; color: #eef4d6; }
+  .ick-better, .ick-beaten > small { color: #b7c48f; }
+}
+
 .done-lines { list-style: none; margin: 0 0 16px; padding: 0; }
 .done-lines li { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 16px; line-height: 24px; }
 .done-lines li > span { min-width: 0; overflow-wrap: anywhere; }
@@ -85,6 +113,18 @@ kbd { font: inherit; font-size: 11px; opacity: 0.6; }
 .done-lines li.moved > .muted { margin-left: auto; flex: none; max-width: 45%; }
 .also-input { width: 100%; padding: 11px 14px; font-size: 16px; flex: none; }
 
+.left-heading { display: flex; align-items: center; justify-content: space-between; }
+.left-tasks.one .left-task { padding: 18px 10px 10px; border-top: 0; outline: none; }
+.left-tasks.one .left-head { flex-direction: column; gap: 4px; margin-bottom: 22px; }
+.left-tasks.one .left-title { font-size: 22px; line-height: 30px; }
+.left-tasks.one .left-option { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 106px; border-radius: 12px; font-size: 15.5px; font-weight: 600; }
+.left-tasks.one .left-option .icon { color: var(--muted-foreground); }
+.left-tasks.one .left-option.on .icon { color: inherit; }
+.left-tasks.one .left-option kbd { top: 9px; right: 10px; transform: none; opacity: 0.55; font-weight: 400; }
+.left-tasks.one .left-way { margin-top: 22px; }
+.left-others { display: flex; align-items: center; gap: 4px; margin: 22px 0 12px -6px; padding-top: 14px; border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: 14px; }
+.left-others span { min-width: 0; margin-left: 6px; overflow-wrap: anywhere; }
+.left-others .icon-button:disabled { opacity: 0.35; }
 .left-tasks { list-style: none; margin: 0; padding: 0; }
 .left-task { padding: 14px 10px 18px; margin: 0 -10px; border-top: 1px solid var(--border); border-radius: 4px; }
 .review .left-task:focus-visible { outline-offset: -3px; border-radius: 10px; }

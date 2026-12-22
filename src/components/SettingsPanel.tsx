@@ -17,6 +17,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const calendarConnected = useCalendar((s) => s.provider !== null);
   const review = useSettings((s) => s.review);
   const reviewTime = useSettings((s) => s.reviewTime);
+  const goop = useSettings((s) => s.goop);
   const place = useSettings((s) => s.weatherPlace);
   const update = useSettings((s) => s.update);
   const [changingPlace, setChangingPlace] = useState(false);
@@ -76,6 +77,17 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           <span>Offer a review of the day from</span>
         </label>
         <input type="time" className="text-input settings-time" aria-label="Review from" disabled={!review} value={reviewTime} onChange={(e) => { if (e.target.value) update({ reviewTime: e.target.value }); }} />
+      </div>
+      <div className="settings-row stacked">
+        <span>Ick tasks</span>
+        <span className="settings-choice">
+          <label>
+            <input type="radio" name="goop" checked={goop === 'wipe'} onChange={() => update({ goop: 'wipe' })} /> Wipe the window clean
+          </label>
+          <label>
+            <input type="radio" name="goop" checked={goop === 'drips'} onChange={() => update({ goop: 'drips' })} /> Drips from the top
+          </label>
+        </span>
       </div>
       <div className="settings-row stacked">
         <span>Open when triage starts</span>

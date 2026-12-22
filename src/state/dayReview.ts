@@ -2,7 +2,7 @@
 import type { Task } from '../types';
 import { isOpen } from './logic';
 import { useReviews, type Choice, type DayRecord, type Review, type StepTaken, type TitledTask } from './review';
-import { stepsOf, useStore, type DayState } from './store';
+import { doneTask, stepsOf, useStore, type DayState } from './store';
 
 /** Choices that change the task in Mindwtr: once closed, the review can't take them back. */
 export const SETTLED: ReadonlySet<Choice> = new Set<Choice>(['someday', 'waiting', 'done']);
@@ -28,7 +28,7 @@ export function daySoFar(input: { date: string; day: DayState; record?: DayRecor
   const named = (id: string): TitledTask => ({ id, title: byId.get(id)?.title ?? day.doneTitles?.[id] ?? 'Task' });
   if (day.date === date) {
     return {
-      done: day.done.map(named),
+      done: day.done.map((id) => doneTask(day, id, named(id).title)),
       steps: stepsOf(day),
       left: day.pick.filter((id) => !day.done.includes(id) && (byId.has(id) || !online)).map(named),
     };
@@ -65,7 +65,7 @@ export async function closeDay(date: string, now: DaySoFar, review: Review): Pro
       }
     }
     if (choice === 'done') {
-      if (!done.some((t) => t.id === task.id)) done.push(task);
+      if (!done.some((t) => t.id === task.id)) done.push(past ? (useReviews.getState().days[date]?.done.find((t) => t.id === task.id) ?? task) : doneTask(store().day, task.id, task.title));
     } else left.push({ ...task, choice });
   }
   // Moved elsewhere at an earlier close, so no longer on the list: still part of the day.

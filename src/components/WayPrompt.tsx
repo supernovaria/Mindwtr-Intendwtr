@@ -17,7 +17,7 @@ export function openIck(taskId: string, before?: () => void, over?: { kind: 'rev
   flood(() => {
     before?.();
     useOverlay.getState().open({ kind: 'ick', taskId, over });
-  }, { drips: 1 - cleaned });
+  }, 1 - cleaned);
 }
 
 export function WayPrompt({ task }: { task: Task }) {
