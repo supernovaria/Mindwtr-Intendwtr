@@ -19,11 +19,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest, macos-15]
+        os: [windows-latest, ubuntu-latest, macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
-      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # electron-builder skips signing in pull requests, also the ad-hoc kind that
+      # Apple silicon needs. There are no certificates or secrets here to protect.
+      CSC_FOR_PULL_REQUEST: 'true'
     steps:
       - uses: actions/checkout@v7
         with:
@@ -66,24 +68,23 @@ jobs:
             grep -q '^all good' "screenshots/linux-wayland-$1/smoke.log"
           done
 
-      - name: Install from the disk image and start it (macOS, Apple silicon)
+      - name: Install from the disk image and start it (macOS)
         if: runner.os == 'macOS'
         run: |
-          hdiutil attach -nobrowse -mountpoint /tmp/dmg release/*-mac-arm64.dmg
+          arch=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64)
+          hdiutil attach -quiet -nobrowse -mountpoint /tmp/dmg release/*-mac-$arch.dmg
           cp -R /tmp/dmg/Intendwtr.app /Applications/
           codesign --verify --deep --strict --verbose=2 /Applications/Intendwtr.app
-          node scripts/smoke.mjs --out screenshots/macos-arm64 -- /Applications/Intendwtr.app/Contents/MacOS/Intendwtr
-      - name: Start the Intel build (macOS, through Rosetta)
-        if: runner.os == 'macOS' && !cancelled()
-        run: node scripts/smoke.mjs --out screenshots/macos-x64 -- "$PWD/release/mac/Intendwtr.app/Contents/MacOS/Intendwtr"
+          node scripts/smoke.mjs --out screenshots/macos-$arch -- /Applications/Intendwtr.app/Contents/MacOS/Intendwtr
 
       - uses: actions/upload-artifact@v7
         if: '!cancelled()'
         with:
-          name: screenshots-${{ runner.os }}
+          name: screenshots-${{ matrix.os }}
           path: screenshots
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v7
+        if: matrix.os != 'macos-15-intel' # the other Mac builds both kinds too
         with:
           name: installers-${{ runner.os }}
           path: |

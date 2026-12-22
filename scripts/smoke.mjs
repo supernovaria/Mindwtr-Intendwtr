@@ -140,6 +140,7 @@ const start = () => {
   const child = spawn(program, [...programArgs, ...flags], { env, stdio: ['ignore', 'pipe', 'pipe'], detached: !isMac });
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => appendFileSync(join(out, 'app.log'), chunk));
   child.on('error', (error) => log(`FAILED to start: ${error.message}`));
+  child.on('exit', (code, signal) => log(`note   process ${child.pid} ended (${signal ?? code})`));
   return child;
 };
 const running = () => fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`).then(() => true, () => false);
