@@ -50,18 +50,21 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y -q ./release/*.deb
-          xvfb-run -a -s '-screen 0 1440x900x24' bash -c 'openbox & sleep 1; node scripts/smoke.mjs --out screenshots/linux-deb -- /usr/bin/intendwtr'
+          xvfb-run -a -s '-screen 0 1440x900x24' dbus-run-session -- bash -c 'openbox & sleep 1; node scripts/smoke.mjs --out screenshots/linux-deb -- /usr/bin/intendwtr'
       - name: Start the AppImage (Linux, X11)
         if: runner.os == 'Linux' && !cancelled()
         run: |
           chmod +x release/*.AppImage
           xvfb-run -a -s '-screen 0 1440x900x24' bash -c 'openbox & sleep 1; node scripts/smoke.mjs --out screenshots/linux-appimage -- "$(ls "$PWD"/release/*.AppImage)"'
-      - name: Start it in a Wayland session (Linux, GNOME's window manager)
+      - name: Start both in a Wayland session (Linux, GNOME's window manager)
         if: runner.os == 'Linux' && !cancelled()
         run: |
           export XDG_RUNTIME_DIR="$(mktemp -d)" XDG_SESSION_TYPE=wayland
-          dbus-run-session -- mutter --headless --virtual-monitor 1440x900 --wayland -- node scripts/smoke.mjs --out screenshots/linux-wayland -- /usr/bin/intendwtr
-          grep -q '^all good' screenshots/linux-wayland/smoke.log
+          for app in "deb /usr/bin/intendwtr" "appimage $(ls "$PWD"/release/*.AppImage)"; do
+            set -- $app
+            dbus-run-session -- mutter --headless --virtual-monitor 1440x900 --wayland -- node scripts/smoke.mjs --out "screenshots/linux-wayland-$1" -- "$2"
+            grep -q '^all good' "screenshots/linux-wayland-$1/smoke.log"
+          done
 
       - name: Install from the disk image and start it (macOS, Apple silicon)
         if: runner.os == 'macOS'

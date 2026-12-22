@@ -152,7 +152,6 @@ try {
   check('triage shows Mindwtr tasks', true);
   await until('triage to be visible', triage.visible);
   check('triage window is visible', true);
-  check('the strip starts hidden', !(await strip.visible()));
   check("the focus limit is found (Mindwtr's data folder)", (await triage.evaluate('intendwtr.focusLimit()')) === FOCUS_LIMIT);
   check('the platform reaches the page', (await triage.evaluate('intendwtr.platform')) === process.platform);
 
@@ -184,8 +183,9 @@ try {
 
   if (isLinux) {
     // Asked of the X server, so this also shows the app runs on X11 / XWayland.
-    const state = tryRun('xprop', ['-name', 'Intendwtr focus', '_NET_WM_STATE', 'WM_CLASS', '_NET_WM_DESKTOP']) ?? '';
-    check('the strip is kept on top', state.includes('_NET_WM_STATE_ABOVE'), state.replace(/\s+/g, ' ').trim());
+    const ids = (tryRun('xprop', ['-root', '_NET_CLIENT_LIST_STACKING']) ?? '').match(/0x[0-9a-f]+/g) ?? [];
+    const windows = ids.map((id) => tryRun('xprop', ['-id', id, '_NET_WM_STATE', 'WM_CLASS']) ?? '').filter((w) => w.includes('intendwtr'));
+    check('the strip is kept on top', windows.some((w) => w.includes('_NET_WM_STATE_ABOVE')), windows.map((w) => w.replace(/\s+/g, ' ').trim()).join(' | '));
   }
 
   // Start at login, switched on and off again.

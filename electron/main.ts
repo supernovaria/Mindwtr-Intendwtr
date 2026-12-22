@@ -597,7 +597,10 @@ function registerIpc(gcal: GoogleCalendar) {
 function restartOnXwayland(): boolean {
   const wayland = process.env.XDG_SESSION_TYPE === 'wayland' || Boolean(process.env.WAYLAND_DISPLAY);
   if (!isLinux || !wayland || !process.env.DISPLAY || process.argv.some((a) => a.startsWith('--ozone-platform='))) return false;
-  spawn(process.env.APPIMAGE ?? process.execPath, [...process.argv.slice(1), '--ozone-platform=x11'], { detached: true, stdio: 'inherit' }).unref();
+  // Through sh, to wait until this process is gone. (app.relaunch can't be used:
+  // an AppImage's files are unmounted as it exits.)
+  const whenGone = 'while kill -0 "$0" 2>/dev/null; do sleep 0.05; done; exec "$@"';
+  spawn('/bin/sh', ['-c', whenGone, String(process.pid), process.env.APPIMAGE ?? process.execPath, ...process.argv.slice(1), '--ozone-platform=x11'], { detached: true, stdio: 'inherit' }).unref();
   return true;
 }
 
