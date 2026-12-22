@@ -9,6 +9,7 @@ import { layoutNow } from '../backend/windows';
 import { linksIn, openLink } from './LinkedText';
 import { activePick, isOpen } from '../state/logic';
 import { useStore } from '../state/store';
+import { openPlaces } from './PlacePicker';
 import { okToMarkDone } from './confirmDone';
 
 interface Action {
@@ -116,6 +117,7 @@ function entriesFor(taskId: string, row: HTMLElement | null, options: TaskMenuOp
     // The title renames itself on double-click.
     run: () => titleEl?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true })),
   });
+  if (task && !done) entries.push({ id: 'place', label: 'Project or area…', enabled: online, run: () => openPlaces(taskId, row?.querySelector<HTMLElement>('.meta-project') ?? titleEl) });
   entries.push({ id: 'copy', label: 'Copy title', enabled: Boolean(title), run: () => copyText(title) });
   if (task && !done && task.status !== 'someday') {
     entries.push({ id: 'someday', label: 'Move to someday', enabled: online, run: () => void s.moveToSomeday(taskId) });

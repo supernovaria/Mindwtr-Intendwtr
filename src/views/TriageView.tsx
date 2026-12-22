@@ -13,7 +13,8 @@ import type { Area, Project, Task } from '../types';
 import { QuickAddBox } from '../components/QuickAddBox';
 import { CalendarPanel, useCalendarShown, useCalendarSync } from '../components/CalendarPanel';
 import { ConnectionBanner } from '../components/ConnectionBanner';
-import { TaskMeta } from '../components/TaskMeta';
+import { isPlaceKey, openPlaces } from '../components/PlacePicker';
+import { PlaceButton, TaskMeta } from '../components/TaskMeta';
 import { switchTo } from '../backend/windows';
 import { WeatherBadge } from '../components/Weather';
 import { taskMenuHandler } from '../components/TaskMenu';
@@ -268,6 +269,7 @@ function CandidateRow({ task, picked, onToggle, projects, areas, today }: {
       role="button"
       tabIndex={0}
       aria-pressed={picked}
+      data-task={task.id}
       onPointerDown={listeners?.onPointerDown as React.PointerEventHandler<HTMLDivElement> | undefined}
       onClick={onClick}
       onContextMenu={taskMenuHandler(task.id)}
@@ -276,6 +278,11 @@ function CandidateRow({ task, picked, onToggle, projects, areas, today }: {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           onToggle();
+          return;
+        }
+        if (isPlaceKey(e)) {
+          e.preventDefault();
+          openPlaces(task.id, e.currentTarget);
           return;
         }
         // 1–9: pick it for today and put it in that work block.
@@ -294,6 +301,7 @@ function CandidateRow({ task, picked, onToggle, projects, areas, today }: {
         <TaskTitle task={task} />
         <TaskMeta task={task} projects={projects} areas={areas} today={today} />
       </span>
+      <PlaceButton task={task} />
     </div>
   );
 }
@@ -407,6 +415,7 @@ function PickColumn() {
                     {task && hasFirstStep(icks[id]) && <FirstStep id={id} />}
                     {task && !hasFirstStep(icks[id]) && <ScopePrompt task={task} dismissed={(day.scoped ?? []).includes(id)} />}
                   </span>
+                  {task && <PlaceButton task={task} />}
                   <button className="icon-button" aria-label="Remove from today" title="Remove from today" onClick={() => void removeFromPick(id)}>×</button>
                 </SortablePick>
               );
@@ -517,6 +526,11 @@ function SortablePick({ id, index, children }: { id: string; index: number; chil
   // While a keyboard drag runs (Space), the keys belong to the drag.
   const onKeyDown = (e: React.KeyboardEvent<HTMLLIElement>) => {
     if (!isDragging && e.target === e.currentTarget) {
+      if (isPlaceKey(e)) {
+        e.preventDefault();
+        openPlaces(id, e.currentTarget);
+        return;
+      }
       const n = numberKey(e);
       if (n !== null) {
         e.preventDefault();

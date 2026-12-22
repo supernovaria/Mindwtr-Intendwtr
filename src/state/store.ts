@@ -17,6 +17,7 @@ import { layoutNow } from '../backend/windows';
 import { recordUndo, undoRecorder, withoutRecording } from './undo';
 import { useReviews, type StepTaken, type TitledTask } from './review';
 import { useIcks } from './ick';
+import { sameTitle, type Place } from './places';
 
 const POLL_MS = 4000;
 const DAY_KEY = 'intendwtr.day';
@@ -155,6 +156,8 @@ interface Actions {
   reopen: (id: string) => Promise<void>;
   /** Renames a task in Mindwtr (If-Match, re-read and retried on conflict). */
   renameTask: (id: string, title: string) => Promise<void>;
+  /** Puts a task in a project or area (or neither) in Mindwtr. Returns where it went (`p:id` / `a:id`), null when it didn't or has no place now. */
+  moveToPlace: (id: string, place: Place) => Promise<string | null>;
   /** Scoping check: appends steps to a task's checklist (Mindwtr's subtasks). */
   addSteps: (id: string, titles: string[]) => Promise<void>;
   /** Scoping check: "I know the first step" — stop asking for this task today. */
@@ -811,6 +814,62 @@ export const useStore = create<Store>((set, get) => {
       } catch (error) {
         addError(message(error));
         set({ tasks: get().tasks.map((t) => (t.id === id && before !== undefined ? { ...t, title: before } : t)) });
+      }
+    },
+
+    async moveToPlace(id, place) {
+      const record = undoRecorder();
+      const before = get().tasks.find((t) => t.id === id);
+      if (!before) return null;
+      const base = known(id); // before the optimistic change below, so the write isn't skipped
+      type Where = Pick<Task, 'projectId' | 'sectionId' | 'areaId'>;
+      const whereOf = (t: Task): Where => ({ projectId: t.projectId, sectionId: t.sectionId, areaId: t.areaId });
+      const show = (where: Where) => set({ tasks: get().tasks.map((t) => (t.id === id ? { ...t, ...where } : t)) });
+      const write = (where: Where, from?: VersionedTask, order?: Record<string, unknown>) =>
+        updateTask(mindwtr, id, () => ({ projectId: where.projectId ?? null, sectionId: where.sectionId ?? null, areaId: where.areaId ?? null, ...order }), from);
+      const was = whereOf(before);
+      // Moving between projects puts a task last; undo also restores its place in the project.
+      const oldOrder = was.projectId ? { order: before.order ?? before.orderNum ?? null } : undefined;
+      let shown: Where | undefined;
+      const showNew = (to: Where) => show((shown = { projectId: undefined, sectionId: undefined, areaId: undefined, ...to }));
+      let made: Project | undefined;
+      const dropMade = async () => {
+        const project = made;
+        if (!project || get().tasks.some((t) => t.projectId === project.id)) return;
+        await mindwtr.deleteProject(project.id);
+        set({ projects: get().projects.filter((p) => p.id !== project.id) });
+      };
+      if (!('newProject' in place)) showNew('projectId' in place ? { projectId: place.projectId } : 'areaId' in place ? { areaId: place.areaId } : {});
+      try {
+        const after: Where = await serial(async () => {
+          if ('newProject' in place) {
+            // It may have been made in Mindwtr or the other window a moment ago.
+            const projects = await mindwtr.listProjects();
+            const there = sameTitle(projects, place.newProject);
+            made = there ? undefined : await mindwtr.createProject(place.newProject, place.areaId);
+            set({ projects: made ? [...projects, made] : projects });
+            showNew({ projectId: (there ?? made)!.id });
+          }
+          const to = shown!;
+          applyVersioned(await write(to, base));
+          return to;
+        });
+        record(`Moved “${before.title}”`, async () => {
+          try {
+            applyVersioned(await serial(() => write(was, undefined, oldOrder)));
+            await dropMade();
+          } catch (error) {
+            addError(message(error));
+          }
+        });
+        return after.projectId ? `p:${after.projectId}` : after.areaId ? `a:${after.areaId}` : null;
+      } catch (error) {
+        addError(message(error));
+        // Unless it was moved again meanwhile.
+        const now = get().tasks.find((t) => t.id === id);
+        if (now && shown && now.projectId === shown.projectId && now.areaId === shown.areaId) show(was);
+        await dropMade().catch(() => undefined); // no empty project left behind
+        return null;
       }
     },
 

@@ -11,6 +11,7 @@ import { WayPrompt } from './components/WayPrompt';
 import { FloodHost } from './components/ick/Goop';
 import { CheerHost } from './components/ick/Cheer';
 import { useOverlay } from './state/overlay';
+import { PlacePickerHost } from './components/PlacePicker';
 import { TaskMenuHost } from './components/TaskMenu';
 import { UndoKeys } from './components/UndoKeys';
 import { useSettings } from './state/settings';
@@ -31,6 +32,7 @@ function TriageWindow() {
       {!overlay && asked && <WayPrompt key={asked.id} task={asked} />}
       {overlay?.kind === 'review' && <ReviewView key="review" date={overlay.date} />}
       {overlay?.kind === 'ick' && <IckView key={overlay.taskId} taskId={overlay.taskId} />}
+      <PlacePickerHost />
       <FloodHost />
       <CheerHost />
     </>
