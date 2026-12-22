@@ -12,9 +12,10 @@ const recurring = () => import('../backend/recurring');
 import { ApiError, mindwtr, newIdempotencyKey, UnreachableError, updateTask, type VersionedTask } from '../backend/mindwtr';
 import { focusTaskLimit, snapshot } from '../backend/transport';
 import type { Area, Project, Task } from '../types';
-import { activePick, daysBetween, reinsert, restoreOrder, hasTodayTag, insertIntoPick, isoDate, isOpen, mayReconcile, mergeSubset, planningDay, plannedWrites, patchFor, reconcilePick, rollSkips, skipCurrent, syncTarget, TODAY_TAG, withTodayTag } from './logic';
+import { activePick, reinsert, restoreOrder, hasTodayTag, insertIntoPick, isoDate, isOpen, mayReconcile, mergeSubset, planningDay, plannedWrites, patchFor, reconcilePick, rollSkips, SKIP_PROMPT_THRESHOLD, skipCurrent, syncTarget, TODAY_TAG, withTodayTag } from './logic';
 import { layoutNow } from '../backend/windows';
 import { recordUndo, undoRecorder, withoutRecording } from './undo';
+import { useReviews } from './review';
 
 const POLL_MS = 4000;
 const DAY_KEY = 'intendwtr.day';
@@ -46,6 +47,12 @@ export interface DayState {
   unsynced?: boolean;
   /** Tasks taken out of the pick whose `today` tag still has to be removed in Mindwtr. */
   removedPending?: string[];
+  /** First steps taken on ick tasks today: shown in the review, and not a miss. */
+  steps?: Record<string, { title: string; step: string }>;
+  /** The day was closed in the review, and then picked up again. */
+  resumed?: boolean;
+  /** The line from the last review was read and put away. */
+  lineSeen?: boolean;
   /** Repeating tasks completed by hand (see backend/recurring.ts): what Undo needs. */
   handDone?: Record<string, HandCompletion>;
 }
@@ -86,17 +93,31 @@ interface Actions {
   /** Finish morning triage: reset the `today` tag to the pick and set focus. */
   /** True when Mindwtr got every change. */
   startDay: () => Promise<boolean>;
-  complete: (id: string) => Promise<void>;
+  /** `pastDay`: it was done on an earlier day (a morning review), so it doesn't join today's done list. */
+  complete: (id: string, pastDay?: string) => Promise<void>;
   /** Moves the current task down one. `within`: the list the strip shows (e.g. the running block's tasks); defaults to all of today. */
   skip: (id: string, within?: string[]) => Promise<void>;
   reorder: (pick: string[]) => Promise<void>;
   removeFromPick: (id: string) => Promise<void>;
   /** `position`: 1-based place in today's pick (among tasks not done); past the end or omitted, it goes last. */
   quickAdd: (title: string, props: Record<string, unknown>, newProject?: { title: string; areaId?: string }, position?: number) => Promise<Task>;
-  keepSkipped: (id: string) => void;
+  /** Asks "What's in the way?" about a task just added to today (triage only). */
+  asking: string | null;
+  stopAsking: () => void;
+  /** Starts the miss count over: asked and answered, or a first step was taken. */
+  clearMisses: (id: string) => void;
+  /** The first step of an ick task was taken today. */
+  tookStep: (id: string, step: string) => void;
+  patchDay: (patch: Partial<Pick<DayState, 'resumed' | 'lineSeen'>>) => void;
+  /** Takes it off today and marks it waiting in Mindwtr; `on` goes into its notes. */
+  moveToWaiting: (id: string, on: string) => Promise<boolean>;
+  /** Off today; starts on that day and time in Mindwtr. */
+  planFor: (id: string, when: string) => Promise<boolean>;
+  /** Makes smaller tasks next to a big one (same project). Returns those made; stops at the first that fails. */
+  breakDown: (id: string, titles: string[]) => Promise<Task[]>;
   /** Ticks or unticks one checklist item (Mindwtr's subtasks) of a task. */
   toggleChecklistItem: (taskId: string, itemId: string) => Promise<void>;
-  moveToSomeday: (id: string) => Promise<void>;
+  moveToSomeday: (id: string) => Promise<boolean>;
   /** Undo a check-off from today: open again in Mindwtr, back in the pick where it was. */
   reopen: (id: string) => Promise<void>;
   /** Renames a task in Mindwtr (If-Match, re-read and retried on conflict). */
@@ -194,6 +215,43 @@ export const useStore = create<Store>((set, get) => {
     saveDay({ ...day, pick: restoreOrder(day.pick, before), ...(skipped ? { skipped } : {}) });
     if (day.started) await syncToMindwtr(false);
   };
+  /** Takes a task off today and changes it in Mindwtr (someday, waiting, another day). True when it went through. */
+  const shelve = async (id: string, where: string, change: (task: Task) => Record<string, unknown>): Promise<boolean> => {
+    const record = undoRecorder();
+    const pickBefore = get().day.pick;
+    let prior: Task | undefined;
+    try {
+      const result = await serial(() =>
+        updateTask(
+          mindwtr,
+          id,
+          (task) => {
+            prior = task;
+            return { ...change(task), isFocusedToday: false, tags: withTodayTag(task.tags, false) };
+          },
+          known(id),
+        ),
+      );
+      applyVersioned(result);
+      get().clearMisses(id);
+      const { day } = get();
+      if (day.pick.includes(id)) saveDay({ ...day, pick: day.pick.filter((x) => x !== id) });
+      const was = prior;
+      if (was) {
+        const back = Object.fromEntries(
+          Object.keys({ ...change(was), tags: 1, isFocusedToday: 1 }).map((k) => [k, (was as unknown as Record<string, unknown>)[k] ?? (k === 'tags' ? [] : k === 'isFocusedToday' ? false : null)]),
+        );
+        record(`Moved “${was.title}” ${where}`, async () => {
+          applyVersioned(await serial(() => updateTask(mindwtr, id, () => back)));
+          if (pickBefore.includes(id)) await repick(id, pickBefore);
+        });
+      }
+      return true;
+    } catch (error) {
+      addError(message(error));
+      return false;
+    }
+  };
   const addError = (text: string) => {
     const errors = get().errors;
     if (errors.some((e) => e.text === text)) return;
@@ -217,7 +275,17 @@ export const useStore = create<Store>((set, get) => {
     if (day.date === now) return;
     if (connection !== 'online') return; // need open tasks to count skips correctly
     const open = new Set(tasks.filter(isOpen).map((t) => t.id));
-    saveSkips(rollSkips(get().skips, day.pick, day.done, open, daysBetween(day.date, now)));
+    saveSkips(rollSkips(get().skips, day.pick, day.done, open, Object.keys(day.steps ?? {})));
+    const named = (ids: string[]) => ids.map((id) => ({ id, title: titleOf(id) }));
+    const steps = Object.entries(day.steps ?? {}).map(([id, s]) => ({ id, ...s }));
+    if (day.pick.length || steps.length) {
+      useReviews.getState().keepDay({
+        date: day.date,
+        done: named(day.done),
+        left: named(day.pick.filter((id) => !day.done.includes(id) && open.has(id))),
+        steps,
+      });
+    }
     saveDay(emptyDay());
   };
 
@@ -418,6 +486,9 @@ export const useStore = create<Store>((set, get) => {
       const removing = day.pick.includes(id);
       recordUndo(`${removing ? 'Took out of' : 'Picked for'} today: “${titleOf(id)}”`, () => (removing ? repick(id, day.pick) : unpick(id)));
       saveDay({ ...day, pick: removing ? day.pick.filter((x) => x !== id) : [...day.pick, id] });
+      // On today a few times without getting done: ask what's in the way. It is already
+      // added, so ignoring the question costs nothing.
+      if (!removing && (get().skips[id] ?? 0) >= SKIP_PROMPT_THRESHOLD && ownsPick()) set({ asking: id });
       // (syncToMindwtr marks the day unsynced until the write gets through)
       if (day.started) void syncToMindwtr(false, removing ? [id] : []);
     },
@@ -433,11 +504,12 @@ export const useStore = create<Store>((set, get) => {
       }
     },
 
-    async complete(id) {
+    async complete(id, pastDay) {
       const record = undoRecorder();
       const title = get().tasks.find((t) => t.id === id)?.title ?? '';
       const { day } = get();
-      saveDay({
+      const listed = !pastDay || day.pick.includes(id);
+      if (listed) saveDay({
         ...day,
         done: day.done.includes(id) ? day.done : [...day.done, id],
         doneTitles: { ...(day.doneTitles ?? {}), [id]: title },
@@ -474,7 +546,8 @@ export const useStore = create<Store>((set, get) => {
           }
           applyVersioned(result);
         });
-        record(`Done: “${title}”`, () => get().reopen(id));
+        if (pastDay) useReviews.getState().markDoneOn(pastDay, id);
+        if (listed) record(`Done: “${title}”`, () => get().reopen(id));
         await syncToMindwtr(false);
       } catch (error) {
         // Undo locally so the task isn't lost from view, and put back the `today`
@@ -602,8 +675,23 @@ export const useStore = create<Store>((set, get) => {
       }
     },
 
-    keepSkipped(id) {
-      saveSkips({ ...get().skips, [id]: 0 });
+    asking: null,
+    stopAsking() {
+      const id = get().asking;
+      if (id) get().clearMisses(id);
+      set({ asking: null });
+    },
+    clearMisses(id) {
+      const { [id]: _gone, ...rest } = get().skips;
+      saveSkips(rest);
+    },
+    tookStep(id, step) {
+      const { day } = get();
+      saveDay({ ...day, steps: { ...(day.steps ?? {}), [id]: { title: titleOf(id), step } } });
+      get().clearMisses(id);
+    },
+    patchDay(patch) {
+      saveDay({ ...get().day, ...patch });
     },
 
     async addSteps(id, titles) {
@@ -722,33 +810,52 @@ export const useStore = create<Store>((set, get) => {
       }
     },
 
-    async moveToSomeday(id) {
+    moveToSomeday: (id) => shelve(id, 'to Someday', () => ({ status: 'someday' })),
+
+    moveToWaiting: (id, on) =>
+      shelve(id, 'to Waiting', (task) => {
+        const line = on.trim() ? `Waiting on: ${on.trim()}` : '';
+        return { status: 'waiting', ...(line ? { description: [task.description?.trim(), line].filter(Boolean).join('\n\n') } : {}) };
+      }),
+
+    planFor: (id, when) => shelve(id, 'to another day', (task) => ({ startTime: when, ...(task.status === 'inbox' ? { status: 'next' } : {}) })),
+
+    async breakDown(id, titles) {
       const record = undoRecorder();
-      const prior = get().tasks.find((t) => t.id === id);
-      const pickBefore = get().day.pick;
+      const made: Task[] = [];
       try {
-        const result = await serial(() =>
-          updateTask(
-            mindwtr,
-            id,
-            (task) => (task.status === 'someday' && !hasTodayTag(task) ? null : { status: 'someday', isFocusedToday: false, tags: withTodayTag(task.tags, false) }),
-            known(id),
-          ),
-        );
-        applyVersioned(result);
-        const { [id]: _cleared, ...rest } = get().skips;
-        saveSkips(rest);
-        const { day } = get();
-        if (day.pick.includes(id)) saveDay({ ...day, pick: day.pick.filter((x) => x !== id) });
-        if (prior) {
-          record(`Moved “${prior.title}” to Someday`, async () => {
-            applyVersioned(await serial(() => updateTask(mindwtr, id, () => ({ status: prior.status, tags: prior.tags ?? [], isFocusedToday: Boolean(prior.isFocusedToday) }))));
-            if (pickBefore.includes(id)) await repick(id, pickBefore);
-          });
+        const { task } = known(id) ?? (await mindwtr.getTask(id));
+        const props: Record<string, unknown> = {
+          status: 'next',
+          tags: withTodayTag(task.tags, false),
+          contexts: task.contexts ?? [],
+          ...(task.projectId ? { projectId: task.projectId } : task.areaId ? { areaId: task.areaId } : {}),
+          ...(task.projectId && task.sectionId ? { sectionId: task.sectionId } : {}),
+        };
+        for (const title of titles) {
+          const key = newIdempotencyKey();
+          const created = await serial(() =>
+            mindwtr.createTask(title, props, key).catch((error: unknown) => {
+              if (error instanceof UnreachableError) return mindwtr.createTask(title, props, key); // same key: no duplicate
+              throw error;
+            }),
+          );
+          applyVersioned(created);
+          made.push(created.task);
         }
       } catch (error) {
         addError(message(error));
       }
+      if (made.length) {
+        record(`Broke down “${titleOf(id)}”`, async () => {
+          for (const t of made) {
+            await unpick(t.id);
+            await serial(() => mindwtr.deleteTask(t.id)); // into Mindwtr's trash
+            set({ tasks: get().tasks.filter((x) => x.id !== t.id) });
+          }
+        });
+      }
+      return made;
     },
   };
 });

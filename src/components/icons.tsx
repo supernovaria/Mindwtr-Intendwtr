@@ -1,0 +1,41 @@
+// Thin line icons (24 grid), the same weight as the view icons.
+export type IconName = 'diary' | 'close' | 'back' | 'forward' | 'check' | 'gift' | 'minus' | 'plus' | 'waiting' | 'arrow' | 'sun' | 'step' | 'caret';
+
+const PATHS: Record<IconName, React.ReactNode> = {
+  diary: (
+    <>
+      <rect x="5" y="3" width="16" height="18" rx="2" />
+      <path d="M3 8h4M3 12h4M3 16h4M11.5 8h5" />
+    </>
+  ),
+  close: <path d="M18 6 6 18M6 6l12 12" />,
+  back: <path d="m15 18-6-6 6-6" />,
+  forward: <path d="m9 18 6-6-6-6" />,
+  caret: <path d="m6 9 6 6 6-6" />,
+  check: <path d="M20 6 9 17l-5-5" />,
+  gift: (
+    <>
+      <rect x="3" y="8" width="18" height="4" rx="1" />
+      <path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5" />
+    </>
+  ),
+  minus: <path d="M5 12h14" />,
+  plus: <path d="M5 12h14M12 5v14" />,
+  waiting: <path d="M5 22h14M5 2h14M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2" />,
+  arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </>
+  ),
+  step: <path d="m7 4 13 8-13 8z" />,
+};
+
+export function Icon({ name, size = 16, weight = 1.8 }: { name: IconName; size?: number; weight?: number }) {
+  return (
+    <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={weight} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {PATHS[name]}
+    </svg>
+  );
+}

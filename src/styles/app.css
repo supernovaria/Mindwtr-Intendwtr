@@ -82,10 +82,6 @@ html.layout-triage #root { height: 100vh; }
 .meta-due.overdue { color: var(--destructive); font-weight: 500; }
 .meta-status { text-transform: uppercase; font-size: 10px; letter-spacing: 0.05em; }
 
-.ask-group { background: color-mix(in srgb, var(--warning) 8%, transparent); border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent); border-radius: 8px; padding: 8px 10px; }
-.ask-row { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; border-bottom: 1px solid var(--border); }
-.ask-row:last-child { border-bottom: 0; }
-.ask-actions { display: flex; gap: 6px; margin-top: 4px; }
 
 /* ---- the pick ---- */
 .pick-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }

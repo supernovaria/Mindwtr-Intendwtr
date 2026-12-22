@@ -25,6 +25,11 @@ import { Markdown } from '../components/Markdown';
 import { BarProgress, BarTimer, PomodoroPanel, usePomodoroClock } from '../components/PomodoroTimer';
 import { usePomodoro } from '../state/pomodoro';
 import { useSettings } from '../state/settings';
+import { useReviews } from '../state/review';
+import { useIcks, hasFirstStep } from '../state/ick';
+import { DiaryButton, openReview, ReviewOffer, useReviewDue } from '../components/DiaryButton';
+import { Icon } from '../components/icons';
+import { FirstStep } from './TriageView';
 import type { Task } from '../types';
 
 const NEXT_SHOWN = 2;
@@ -122,7 +127,11 @@ export function StripView() {
   const active = activePick(day.pick, day.done);
   const workBlocks = events.filter((e) => e.editable && !e.allDay).map((e) => ({ id: e.id, start: e.start, end: e.end }));
   const focus = blockQueue(active, day.blocks ?? {}, workBlocks, new Date());
-  const [currentId, ...rest] = focus.ids;
+  const due = useReviewDue();
+  const icks = useIcks((s) => s.icks);
+  // Closed in the review: nothing more to do today, unless you want to.
+  const dayClosed = useReviews((s) => Boolean(s.reviews[day.date]?.closedAt)) && !day.resumed;
+  const [currentId, ...rest] = dayClosed ? [] : focus.ids;
   const current = currentId ? byId.get(currentId) : undefined;
   // "+1 more" would take as much room as the one task: only fold away two or more.
   const folds = rest.length > NEXT_SHOWN + 1;
@@ -173,6 +182,7 @@ export function StripView() {
             <button className="icon-button" title="Quick add" aria-label="Quick add" aria-expanded={adding} onClick={() => setAdding(!adding)}>＋</button>
             <ViewSwitch current={taskbar ? 'taskbar' : 'sidebar'} />
             <span className="header-divider" aria-hidden />
+            <DiaryButton />
             <button className="icon-button settings-toggle" title="Settings" aria-label="Settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>⚙</button>
           </div>
           <ConnectionBanner />
@@ -180,12 +190,14 @@ export function StripView() {
             <div className="strip-content" ref={contentRef}>
               {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
               {adding && <QuickAddBox compact autoFocus placeholder="Add for today…" />}
+              {due && (current || due !== day.date) && <ReviewOffer due={due} />}
               {current ? (
                 <div className="now-card" onContextMenu={taskMenuHandler(current.id, { onDone: () => markDone(current) })}>
                   <BlockLine queue={focus} title={(id) => events.find((e) => e.id === id)?.title ?? 'Work block'} />
                   {!taskbar && showNext && rest.length > 0 && <span className="now-label">Now</span>}
                   {!taskbar && <EditableTitle as="p" className="now-title" value={current.title} disabled={!online} onSave={(title) => void renameTask(current.id, title)} />}
                   <TaskMeta task={current} projects={projects} areas={areas} today={today} />
+                  {hasFirstStep(icks[current.id]) && <FirstStep id={current.id} />}
                   <TaskDetails task={current} canEdit={online} onToggle={(itemId) => void toggleChecklistItem(current.id, itemId)} />
                   {taskbar ? (
                     switchButton && <div className="now-actions">{switchButton}</div>
@@ -199,10 +211,19 @@ export function StripView() {
                 </div>
               ) : (
                 <div className="now-card empty">
-                  {total > 0 ? <p className="now-title">All done for today. 🎉</p> : <p className="now-title muted">Nothing picked yet.</p>}
+                  {dayClosed || total > 0 ? (
+                    <p className="now-title all-done"><Icon name={dayClosed ? 'diary' : 'check'} size={18} /> {dayClosed ? 'Day closed' : 'All done for today'}</p>
+                  ) : (
+                    <p className="now-title muted">Nothing picked yet.</p>
+                  )}
                   <div className="now-actions">
                     {!taskbar && doneButton(undefined)}
-                    <button className="btn btn-muted" onClick={() => void switchTo('triage')}>Pick more tasks</button>
+                    {!dayClosed && due === day.date && <button className="btn btn-primary" onClick={() => openReview(due)}>Review the day</button>}
+                    {dayClosed && active.length > 0 ? (
+                      <button className="btn btn-muted" onClick={() => useStore.getState().patchDay({ resumed: true })}>Keep going</button>
+                    ) : (
+                      <button className="btn btn-muted" onClick={() => { if (dayClosed) useStore.getState().patchDay({ resumed: true }); void switchTo('triage'); }}>Pick more tasks</button>
+                    )}
                   </div>
                 </div>
               )}
@@ -249,11 +270,12 @@ export function StripView() {
           {current ? (
             <EditableTitle className="bar-title" value={current.title} disabled={!online} onSave={(title) => void renameTask(current.id, title)} />
           ) : (
-            <span className="bar-title muted">{total > 0 ? 'All done for today 🎉' : 'Nothing picked yet'}</span>
+            <span className="bar-title muted">{dayClosed ? 'Day closed' : total > 0 ? 'All done for today' : 'Nothing picked yet'}</span>
           )}
           <BarTimer now={now} taskId={current?.id} />
           {doneButton(current)}
           {current && skipButton(current)}
+          <DiaryButton onlyWhenDue />
           <button
             className={`icon-button bar-pin${pinned ? ' on' : ''}`}
             aria-pressed={pinned}

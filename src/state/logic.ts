@@ -154,25 +154,29 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
   return next;
 }
 
-/** Skip counts after a day ends: +1 for every picked task that wasn't done and is still open. */
+/**
+ * Misses after a day ends: +1 for every task on today's list that wasn't done
+ * and is still open. Days when nothing was picked don't count. `eased`: tasks
+ * whose first step was taken that day; that's a win, so they start over at 0.
+ */
 export function rollSkips(
   skips: Record<string, number>,
   pick: string[],
   done: string[],
   openIds: Set<string>,
-  /** Days since that pick: days the app wasn't open count too. */
-  days = 1,
+  eased: string[] = [],
 ): Record<string, number> {
   const next = { ...skips };
   const doneSet = new Set(done);
   for (const id of pick) {
-    if (doneSet.has(id)) delete next[id];
-    else if (openIds.has(id)) next[id] = (next[id] ?? 0) + Math.max(1, days);
+    if (doneSet.has(id) || eased.includes(id)) delete next[id];
+    else if (openIds.has(id)) next[id] = (next[id] ?? 0) + 1;
   }
   for (const id of Object.keys(next)) if (!openIds.has(id)) delete next[id];
   return next;
 }
 
+/** After this many misses, adding the task to today asks what's in the way. */
 export const SKIP_PROMPT_THRESHOLD = 3;
 
 /**

@@ -2,6 +2,7 @@
 // columns, only the calendar, the bar on the taskbar, the floating strip.
 import { switchTo } from '../backend/windows';
 import { useSettings } from '../state/settings';
+import { useOverlay } from '../state/overlay';
 
 export type ViewName = 'main' | 'calendar' | 'taskbar' | 'sidebar';
 
@@ -58,13 +59,15 @@ const VIEWS: { name: ViewName; label: string; title: string; icon: React.ReactNo
   },
 ];
 
-export function ViewSwitch({ current }: { current: ViewName }) {
+/** `current`: none while the diary is open. */
+export function ViewSwitch({ current }: { current?: ViewName }) {
   const update = useSettings((s) => s.update);
   const go = (view: ViewName) => {
     if (view === current) return;
+    if (!current) useOverlay.getState().closeAll(); // leaving the diary; its answers are kept
     if (view === 'main' || view === 'calendar') {
       update({ triageView: view === 'calendar' ? 'calendar' : 'full' });
-      void switchTo('triage');
+      if (current) void switchTo('triage');
     } else {
       update({ stripMode: view === 'taskbar' ? 'taskbar' : 'floating' });
       void switchTo('strip');

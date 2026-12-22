@@ -1,0 +1,106 @@
+/* Ick tasks: slime green, on plain panels. Text never sits on the slime. */
+.ick-view, .first-step {
+  --ick-ground: #f7f9ee; --ick-panel: #ffffff; --ick-ink: #1f2608; --ick-muted: #59633d; --ick-line: #d5dcb9;
+  --ick-accent: #5f7500; --ick-tint: #eff6cc; --ick-button: #3a4709; --ick-on-button: #f9fbe9;
+}
+@media (prefers-color-scheme: dark) {
+  .ick-view, .first-step {
+    --ick-ground: #12160a; --ick-panel: #1b210f; --ick-ink: #eef4d6; --ick-muted: #a9b48a; --ick-line: #3a4423;
+    --ick-accent: #b9d912; --ick-tint: #2a3312; --ick-button: #c0de1c; --ick-on-button: #1b2106;
+  }
+}
+.ick-view { background: var(--ick-ground); color: var(--ick-ink); accent-color: var(--ick-accent); }
+.goop { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.goop-flood { position: fixed; z-index: 90; }
+.goop-flipped { transform: scaleY(-1); }
+
+.ick-column { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -46%); width: min(560px, calc(100vw - 48px)); max-height: calc(100vh - 24px); display: flex; flex-direction: column; }
+.ick-view .ick-column { min-height: 400px; }
+.ick-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--ick-muted); font-size: 14px; }
+.ick-top span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ick-close { border: 0; background: transparent; padding: 5px; margin: -5px; border-radius: 6px; color: var(--ick-muted); }
+.ick-close:hover, .ick-quiet:hover { color: var(--ick-ink); }
+.ick-screen { flex: 1; animation: ick-in 200ms cubic-bezier(.22, 1, .36, 1); }
+.ick-screen h1 { margin: 8px 0 22px; font-size: 29px; line-height: 38px; font-weight: 600; letter-spacing: -0.3px; }
+.ick-view :focus-visible { outline: 2px solid var(--ick-accent); outline-offset: 2px; }
+.ick-feels { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ick-option { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 18px; border: 1px solid var(--ick-line); border-radius: 10px; background: var(--ick-panel); font-size: 15px; font-weight: 500; }
+.ick-option:hover:not(:disabled) { border-color: var(--ick-accent); }
+.ick-option.on { border-color: var(--ick-accent); background: var(--ick-tint); }
+.ick-feels .ick-option { justify-content: flex-start; min-height: 58px; font-size: 16px; }
+.ick-view .key-hint { border-color: var(--ick-line); color: var(--ick-muted); }
+.ick-field { width: 100%; padding: 15px 18px; border: 1.5px solid var(--ick-accent); border-radius: 10px; background: var(--ick-panel); font-size: 19px; line-height: 26px; }
+.ick-view .ick-field:focus-visible { outline: 3px solid var(--ick-tint); outline-offset: 0; }
+.ick-field::placeholder { color: var(--ick-muted); opacity: 0.8; }
+.ick-hint { margin: 10px 2px 0; color: var(--ick-muted); }
+.ick-minutes { display: flex; align-items: center; gap: 12px; margin-top: 28px; }
+.ick-minutes input { flex: 1; min-width: 60px; }
+.ick-minutes strong { min-width: 52px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ick-small { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--ick-line); border-radius: 9px; background: var(--ick-panel); }
+.ick-small:hover:not(:disabled) { border-color: var(--ick-accent); }
+.ick-small:disabled { opacity: 0.5; }
+.ick-small.wide { width: auto; padding: 0 14px; height: 40px; }
+.ick-foot { display: flex; align-items: center; gap: 8px; min-height: 48px; margin-top: 24px; }
+.ick-foot .grow { flex: 1; }
+.ick-quiet { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--ick-muted); padding: 10px 8px; border-radius: 8px; }
+.ick-foot .ick-quiet:first-child { margin-left: -8px; }
+.ick-primary { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; min-width: 104px; padding: 0 22px; border: 0; border-radius: 10px; background: var(--ick-button); color: var(--ick-on-button); font-size: 15px; font-weight: 600; }
+.ick-primary:hover:not(:disabled) { filter: brightness(1.12); }
+.ick-primary:disabled { opacity: 0.4; }
+.ick-primary.big { min-height: 52px; min-width: 170px; font-size: 17px; }
+.ick-start { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 20px; border: 0; border-radius: 12px; background: var(--ick-button); color: var(--ick-on-button); font-size: 19px; font-weight: 600; text-align: left; }
+.ick-start span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ick-start small { font-size: 14px; font-weight: 400; }
+.ick-start:hover { filter: brightness(1.12); }
+.ick-or { margin: 24px 0 8px; color: var(--ick-muted); }
+.ick-times { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ick-own { display: flex; gap: 8px; margin-top: 8px; }
+.ick-own input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--ick-line); border-radius: 9px; background: var(--ick-panel); }
+.ick-doing h1 { margin: 34px 0 34px; font-size: 38px; line-height: 48px; letter-spacing: -0.6px; overflow-wrap: anywhere; }
+.ick-timer { height: 4px; border-radius: 2px; background: var(--ick-line); overflow: hidden; }
+.ick-timer i { display: block; height: 100%; background: var(--ick-accent); }
+.ick-left { margin: 10px 0 34px; color: var(--ick-muted); font-size: 15px; }
+.ick-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.ick-actions .ick-option { min-height: 52px; }
+
+/* The button on the prompt and in the review */
+.ick-button { position: relative; }
+.ick-button:hover:not(:disabled), .ick-button:focus-visible { border-color: #9fae6a; }
+.dialog .ick-button:focus-visible, .review .ick-button:focus-visible { outline-color: #7d9900; }
+.ick-button-goop { position: absolute; left: -1px; top: -1px; width: calc(100% + 2px); height: calc(100% + 2px); overflow: visible; pointer-events: none; z-index: 1; }
+
+/* Ready to go: the first step on today's row and in the strip */
+.first-step { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; max-width: 100%; margin-top: 5px; padding: 3px 10px 3px 8px; border: 1px solid var(--ick-line); border-radius: 999px; background: var(--ick-tint); color: var(--ick-ink); font-size: 12.5px; text-align: left; }
+.first-step:hover { border-color: var(--ick-accent); }
+.first-step span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.first-step small { color: var(--ick-muted); }
+.first-step .icon { color: var(--ick-accent); }
+
+/* Did it: clean, and back to the app's own colours */
+.finale-column h1 { display: flex; align-items: center; gap: 18px; margin: 0; font-size: 36px; line-height: 46px; font-weight: 600; letter-spacing: -0.6px; }
+.finale-column h1 .icon { color: var(--primary); }
+.finale-column h1 span { min-width: 0; overflow-wrap: anywhere; }
+.finale-step { display: flex; align-items: center; gap: 8px; margin: 0 0 34px; font-size: 15px; color: var(--muted-foreground); }
+.finale-step .icon { color: var(--primary); }
+.finale-reward { position: relative; }
+.finale-better { margin: 14px 0 0; font-size: 16px; color: var(--muted-foreground); }
+.finale-task { margin: 56px 0 10px; font-weight: 500; }
+.finale-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.btn-choice { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 0 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); font-weight: 600; }
+.btn-choice .icon { color: var(--primary); }
+.btn-choice:hover:not(:disabled) { border-color: var(--primary); }
+.sparkles { position: absolute; inset: 0; pointer-events: none; }
+.sparkles svg { position: absolute; fill: #b9d912; opacity: 0; animation: glint 900ms cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes glint { 0% { opacity: 0; transform: scale(0) rotate(-40deg); } 40% { opacity: 1; transform: scale(1) rotate(0); } 100% { opacity: 0; transform: scale(0.4) rotate(25deg); } }
+@keyframes ick-in { from { opacity: 0; transform: translateY(6px); } }
+@media (max-height: 640px) {
+  .ick-view .ick-column { min-height: 360px; }
+  .ick-screen h1 { margin: 4px 0 14px; font-size: 24px; line-height: 32px; }
+  .ick-foot { margin-top: 12px; }
+  .ick-or { margin: 14px 0 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ick-screen { animation: screen-in 150ms ease-out; }
+  .sparkles { display: none; }
+  .ick-view, .ick-finale { animation: screen-in 150ms ease-out; }
+}

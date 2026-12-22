@@ -6,7 +6,7 @@ import { DndContext, DragOverlay, PointerSensor, KeyboardSensor, closestCenter, 
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useStore } from '../state/store';
-import { isAvailable, isoDate, SKIP_PROMPT_THRESHOLD } from '../state/logic';
+import { isAvailable, isoDate, planningDay } from '../state/logic';
 import { SECTION_TITLES, triageSections, type SectionKey } from '../state/sections';
 import { useSettings } from '../state/settings';
 import type { Area, Project, Task } from '../types';
@@ -26,6 +26,13 @@ import { ViewSwitch } from '../components/ViewSwitch';
 import { bridge } from '../backend/transport';
 import { LinkedText } from '../components/LinkedText';
 import { withoutRecording } from '../state/undo';
+import { handedOver, useReviews } from '../state/review';
+import { hasFirstStep, useIcks } from '../state/ick';
+import { useOverlay } from '../state/overlay';
+import { whenLabel } from '../state/dayNames';
+import { DiaryButton, ReviewOffer, useReviewDue } from '../components/DiaryButton';
+import { Icon } from '../components/icons';
+import { openFirstStep } from './IckView';
 
 /** Drop target: the Today column's free space (adds a dragged task at the end). */
 const PICK_END = 'pick-end';
@@ -107,18 +114,20 @@ export function TriageView() {
   }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const calendarOnly = useSettings((s) => s.triageView === 'calendar') && calendarShown;
-  // Calendar view: the window shrinks to the calendar's width, and grows back after.
-  useEffect(() => {
-    bridge?.compactTriage(calendarOnly);
-  }, [calendarOnly]);
   const tasks = useStore((s) => s.tasks);
   const projects = useStore((s) => s.projects);
   const areas = useStore((s) => s.areas);
   const day = useStore((s) => s.day);
-  const skips = useStore((s) => s.skips);
+  const reviews = useReviews((s) => s.reviews);
+  const icks = useIcks((s) => s.icks);
+  const due = useReviewDue();
+  const overlay = useOverlay((s) => s.overlay !== null);
+  // Calendar view: the window shrinks to the calendar's width, and grows back after
+  // (or while a full-window screen is open).
+  useEffect(() => {
+    bridge?.compactTriage(calendarOnly && !overlay);
+  }, [calendarOnly, overlay]);
   const togglePick = useStore((s) => s.togglePick);
-  const keepSkipped = useStore((s) => s.keepSkipped);
-  const moveToSomeday = useStore((s) => s.moveToSomeday);
   // Which sections start open is a setting; folding one here lasts until the next restart.
   const openByDefault = useSettings((s) => s.triageOpen);
   const [open, setOpen] = useState(openByDefault);
@@ -133,7 +142,9 @@ export function TriageView() {
   const sections = useMemo(() => triageSections(tasks, projects), [tasks, projects]);
   const starred = visible.filter((t) => t.isFocusedToday);
   starred.sort((a, b) => (a.focusOrder ?? 99) - (b.focusOrder ?? 99));
-  const askAbout = visible.filter((t) => (skips[t.id] ?? 0) >= SKIP_PROMPT_THRESHOLD && t.status !== 'someday');
+  // Kept for today in the last review, and ick tasks planned for today.
+  const handed = useMemo(() => handedOver(reviews, day.date), [reviews, day.date]);
+  const forToday = visible.filter((t) => !picked.has(t.id) && (handed?.ids.includes(t.id) || (icks[t.id]?.when && planningDay(new Date(icks[t.id].when!)) === day.date)));
 
   const q = query.trim().toLowerCase();
   const browse = visible.filter(
@@ -161,6 +172,7 @@ export function TriageView() {
         <div className="header-actions">
           <ViewSwitch current={calendarOnly ? 'calendar' : 'main'} />
           <span className="header-divider" aria-hidden />
+          <DiaryButton />
           <button className="icon-button settings-toggle" title="Settings" aria-label="Settings" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>⚙</button>
           {settingsOpen && (
             <div className="settings-popover">
@@ -170,6 +182,7 @@ export function TriageView() {
         </div>
       </header>
       <ConnectionBanner />
+      {due && !calendarOnly && <ReviewOffer due={due} />}
       <DndContext
         sensors={sensors}
         collisionDetection={collision}
@@ -179,19 +192,10 @@ export function TriageView() {
       >
       <div className={`triage-grid${calendarShown ? '' : ' no-calendar'}${calendarOnly ? ' calendar-only' : ''}`}>
         <section className="column candidates" aria-label="Tasks to choose from">
-          {askAbout.length > 0 && (
-            <div className="group ask-group">
-              <h2>Still want these?</h2>
-              {askAbout.map((t) => (
-                <div className="ask-row" key={t.id}>
-                  <TaskTitle task={t} />
-                  <span className="muted small">Picked {skips[t.id]} days without getting to it. Still want this, or move it to someday?</span>
-                  <div className="ask-actions">
-                    <button className="btn btn-muted btn-sm" onClick={() => keepSkipped(t.id)}>Keep</button>
-                    <button className="btn btn-muted btn-sm" onClick={() => void moveToSomeday(t.id)}>Move to someday</button>
-                  </div>
-                </div>
-              ))}
+          {forToday.length > 0 && (
+            <div className="group">
+              <h2>For today <span className="count">{forToday.length}</span></h2>
+              {forToday.map(row)}
             </div>
           )}
           {starred.length > 0 && (
@@ -359,6 +363,8 @@ function PickColumn() {
   const online = useStore((s) => s.connection === 'online');
   const events = useCalendar((s) => s.events);
   const today = isoDate(new Date());
+  const icks = useIcks((s) => s.icks);
+  const line = useReviews((s) => handedOver(s.reviews, day.date)?.line.trim());
   const { setNodeRef: dropRef, isOver: dropOver } = useDroppable({ id: PICK_END });
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const done = new Set(day.done);
@@ -380,6 +386,12 @@ function PickColumn() {
 
   return (
     <section className={`column pick-column${dropOver ? ' drop-over' : ''}`} aria-label="Today's pick" ref={dropRef}>
+      {line && !day.lineSeen && (
+        <p className="line-to-self">
+          <span>{line}</span>
+          <button className="icon-button small" title="Put away" aria-label="Put away" onClick={() => useStore.getState().patchDay({ lineSeen: true })}><Icon name="close" size={13} /></button>
+        </p>
+      )}
       <h2>Today <span className="count">{active.length}</span></h2>
       {day.pick.length === 0 && <p className="muted small empty">Click tasks on the left to pick them. Drag to put them in order.</p>}
         <SortableContext items={active} strategy={verticalListSortingStrategy}>
@@ -392,7 +404,8 @@ function PickColumn() {
                     {task ? <TaskTitle task={task} /> : <span className="task-title">(not found in Mindwtr)</span>}
                     {task && <TaskMeta task={task} projects={projects} areas={areas} today={today} />}
                     {blockLabel(id) && <span className="pick-block">▸ {blockLabel(id)}</span>}
-                    {task && <ScopePrompt task={task} dismissed={(day.scoped ?? []).includes(id)} />}
+                    {task && hasFirstStep(icks[id]) && <FirstStep id={id} />}
+                    {task && !hasFirstStep(icks[id]) && <ScopePrompt task={task} dismissed={(day.scoped ?? []).includes(id)} />}
                   </span>
                   <button className="icon-button" aria-label="Remove from today" title="Remove from today" onClick={() => void removeFromPick(id)}>×</button>
                 </SortablePick>
@@ -420,6 +433,17 @@ function PickColumn() {
         </button>
       </div>
     </section>
+  );
+}
+
+/** An ick task with a first step ready: one click and it's just that step and a timer. */
+export function FirstStep({ id }: { id: string }) {
+  const ick = useIcks((s) => s.icks[id]);
+  if (!hasFirstStep(ick)) return null;
+  return (
+    <button type="button" className="first-step" title="Start the first step" onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} onClick={() => openFirstStep(id)}>
+      <Icon name="step" size={11} /> <span>{ick.step}</span>{ick.when && <small>{whenLabel(ick.when, formatTime)}</small>}
+    </button>
   );
 }
 

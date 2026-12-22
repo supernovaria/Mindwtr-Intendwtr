@@ -5,6 +5,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type React from 'react';
 import type { MenuEntry as NativeEntry } from '../../electron/bridge';
 import { bridge } from '../backend/transport';
+import { layoutNow } from '../backend/windows';
 import { linksIn, openLink } from './LinkedText';
 import { activePick, isOpen } from '../state/logic';
 import { useStore } from '../state/store';
@@ -105,6 +106,7 @@ function entriesFor(taskId: string, row: HTMLElement | null, options: TaskMenuOp
         ? { id: 'unpick', label: 'Remove from today', run: () => void s.removeFromPick(taskId) }
         : { id: 'pick', label: 'Add to today', enabled: Boolean(task), run: () => s.togglePick(taskId) },
     );
+    if (layoutNow() === 'triage') entries.push({ id: 'way', label: 'What’s in the way?', enabled: online && Boolean(task), run: () => useStore.setState({ asking: taskId }) });
   }
   entries.push('separator');
   entries.push({

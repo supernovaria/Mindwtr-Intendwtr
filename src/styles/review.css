@@ -1,0 +1,135 @@
+/* Full-window screens over triage, dialogs, and the review of the day. */
+.under { height: 100%; }
+.screen { position: fixed; inset: 0; z-index: 40; background: var(--surface); }
+.icon { flex: none; display: block; }
+kbd { font: inherit; font-size: 11px; opacity: 0.6; }
+
+/* Dialogs: "What's in the way?", smaller tasks */
+.dialog-back { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 12px; background: rgb(15 23 42 / 0.38); animation: screen-in 120ms ease-out; }
+.dialog { width: min(440px, 100%); max-height: 100%; overflow-y: auto; padding: 20px 22px 18px; background: var(--card); border-radius: 14px; box-shadow: 0 18px 50px rgb(15 23 42 / 0.3); }
+@media (prefers-color-scheme: dark) { .dialog { border: 1px solid var(--muted-hover); } .dialog-back { background: rgb(0 0 0 / 0.6); } }
+.dialog-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.dialog-head h1 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; }
+.dialog-head p { margin: 0; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.dialog-head .icon-button { flex: none; margin: 0 -6px 0 0; }
+.dialog-input { width: 100%; padding: 9px 12px; font-size: 15px; }
+.dialog-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; }
+.dialog-problem { margin: 10px 0 0; color: var(--destructive); font-size: 13px; }
+.btn-large { padding: 9px 18px; font-size: 14px; font-weight: 600; }
+.btn-large kbd { margin-left: 6px; }
+.quiet-button { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: var(--muted-foreground); padding: 8px 10px 8px 4px; margin-left: -4px; border-radius: 6px; }
+.quiet-button:hover { color: var(--foreground); }
+.dialog :focus-visible, .review :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.way-choices { display: flex; flex-direction: column; gap: 8px; }
+.way-choice { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); font-size: 15px; font-weight: 500; text-align: left; }
+@media (prefers-color-scheme: dark) { .way-choice { border-color: var(--muted-hover); } }
+.way-choice:hover:not(:disabled) { border-color: var(--primary); }
+.way-choice:disabled { opacity: 0.5; }
+.key-hint { flex: none; width: 21px; height: 21px; border: 1px solid var(--border); border-radius: 5px; color: var(--muted-foreground); font-size: 12px; font-weight: 500; line-height: 19px; text-align: center; }
+.way-quiet { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; border: 0; background: transparent; color: var(--muted-foreground); font-size: 13px; padding: 6px 8px; border-radius: 6px; }
+.way-choices .way-quiet { margin: 2px 0 0 10px; gap: 16px; }
+.way-quiet:hover:not(:disabled) { color: var(--foreground); }
+
+.breakdown-lines { display: flex; flex-direction: column; max-height: 46vh; overflow-y: auto; }
+.breakdown-line { display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--border); }
+.breakdown-line:focus-within { border-color: var(--primary); }
+.breakdown-line input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 10px 0; font-size: 15px; outline: none !important; }
+.day-pill { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 8px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--muted-foreground); font-size: 13px; }
+.day-pill.on { border-color: var(--primary); background: var(--accent-tint); color: var(--primary); }
+.breakdown-keep { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; color: var(--muted-foreground); }
+
+/* The way in */
+.diary-button { position: relative; }
+.diary-button.on { color: var(--primary); background: var(--accent-tint); }
+.due-dot { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); border: 1.5px solid var(--card); box-sizing: content-box; width: 6px; height: 6px; }
+.review-offer { display: flex; align-items: center; gap: 2px; align-self: flex-start; }
+.triage > .review-offer { margin: 0 24px 10px; }
+.review-offer-open { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 8px; border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent); border-radius: 8px; background: var(--accent-tint); color: var(--primary); font-weight: 500; font-size: 13px; }
+.review-offer-open:hover { border-color: var(--primary); }
+.all-done { display: flex; align-items: center; gap: 8px; }
+.all-done .icon { color: var(--primary); }
+.settings-time { width: auto; padding: 2px 6px; font-size: 13px; }
+
+/* The page */
+.review-page { display: flex; flex-direction: column; height: 100%; }
+.review-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px 12px; }
+.review-date { display: flex; align-items: center; gap: 4px; margin-left: -6px; }
+.review-date h1 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; min-width: 236px; text-align: center; }
+.review-date .icon-button:disabled { opacity: 0.35; }
+.review-page > .banner { margin: 0 24px 8px; }
+.review-scroll { flex: 1; min-height: 0; padding: 0 24px 24px; display: flex; justify-content: center; }
+.review-card { width: min(1000px, 100%); max-height: 100%; display: flex; flex-direction: column; overflow: hidden; --side: clamp(24px, 7vw, 88px); padding: 28px 0 0; background: var(--card); border: 1px solid var(--border); border-radius: 14px; animation: screen-in 200ms cubic-bezier(.22, 1, .36, 1); }
+.review-card h2 { margin: 26px 0 16px; font-size: 26px; line-height: 34px; font-weight: 600; letter-spacing: -0.2px; }
+.review-card.closed h2 { margin-top: 8px; }
+.review-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 0 calc(var(--side) - 10px) 4px; scrollbar-gutter: stable both-edges; }
+.review-body::-webkit-scrollbar { width: 10px; }
+.review-body::-webkit-scrollbar-thumb { border: 3px solid var(--card); border-radius: 5px; background: var(--muted-foreground); }
+.review-body > * { flex-shrink: 0; }
+.review-steps { margin: 0 var(--side); display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.review-steps button { height: 14px; padding: 0; border: 0; background: linear-gradient(var(--border), var(--border)) center / 100% 3px no-repeat; }
+.review-steps button.past { background-image: linear-gradient(color-mix(in srgb, var(--primary) 45%, var(--card)), color-mix(in srgb, var(--primary) 45%, var(--card))); }
+.review-steps button.now { background-image: linear-gradient(var(--primary), var(--primary)); }
+.review-foot { display: flex; align-items: center; justify-content: space-between; padding: 14px var(--side) 22px; }
+.review-none { margin: 0; font-size: 16px; }
+
+.done-lines { list-style: none; margin: 0 0 16px; padding: 0; }
+.done-lines li { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 16px; line-height: 24px; }
+.done-lines li > span { min-width: 0; overflow-wrap: anywhere; }
+.done-lines li > .icon { color: var(--primary); width: 18px; }
+.done-lines li > .icon-button { margin-left: auto; opacity: 0; }
+.done-lines li:hover > .icon-button, .done-lines li > .icon-button:focus-visible { opacity: 1; }
+.done-lines li.moved { color: var(--muted-foreground); }
+.done-lines li.moved > .icon { color: inherit; }
+.done-lines li.moved > .muted { margin-left: auto; flex: none; max-width: 45%; }
+.also-input { width: 100%; padding: 11px 14px; font-size: 16px; flex: none; }
+
+.left-tasks { list-style: none; margin: 0; padding: 0; }
+.left-task { padding: 14px 10px 18px; margin: 0 -10px; border-top: 1px solid var(--border); border-radius: 4px; }
+.review .left-task:focus-visible { outline-offset: -3px; border-radius: 10px; }
+.left-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.left-title { font-size: 17px; line-height: 24px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.way-toggle { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--muted-foreground); font-size: 13px; padding: 2px 4px; border-radius: 4px; }
+.way-toggle:hover:not(:disabled), .way-toggle[aria-expanded='true'] { color: var(--foreground); }
+.way-toggle .icon { transition: transform 150ms; transform: rotate(-90deg); }
+.way-toggle[aria-expanded='true'] .icon { transform: none; }
+.left-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.left-option { position: relative; padding: 10px 8px; border: 1px solid var(--border); border-radius: 8px; background: transparent; font-size: 14.5px; }
+.left-option kbd { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); opacity: 0; }
+.left-task:focus .left-option kbd, .left-task:focus-within .left-option kbd { opacity: 0.55; }
+.left-option:hover:not(:disabled) { border-color: var(--primary); }
+.left-option:disabled { opacity: 0.45; }
+.left-option.default { border-color: var(--muted-foreground); }
+.left-option.on { border-color: var(--primary); background: var(--accent-tint); color: var(--primary); font-weight: 600; }
+.left-way { scroll-margin-bottom: 18px; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.way-small { padding: 7px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); font-size: 14px; }
+.way-small.ick-button { padding-right: 52px; max-width: 320px; }
+.way-small:hover { border-color: var(--primary); }
+.left-waiting { display: flex; align-items: center; gap: 8px; flex: 1; font-size: 14px; color: var(--muted-foreground); }
+.left-waiting .text-input { flex: 1; padding: 7px 10px; }
+
+.enough { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.enough button { position: relative; padding: 28px 12px; border: 1px solid var(--border); border-radius: 12px; background: transparent; font-size: 18px; font-weight: 600; }
+.enough button:hover { border-color: var(--primary); }
+.enough button.on { border-color: var(--primary); background: var(--accent-tint); color: var(--primary); }
+.enough kbd { position: absolute; right: 12px; bottom: 8px; font-weight: 400; }
+.review-label { margin: 22px 0 6px; font-size: 13px; font-weight: 600; }
+#review-note { flex: 1 0 150px; padding: 12px 14px; font-size: 16px; line-height: 25px; resize: none; width: 100%; }
+#review-next { flex: none; padding: 10px 14px; font-size: 15px; width: 100%; }
+.closed-note { margin: 0 0 18px; font-size: 16px; line-height: 26px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.closed-next { display: flex; align-items: center; gap: 10px; margin: 4px 0 0; font-size: 15px; }
+.closed-next .icon { color: var(--primary); }
+
+.line-to-self { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--border); font-size: 14px; }
+.line-to-self .icon-button { margin: -1px 0; }
+
+@media (max-height: 640px) {
+  .review-card { padding-top: 16px; }
+  .review-card h2 { margin: 12px 0 8px; font-size: 22px; line-height: 28px; }
+  .enough button { padding: 16px 12px; }
+  .review-label { margin-top: 12px; }
+  #review-note { flex-basis: 84px; }
+  .review-foot { padding: 10px var(--side) 14px; }
+}
+@keyframes screen-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .way-toggle .icon { transition: none; } }
