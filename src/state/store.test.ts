@@ -257,6 +257,27 @@ describe('store: version conflicts', () => {
     expect(store.getState().errors).toEqual([]);
   });
 
+  it('renames and assigns in one change, and one undo takes it all back', async () => {
+    const store = await openWindow();
+    const { undoLast } = await import('./undo');
+    fake.touch('t1', { title: 'Call', tags: ['#a'], contexts: [], areaId: 'a1' });
+    await store.getState().refresh(true);
+    fake.touch('t1', { tags: ['#a', '#added-in-mindwtr'] });
+    await store.getState().editTask('t1', { title: 'Call Sam', tags: ['#A', '#b'], contexts: ['@phone'], place: { projectId: 'p1' } });
+    expect(fake.get('t1')).toMatchObject({ title: 'Call Sam', tags: ['#a', '#added-in-mindwtr', '#b'], contexts: ['@phone'], projectId: 'p1', areaId: null });
+    await undoLast();
+    expect(fake.get('t1')).toMatchObject({ title: 'Call', tags: ['#a', '#added-in-mindwtr'], contexts: [], projectId: null, areaId: 'a1' });
+    expect(store.getState().errors).toEqual([]);
+  });
+
+  it('stays in its section when told the project it is in', async () => {
+    const store = await openWindow();
+    fake.touch('t1', { projectId: 'p1', sectionId: 's1' });
+    await store.getState().refresh(true);
+    await store.getState().editTask('t1', { title: 'New name', place: { projectId: 'p1' } });
+    expect(fake.get('t1')).toMatchObject({ title: 'New name', projectId: 'p1', sectionId: 's1' });
+  });
+
   it('uses a project made elsewhere a moment ago instead of making a second one', async () => {
     const store = await openWindow();
     await store.getState().refresh(true);
