@@ -180,3 +180,9 @@ Changed:
 - One searchable list (`PlacePicker`), opened four ways: a click on the project or area under a task, a folder icon on hover for tasks that have neither, P on a focused row, and the right-click menu. In triage it opens beside the task; in the strip it is part of the content, because that window is only as tall as what is in it.
 - The last three places used come first, so P then Enter repeats the last one. A name that doesn't exist offers a new project, in the area the task is in now.
 - Mindwtr allows a project or an area, not both, and drops the section when the project changes. All three fields are always sent, so undo can restore them.
+
+## D27. +project !area @context #tag while renaming (Emily, 2026-12-22)
+- Double-clicking a task's title opens a field with quick add's suggestions for these four (`TitleField`, `state/assign.ts`). They leave the title and are added to the task; contexts and tags are only ever added, never removed. Typing just an assignment keeps the title.
+- Only newly typed ones count: words that were in the title before stay, and so do numbers (`#3`, `+49`) and unknown areas. Dates and quick add's other commands aren't read here.
+- Names that don't exist yet are made only on Enter. Leaving the field, or renaming in the taskbar bar (no room for suggestions), only uses existing ones.
+- One write and one undo for the whole change (`editTask`).

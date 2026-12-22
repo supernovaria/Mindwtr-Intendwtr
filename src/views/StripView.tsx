@@ -17,6 +17,8 @@ import { QuickAddBox } from '../components/QuickAddBox';
 import { okToMarkDone } from '../components/confirmDone';
 import { ViewSwitch } from '../components/ViewSwitch';
 import { PlacePickerHost, usePlacing } from '../components/PlacePicker';
+import { saveTitle, useTitleEditing } from '../components/TitleField';
+import { useKnown } from '../components/useKnown';
 import { TaskMeta } from '../components/TaskMeta';
 import { SettingsPanel } from '../components/SettingsPanel';
 import { taskMenuHandler, useTaskMenuOpen } from '../components/TaskMenu';
@@ -40,6 +42,7 @@ export function StripView() {
   const tasks = useStore((s) => s.tasks);
   const projects = useStore((s) => s.projects);
   const areas = useStore((s) => s.areas);
+  const known = useKnown();
   const day = useStore((s) => s.day);
   const complete = useStore((s) => s.complete);
   const reopen = useStore((s) => s.reopen);
@@ -57,7 +60,6 @@ export function StripView() {
   const stripMode = useSettings((s) => s.stripMode);
   const updateSettings = useSettings((s) => s.update);
   const toggleChecklistItem = useStore((s) => s.toggleChecklistItem);
-  const renameTask = useStore((s) => s.renameTask);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const today = isoDate(new Date());
   const byId = new Map(tasks.map((t) => [t.id, t]));
@@ -79,8 +81,9 @@ export function StripView() {
     void bridge.placeStrip(stripMode).then((p) => setBarHeight(p.taskbarHeight));
   }, [stripMode]);
   const menuOpen = useTaskMenuOpen();
+  const editingTitle = useTitleEditing((s) => s.open > 0);
   const placing = usePlacing((s) => s.placing !== null);
-  const expanded = !taskbar || pinned || hovered || adding || settingsOpen || menuOpen || placing;
+  const expanded = !taskbar || pinned || hovered || adding || settingsOpen || menuOpen || placing || editingTitle;
   const onEnter = () => {
     clearTimeout(collapseTimer.current);
     setHovered(true);
@@ -198,7 +201,7 @@ export function StripView() {
                 <div className="now-card" onContextMenu={taskMenuHandler(current.id, { onDone: () => markDone(current) })}>
                   <BlockLine queue={focus} title={(id) => events.find((e) => e.id === id)?.title ?? 'Work block'} />
                   {!taskbar && showNext && rest.length > 0 && <span className="now-label">Now</span>}
-                  {!taskbar && <EditableTitle as="p" className="now-title" value={current.title} disabled={!online} onSave={(title) => void renameTask(current.id, title)} />}
+                  {!taskbar && <EditableTitle as="p" className="now-title" value={current.title} task={current} disabled={!online} />}
                   <TaskMeta task={current} projects={projects} areas={areas} today={today} />
                   {hasFirstStep(icks[current.id]) && <FirstStep id={current.id} />}
                   <TaskDetails task={current} canEdit={online} onToggle={(itemId) => void toggleChecklistItem(current.id, itemId)} />
@@ -241,8 +244,8 @@ export function StripView() {
                           key={id}
                           id={id}
                           title={byId.get(id)?.title ?? '(not found in Mindwtr)'}
+                          task={byId.get(id)}
                           canRename={online && byId.has(id)}
-                          onRename={(title) => void renameTask(id, title)}
                           onDoNow={() => doNow(id)}
                           onContextMenu={taskMenuHandler(id)}
                         />
@@ -271,7 +274,7 @@ export function StripView() {
           {calendarShown && <CalendarHairline events={events} />}
           <span className="bar-grip" title="Drag to move along the taskbar" aria-hidden>⋮⋮</span>
           {current ? (
-            <EditableTitle className="bar-title" value={current.title} disabled={!online} onSave={(title) => void renameTask(current.id, title)} />
+            <EditableTitle className="bar-title" value={current.title} disabled={!online} onSave={(text) => saveTitle(text, current, known, false)} />
           ) : (
             <span className="bar-title muted">{dayClosed ? 'Day closed' : total > 0 ? 'All done for today' : 'Nothing picked yet'}</span>
           )}
@@ -387,8 +390,8 @@ function TaskDetails({ task, canEdit, onToggle }: { task: Task; canEdit: boolean
   );
 }
 
-function NextItem({ id, title, canRename, onRename, onDoNow, onContextMenu }: {
-  id: string; title: string; canRename: boolean; onRename: (title: string) => void; onDoNow: () => void; onContextMenu: React.MouseEventHandler<HTMLElement>;
+function NextItem({ id, title, task, canRename, onDoNow, onContextMenu }: {
+  id: string; title: string; task?: Task; canRename: boolean; onDoNow: () => void; onContextMenu: React.MouseEventHandler<HTMLElement>;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   return (
@@ -401,7 +404,7 @@ function NextItem({ id, title, canRename, onRename, onDoNow, onContextMenu }: {
       onContextMenu={onContextMenu}
     >
       <span className="grip" aria-hidden>⋮⋮</span>
-      <EditableTitle className="next-title" value={title} disabled={!canRename} onSave={onRename} />
+      <EditableTitle className="next-title" value={title} task={task} disabled={!canRename} />
       <button className="icon-button small" title="Do this now" aria-label="Do this now" onPointerDown={(e) => e.stopPropagation()} onClick={onDoNow}>↑</button>
     </div>
   );

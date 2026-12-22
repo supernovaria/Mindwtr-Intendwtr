@@ -7,13 +7,13 @@ import { chipsFor, safeParse } from '../capture';
 import { useStore } from '../state/store';
 import { useCalendar, formatTime } from '../calendar/events';
 import { findBlockToken, numberedBlocks } from '../calendar/blockKeys';
-import { HighlightedField, type CompletionSource, type HighlightedFieldHandle } from './HighlightedField';
+import { HighlightedField, type HighlightedFieldHandle } from './HighlightedField';
+import { useKnown } from './useKnown';
 import { PreviewChips } from './PreviewChips';
 
 export function QuickAddBox({ placeholder, compact, autoFocus }: { placeholder?: string; compact?: boolean; autoFocus?: boolean }) {
   const projects = useStore((s) => s.projects);
   const areas = useStore((s) => s.areas);
-  const tasks = useStore((s) => s.tasks);
   const quickAdd = useStore((s) => s.quickAdd);
   const online = useStore((s) => s.connection === 'online');
   const [text, setText] = useState('');
@@ -25,16 +25,7 @@ export function QuickAddBox({ placeholder, compact, autoFocus }: { placeholder?:
     if (autoFocus) field.current?.focus();
   }, [autoFocus]);
 
-  const known = useMemo(() => {
-    const contexts = new Set<string>();
-    const tags = new Set<string>();
-    for (const t of tasks) {
-      for (const c of t.contexts ?? []) contexts.add(c);
-      for (const g of t.tags ?? []) tags.add(g);
-    }
-    return { contexts: [...contexts], tags: [...tags] };
-  }, [tasks]);
-
+  const known = useKnown();
   const ctx = useMemo(
     () => ({ projects, areas, knownContexts: known.contexts, knownTags: known.tags }),
     [projects, areas, known],
@@ -62,16 +53,6 @@ export function QuickAddBox({ placeholder, compact, autoFocus }: { placeholder?:
     return list;
   }, [parsed, areas, projects, text, token, block]);
   const assignBlock = useStore((s) => s.assignBlock);
-
-  const completions = useMemo<CompletionSource[]>(() => {
-    const bare = (list: string[], marker: string) => [...new Set(list.map((t) => (t.startsWith(marker) ? t.slice(1) : t)).filter(Boolean))];
-    return [
-      { marker: '+', names: projects.filter((p) => p.status !== 'archived').map((p) => p.title), minChars: 0, maxItems: 8 },
-      { marker: '!', names: areas.map((a) => a.name), minChars: 0, maxItems: 8 },
-      { marker: '@', names: bare(known.contexts, '@'), minChars: 0, maxItems: 8 },
-      { marker: '#', names: bare(known.tags, '#'), minChars: 1, maxItems: 8 },
-    ];
-  }, [projects, areas, known]);
 
   // position: 1-based place in today's pick; omitted, the task goes last.
   const submit = async (position?: number) => {
@@ -113,10 +94,10 @@ export function QuickAddBox({ placeholder, compact, autoFocus }: { placeholder?:
           onChange={setText}
           highlights={parsed.highlights}
           onKeyDown={onKeyDown}
-          placeholder={placeholder ?? 'Add a task for today… (+Project @context due:fri)'}
+          placeholder={placeholder ?? 'Add a task for today…'}
           maxRows={3}
           ariaLabel="Quick add"
-          completions={completions}
+          completions={known.completions}
           datePicker={{ weekStart: 'monday' }}
           tabComplete
           disabled={!online}

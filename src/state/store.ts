@@ -158,6 +158,8 @@ interface Actions {
   renameTask: (id: string, title: string) => Promise<void>;
   /** Puts a task in a project or area (or neither) in Mindwtr. Returns where it went (`p:id` / `a:id`), null when it didn't or has no place now. */
   moveToPlace: (id: string, place: Place) => Promise<string | null>;
+  /** One change (and one undo) to a task: new title, added contexts and tags, and where it belongs. Returns like moveToPlace. */
+  editTask: (id: string, change: { title?: string; contexts?: string[]; tags?: string[]; place?: Place }) => Promise<string | null>;
   /** Scoping check: appends steps to a task's checklist (Mindwtr's subtasks). */
   addSteps: (id: string, titles: string[]) => Promise<void>;
   /** Scoping check: "I know the first step" — stop asking for this task today. */
@@ -800,38 +802,35 @@ export const useStore = create<Store>((set, get) => {
       if (!(day.scoped ?? []).includes(id)) saveDay({ ...day, scoped: [...(day.scoped ?? []), id] });
     },
 
-    async renameTask(id, title) {
-      const record = undoRecorder();
-      const next = title.trim();
-      const before = get().tasks.find((t) => t.id === id)?.title;
-      if (!next || next === before) return;
-      const base = known(id); // before the optimistic change below, so the write isn't skipped
-      set({ tasks: get().tasks.map((t) => (t.id === id ? { ...t, title: next } : t)) });
-      try {
-        const result = await serial(() => updateTask(mindwtr, id, (task) => (task.title === next ? null : { title: next }), base));
-        applyVersioned(result);
-        if (before !== undefined) record(`Renamed “${before}”`, () => get().renameTask(id, before));
-      } catch (error) {
-        addError(message(error));
-        set({ tasks: get().tasks.map((t) => (t.id === id && before !== undefined ? { ...t, title: before } : t)) });
-      }
-    },
+    renameTask: async (id, title) => void (await get().editTask(id, { title })),
 
-    async moveToPlace(id, place) {
+    moveToPlace: (id, place) => get().editTask(id, { place }),
+
+    async editTask(id, { title, contexts = [], tags = [], place: wanted }) {
       const record = undoRecorder();
       const before = get().tasks.find((t) => t.id === id);
       if (!before) return null;
       const base = known(id); // before the optimistic change below, so the write isn't skipped
+      // Where it is already: nothing to move (a move would drop its section).
+      const there = wanted && ('projectId' in wanted ? wanted.projectId === before.projectId : 'areaId' in wanted && !('newProject' in wanted) && !before.projectId && wanted.areaId === before.areaId);
+      const place = there ? undefined : wanted;
       type Where = Pick<Task, 'projectId' | 'sectionId' | 'areaId'>;
-      const whereOf = (t: Task): Where => ({ projectId: t.projectId, sectionId: t.sectionId, areaId: t.areaId });
-      const show = (where: Where) => set({ tasks: get().tasks.map((t) => (t.id === id ? { ...t, ...where } : t)) });
-      const write = (where: Where, from?: VersionedTask, order?: Record<string, unknown>) =>
-        updateTask(mindwtr, id, () => ({ projectId: where.projectId ?? null, sectionId: where.sectionId ?? null, areaId: where.areaId ?? null, ...order }), from);
-      const was = whereOf(before);
-      // Moving between projects puts a task last; undo also restores its place in the project.
-      const oldOrder = was.projectId ? { order: before.order ?? before.orderNum ?? null } : undefined;
+      const show = (patch: Partial<Task>) => set({ tasks: get().tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
+      const fields = (w: Where) => ({ projectId: w.projectId ?? null, sectionId: w.sectionId ?? null, areaId: w.areaId ?? null });
+      const was: Where = { projectId: before.projectId, sectionId: before.sectionId, areaId: before.areaId };
+      const newTitle = title?.trim() && title.trim() !== before.title ? title.trim() : undefined;
+      const missing = (list: string[], have: string[] | undefined) => list.filter((x) => !(have ?? []).some((h) => h.toLowerCase() === x.toLowerCase()));
+      const newContexts = missing(contexts, before.contexts);
+      const newTags = missing(tags, before.tags);
+      if (!newTitle && !newContexts.length && !newTags.length && !place) return null;
+      // Added to what the task has by then, so nothing set elsewhere meanwhile is lost.
+      const labels = (t: Task): Partial<Task> => ({
+        ...(newTitle ? { title: newTitle } : {}),
+        ...(newContexts.length ? { contexts: [...(t.contexts ?? []), ...missing(newContexts, t.contexts)] } : {}),
+        ...(newTags.length ? { tags: [...(t.tags ?? []), ...missing(newTags, t.tags)] } : {}),
+      });
       let shown: Where | undefined;
-      const showNew = (to: Where) => show((shown = { projectId: undefined, sectionId: undefined, areaId: undefined, ...to }));
+      const showPlace = (to: Where) => show((shown = { projectId: undefined, sectionId: undefined, areaId: undefined, ...to }));
       let made: Project | undefined;
       const dropMade = async () => {
         const project = made;
@@ -839,35 +838,53 @@ export const useStore = create<Store>((set, get) => {
         await mindwtr.deleteProject(project.id);
         set({ projects: get().projects.filter((p) => p.id !== project.id) });
       };
-      if (!('newProject' in place)) showNew('projectId' in place ? { projectId: place.projectId } : 'areaId' in place ? { areaId: place.areaId } : {});
+      show(labels(before));
+      if (place && !('newProject' in place)) showPlace('projectId' in place ? { projectId: place.projectId } : 'areaId' in place ? { areaId: place.areaId } : {});
       try {
-        const after: Where = await serial(async () => {
-          if ('newProject' in place) {
+        await serial(async () => {
+          if (place && 'newProject' in place) {
             // It may have been made in Mindwtr or the other window a moment ago.
             const projects = await mindwtr.listProjects();
-            const there = sameTitle(projects, place.newProject);
-            made = there ? undefined : await mindwtr.createProject(place.newProject, place.areaId);
+            const same = sameTitle(projects, place.newProject);
+            made = same ? undefined : await mindwtr.createProject(place.newProject, place.areaId);
             set({ projects: made ? [...projects, made] : projects });
-            showNew({ projectId: (there ?? made)!.id });
+            const to = (same ?? made)!.id;
+            if (to !== before.projectId) showPlace({ projectId: to });
           }
-          const to = shown!;
-          applyVersioned(await write(to, base));
-          return to;
+          const to = shown;
+          applyVersioned(await updateTask(mindwtr, id, (t) => ({ ...labels(t), ...(to ? fields(to) : {}) }), base));
         });
-        record(`Moved “${before.title}”`, async () => {
+        const what = place && !newTitle && !newContexts.length && !newTags.length ? 'Moved' : newTitle && !place && !newContexts.length && !newTags.length ? 'Renamed' : 'Changed';
+        record(`${what} “${before.title}”`, async () => {
           try {
-            applyVersioned(await serial(() => write(was, undefined, oldOrder)));
+            const without = (list: string[] | undefined, gone: string[]) => (list ?? []).filter((x) => !gone.includes(x));
+            applyVersioned(
+              await serial(() =>
+                updateTask(mindwtr, id, (t) => ({
+                  ...(newTitle ? { title: before.title } : {}),
+                  ...(newContexts.length ? { contexts: without(t.contexts, newContexts) } : {}),
+                  ...(newTags.length ? { tags: without(t.tags, newTags) } : {}),
+                  // Moving between projects puts a task last; this also restores its place in the project.
+                  ...(shown ? { ...fields(was), ...(was.projectId ? { order: before.order ?? before.orderNum ?? null } : {}) } : {}),
+                })),
+              ),
+            );
             await dropMade();
           } catch (error) {
             addError(message(error));
           }
         });
-        return after.projectId ? `p:${after.projectId}` : after.areaId ? `a:${after.areaId}` : null;
+        return shown?.projectId ? `p:${shown.projectId}` : shown?.areaId ? `a:${shown.areaId}` : null;
       } catch (error) {
         addError(message(error));
-        // Unless it was moved again meanwhile.
         const now = get().tasks.find((t) => t.id === id);
-        if (now && shown && now.projectId === shown.projectId && now.areaId === shown.areaId) show(was);
+        show({
+          ...(newTitle && now?.title === newTitle ? { title: before.title } : {}),
+          ...(newContexts.length ? { contexts: before.contexts } : {}),
+          ...(newTags.length ? { tags: before.tags } : {}),
+          // Unless it was moved again meanwhile.
+          ...(now && shown && now.projectId === shown.projectId && now.areaId === shown.areaId ? was : {}),
+        });
         await dropMade().catch(() => undefined); // no empty project left behind
         return null;
       }

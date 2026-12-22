@@ -256,6 +256,11 @@ html.layout-strip:not(.web) .strip { height: auto; max-height: 100vh; border: 0;
 .pick-footer { display: flex; flex-direction: column; gap: 8px; }
 
 /* Inline rename */
+.title-field { flex: 1; min-width: 0; width: 100%; font-weight: 400; white-space: normal; overflow: visible; cursor: text; }
+.title-field .hl-mirror, .title-field .hl-input { padding: 3px 8px; font: 14px/20px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+.title-field.now-title .hl-mirror, .title-field.now-title .hl-input { font-size: 17px; line-height: 24px; font-weight: 600; }
+.title-field .chips { margin-top: 5px; }
+.title-field .suggest ~ .chips { display: none; } /* while a name is still being chosen */
 .title-input { font: inherit; color: inherit; width: 100%; min-width: 0; padding: 0 4px; margin: 0 -4px; border: 1px solid var(--primary); border-radius: 4px; background: var(--card); outline: none; box-sizing: content-box; }
 .candidate { text-align: left; }
 .cal-time-button { border: 0; background: transparent; padding: 0; cursor: pointer; text-align: left; }
