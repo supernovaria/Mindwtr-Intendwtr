@@ -171,3 +171,7 @@ Changed:
 - **Wiped clean** is the look for ick tasks; drips stay as the other choice in settings.
 - **After a step** the slime and its cartoon style are gone: the reward is the headline, with a plain blue check and a blue "Keep going" that presses down like a key. Burst and sparkles stay. The whole-task moment uses the same check.
 - **Looking back opens a diary** (`DiaryBook`): what got done on the left page, how it was and what was left on the right. It shows closed days, and past days that are no longer offered for review; those have "Review this day". ‹ › or the arrow keys turn the page. Filling in a review keeps the three steps.
+
+## D25. What helps can be the first step (Emily, 2026-12-22)
+- On the step screens, whatever was picked under "what would help" is a button that puts it in as a step ("Gloves on" becomes "Put gloves on"; `AS_STEP` in `state/ick.ts`). It goes in front of steps already typed and never replaces them; a second tap takes it out.
+- Ideas that can't be a step (a shower after, race the timer) aren't offered there. The buttons take the place of the example hint, which stays when there are none.

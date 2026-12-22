@@ -23,6 +23,22 @@ export const HELPS: Record<Feel, { title: string; ideas: string[] }> = {
   unsure: { title: 'What would make it easier?', ideas: ['Someone next to me', 'Music on', 'Only the first five minutes'] },
 };
 
+/** The ideas above that can be done as a first step, worded as one. The others (a shower after, race the timer) only help along the way. */
+const AS_STEP: Record<string, string> = {
+  'Music on': 'Put music on',
+  'A podcast': 'Pick a podcast',
+  'Someone next to me': 'Ask someone to sit with me',
+  'Only look, decide later': 'Open it and only look',
+  'A bad first version': 'Write a bad first version',
+  'Ask someone': 'Ask someone about it',
+  'Look up how I did it last time': 'Look up how I did it last time',
+  'Write down what I know': 'Write down what I know',
+  'Gloves on': 'Put gloves on',
+  'Window open': 'Open the window',
+  'Say it’s late in one line': 'Say it’s late in one line',
+  'Ask for a new date': 'Ask for a new date',
+};
+
 /** The hint under "smallest first step", by what the ick is. */
 export const STEP_HINTS: Record<Feel | 'none', string> = {
   boring: 'Something you could do on autopilot, like “open the form”.',
@@ -69,6 +85,32 @@ export const emptyIck = (): Ick => ({ screen: 'feel', cleaned: 0, feels: [], hel
 
 /** Everything picked or typed under "what would help". */
 export const helpsOf = (ick: Ick): string[] => [...ick.help, ick.helpOwn.trim()].filter(Boolean);
+
+/** Something that would help, worded as a step. One's own words are kept as they are; undefined if it can't be one. */
+const asStep = (help: string): string | undefined => AS_STEP[help] ?? (Object.values(HELPS).some((h) => h.ideas.includes(help)) ? undefined : help);
+
+/** What was picked as a help and can be a step with one tap, without what is done already. */
+export const stepIdeas = (ick: Ick): string[] =>
+  [...new Set(helpsOf(ick).map(asStep))].filter((s): s is string => s !== undefined && !ick.taken.includes(s));
+
+/** Puts an idea in front of the steps typed so far (behind ideas already there), or takes it out again. */
+export function toggleStepIdea(ick: Ick, idea: string): Pick<Ick, 'step' | 'then'> {
+  const ideas = stepIdeas(ick);
+  const steps = [ick.step, ...ick.then];
+  let next: string[];
+  if (steps.some((s) => s.trim() === idea)) next = steps.filter((s) => s.trim() !== idea);
+  else {
+    const rest = steps[0].trim() ? steps : steps.slice(1);
+    const typed = rest.findIndex((s) => !ideas.includes(s.trim()));
+    const at = typed < 0 ? rest.length : typed;
+    next = [...rest.slice(0, at), idea, ...rest.slice(at)];
+  }
+  const [step = '', ...then] = next;
+  return { step, then };
+}
+
+/** What helps, to show next to the current step: not the one that is that step. */
+export const helpsBeside = (ick: Ick): string[] => helpsOf(ick).filter((h) => asStep(h) !== ick.step.trim());
 
 /** Without an ick there is nothing to ask help for. */
 const asks = (screen: IckScreen, ick: Ick) => screen !== 'help' || ick.feels.length > 0;

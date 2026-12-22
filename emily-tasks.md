@@ -24,6 +24,7 @@ New since the last version. Restart Intendwtr first.
 - [ ] **Yesterday's review:** skip it one evening. The next morning the button offers yesterday. Check that yesterday's calendar shows on the left.
 - [ ] **What's in the way?:** right-click a task in triage → What's in the way? (it comes by itself after three days on the list). Try "It's too big" and "It's an ick task".
 - [ ] **Ick task, wiped or dripping:** go through one, then change the look in ⚙ → Ick tasks and open another.
+- [ ] **What helps as a step:** in an ick task, pick a few things that would help. On the first-step screen, tap one: it becomes step 1. Tap it again to take it out.
 - [ ] **Several steps:** write two or three steps, do the first, click Did it, then Keep going. Finish with Whole task done and look at that task in the review.
 - [ ] **Look back:** open the diary icon and turn back with ‹ or the left arrow key. Past days open as a diary; days you never reviewed have "Review this day".
 - [ ] **Leave halfway** with Esc and open it again: you should be back at the same question.

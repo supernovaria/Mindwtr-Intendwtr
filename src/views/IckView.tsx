@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../state/store';
 import { useSettings } from '../state/settings';
-import { advance, back, CLEANED, emptyIck, FEELS, HELPS, helpsOf, putAway, STEP_HINTS, stepDone, useIcks, type Feel, type Ick } from '../state/ick';
+import { advance, back, CLEANED, emptyIck, FEELS, HELPS, helpsBeside, helpsOf, putAway, STEP_HINTS, stepDone, stepIdeas, toggleStepIdea, useIcks, type Feel, type Ick } from '../state/ick';
 import { useOverlay } from '../state/overlay';
 import { useReviews } from '../state/review';
 import { isoDate, planningDay } from '../state/logic';
@@ -241,7 +241,7 @@ export function IckView({ taskId }: { taskId: string }) {
   };
   const toggleHelp = (idea: string) => patch({ help: ick.help.includes(idea) ? ick.help.filter((h) => h !== idea) : [...ick.help, idea] });
   const answered = { feel: ick.feels.length > 0, help: helpsOf(ick).length > 0, better: Boolean(ick.better.trim()), reward: Boolean(ick.reward.trim()), step: Boolean(ick.step.trim()), next: Boolean(ick.step.trim()) }[ick.screen as string];
-  const helps = helpsOf(ick);
+  const helps = helpsBeside(ick);
   const shown = new Set<string>();
   let n = 0;
   return (
@@ -338,14 +338,27 @@ function Steps({ ick, patch, stamping, hint, first = 1, onNext }: { ick: Ick; pa
     patch({ then: ick.then.filter((_, k) => k !== i) });
     focus(i);
   };
+  const ideas = stepIdeas(ick);
+  const steps = [ick.step, ...ick.then].map((t) => t.trim());
   const full = ick.step.trim() && ick.then.every((t) => t.trim());
   return (
     <div ref={list} onFocus={(e) => setAt([...e.currentTarget.querySelectorAll('.ick-step input')].indexOf(e.target))} onBlur={() => setAt(-1)}>
       <div className="ick-step">
-        <StepNumber n={first} text={ick.step} editing={at === 0} stamp={stamping} />
+        <StepNumber n={first} text={ick.step} editing={at === 0 && !ideas.includes(ick.step.trim())} stamp={stamping} />
         <input className="ick-field" type="text" autoFocus readOnly={stamping} aria-label={first > 1 ? 'Next step' : 'First step'} value={ick.step} onChange={(e) => patch({ step: e.target.value })} onKeyDown={onEnter(onNext)} />
       </div>
-      {hint && <p className="ick-hint">{hint}</p>}
+      {ideas.length > 0 ? (
+        <div className="ick-ideas" role="group" aria-label="Use what helps as a step">
+          {ideas.map((idea) => {
+            const on = steps.includes(idea);
+            return (
+              <button key={idea} type="button" className={`ick-option${on ? ' on' : ''}`} aria-pressed={on} disabled={stamping} onClick={() => { patch(toggleStepIdea(ick, idea)); focus(0); }}>
+                <Icon name={on ? 'check' : 'plus'} size={14} weight={2.4} /> <span>{idea}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : hint && <p className="ick-hint">{hint}</p>}
       <div className="ick-minutes">
         <label htmlFor="ick-minutes">About how long</label>
         <button type="button" className="ick-small" aria-label="Shorter" onClick={() => patch({ minutes: Math.max(1, ick.minutes - 1) })}><Icon name="minus" /></button>
