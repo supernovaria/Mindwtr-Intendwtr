@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advance, back, emptyIck, hasFirstStep, putAway, stepDone } from './ick';
+import { advance, back, emptyIck, hasFirstStep, helpsBeside, putAway, stepDone, stepIdeas, toggleStepIdea } from './ick';
 import { emptyReview, handedOver, pastTime, reviewDue, type DayRecord, type Review } from './review';
 
 const rec = (date: string): DayRecord => ({ date, done: [], left: [{ id: 'a', title: 'A' }], steps: [] });
@@ -34,6 +34,26 @@ describe('when the review is offered', () => {
     expect(handedOver({ [r.date]: closed }, {}, '2026-12-21')).toBeNull();
     // Only to the next day with a list, not every day until another review.
     expect(handedOver({ [r.date]: closed }, { '2026-12-22': rec('2026-12-22') }, '2026-12-23')).toBeNull();
+  });
+});
+
+describe('what helps as a step', () => {
+  const picked = { ...emptyIck(), help: ['Gloves on', 'A shower after', 'Window open'], helpOwn: 'Tie my hair back' };
+  it('offers only what can be done first, in the words of a step', () => {
+    expect(stepIdeas(picked)).toEqual(['Put gloves on', 'Open the window', 'Tie my hair back']);
+    expect(stepIdeas({ ...picked, taken: ['Put gloves on'] })).toEqual(['Open the window', 'Tie my hair back']);
+  });
+  it('goes in front of what was typed, in the order tapped, and comes out again', () => {
+    const typed = { ...picked, step: 'Scrub the sink', then: ['Rinse'] };
+    const one = { ...typed, ...toggleStepIdea(typed, 'Open the window') };
+    const two = { ...one, ...toggleStepIdea(one, 'Put gloves on') };
+    expect([two.step, ...two.then]).toEqual(['Open the window', 'Put gloves on', 'Scrub the sink', 'Rinse']);
+    expect(toggleStepIdea(two, 'Open the window')).toEqual({ step: 'Put gloves on', then: ['Scrub the sink', 'Rinse'] });
+    expect(toggleStepIdea(picked, 'Put gloves on')).toEqual({ step: 'Put gloves on', then: [] });
+    expect(toggleStepIdea({ ...picked, step: 'Put gloves on' }, 'Put gloves on')).toEqual({ step: '', then: [] });
+  });
+  it('is not repeated next to the step it became', () => {
+    expect(helpsBeside({ ...picked, step: 'Put gloves on' })).toEqual(['A shower after', 'Window open', 'Tie my hair back']);
   });
 });
 

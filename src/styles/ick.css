@@ -44,6 +44,10 @@
 .ick-view .ick-field:focus-visible { outline: 3px solid var(--ick-tint); outline-offset: 0; }
 .ick-field::placeholder { color: var(--ick-muted); opacity: 0.8; }
 .ick-hint { margin: 10px 2px 0; color: var(--ick-muted); }
+.ick-ideas { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0 44px; max-height: 20vh; overflow-y: auto; }
+.ick-ideas .ick-option { gap: 7px; min-height: 40px; max-width: 100%; padding: 0 14px; border-radius: 12px; font-size: 14px; }
+.ick-ideas .ick-option:active:not(:disabled) { min-height: 38px; }
+.ick-ideas .ick-option span { min-width: 0; overflow-wrap: anywhere; text-align: left; }
 .ick-minutes { display: flex; align-items: center; gap: 12px; margin-top: 20px; }
 .ick-step { display: flex; align-items: center; gap: 12px; }
 .ick-step .ick-field { flex: 1; min-width: 0; }
