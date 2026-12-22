@@ -45,7 +45,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q xvfb openbox x11-utils wmctrl imagemagick mutter xwayland dbus-x11
+          sudo apt-get install -y -q xvfb openbox x11-utils wmctrl xdotool imagemagick mutter xwayland dbus-x11
       - name: Install the .deb and start it (Linux, X11)
         if: runner.os == 'Linux'
         run: |

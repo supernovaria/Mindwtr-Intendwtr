@@ -213,6 +213,14 @@ try {
   await until('the window to come back', strip.visible);
   check('opening it again brings the window back', true);
 
+  if (isLinux && !process.env.WAYLAND_DISPLAY) {
+    await strip.evaluate(`intendwtr.switchTo('triage')`);
+    await until('triage again', triage.visible);
+    await sleep(1000);
+    tryRun('xdotool', ['key', 'ctrl+q']);
+    await until('the app to quit', async () => !(await running()));
+    check('Ctrl+Q really quits', true);
+  }
   if (isMac) {
     tryRun('osascript', ['-e', `tell application "${resolve(program, '..', '..', '..')}" to quit`]);
     await until('the app to quit', async () => !(await running()));
