@@ -2,14 +2,15 @@
 // when, and where the rest goes so far.
 import { useEffect, useMemo, useState } from 'react';
 import { formatTime, useCalendar, type CalEvent } from '../calendar/events';
-import { useStore } from '../state/store';
+import { isoDate } from '../state/logic';
 import type { Choice, Review } from '../state/review';
 import type { DaySoFar } from '../state/dayReview';
 import { Icon } from './icons';
 
 /** Today's events as they are; another day's are fetched once. */
 function useEventsOn(date: string): CalEvent[] {
-  const isToday = useStore((s) => s.day.date === date);
+  // By the calendar's own date: until 04:00, the day under review is already yesterday there.
+  const isToday = date === isoDate(new Date());
   const today = useCalendar((s) => s.events);
   const provider = useCalendar((s) => s.provider);
   const [other, setOther] = useState<{ date: string; events: CalEvent[] } | null>(null);

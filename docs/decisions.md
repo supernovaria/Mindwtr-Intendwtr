@@ -156,4 +156,13 @@ Changed:
 - **Answers:** just didn't get to it; too big (smaller tasks in the same project; the big one is never deleted, moving it to Someday is optional); an ick task; Someday; waiting (note goes into the task's notes). Also in a task's right-click menu in triage, and per task in the review.
 - **Ick view:** what the ick is, what gets better, smallest first step, reward, when. Then only that step with a timer. "Did it" counts as a win: not a miss, and shown in the review. Leaving keeps answers and never refills the goop. A planned time shows on the task; there is no reminder.
 - **Goop** is plain SVG drawn from numbers (`components/ick/goopPaths.ts`), no images or filters. Any key or click ends an animation; with reduced motion, screens fade.
-- Answers are kept inside Intendwtr (`intendwtr.ick`) and cleared when the first step is done.
+- Answers are kept inside Intendwtr (`intendwtr.ick`) and cleared when the task is finished (D23).
+
+## D23. Second round on the review and ick tasks (Emily, 2026-12-22)
+- **Goop is flat**, in the style of Duolingo and Kurzgesagt: solid colours, round ends, two layers, one highlight. Two looks, a setting (⚙ → Ick tasks): a slimed window wiped clean one stripe per answer (default), or drips from the top. Buttons in the ick view have a thick lower edge to match.
+- **The ick leads somewhere:** several can be picked, and the next question is what would help with those (`HELPS` in `state/ick.ts`). What is picked is shown next to the step at Start and while doing it.
+- **Steps:** more than one can be written down. "Keep going" goes to the next one, or asks for one if there is none. "Enough for today" keeps the steps still to do.
+- **Start now** is the one big button. Other times sit behind "Not now", which offers later today; another day has to be typed.
+- **Rewards:** numbers stamp in as steps are written; a step done brings a badge, a burst and clean sparkles (many, then one now and then); the whole ick task done fills the window for about two seconds (any key ends it). Nothing of this with reduced motion.
+- **Review:** the day (calendar, what was finished when, where the rest goes) sits beside all three steps. "What's left" is one task at a time or all in a list, with a switch that is remembered. Finished icks come first, in slime green. Completion times are kept from now on (`doneAt`), so earlier days have none.
+- **Diary icon:** the one with the strap. When a day is waiting it becomes a blue button with a pen and "Review", which replaces the separate offer line in triage; × on hover puts it away.

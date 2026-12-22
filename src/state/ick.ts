@@ -107,7 +107,10 @@ function read(): Record<string, Ick> {
     const value = JSON.parse(localStorage.getItem(KEY) ?? '{}') as unknown;
     if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
     // Answers from before a task could have several icks, or more than one step.
-    return Object.fromEntries(Object.entries(value as Record<string, Partial<Ick> & { feel?: Feel }>).map(([id, { feel, ...ick }]) => [id, { ...emptyIck(), feels: feel ? [feel] : [], ...ick }]));
+    return Object.fromEntries(Object.entries(value as Record<string, Partial<Ick> & { feel?: Feel }>).map(([id, { feel, ...ick }]) => {
+      const whole: Ick = { ...emptyIck(), feels: feel ? [feel] : [], ...ick };
+      return [id, whole.screen === 'finale' && !ick.taken ? stepDone(whole) : whole];
+    }));
   } catch {
     return {};
   }

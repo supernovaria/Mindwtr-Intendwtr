@@ -390,6 +390,14 @@ describe('closing the day', () => {
     await store.getState().complete('t2');
     expect(now().done).toMatchObject([{ id: 't1', ick: 'It is gone', at: expect.any(String) }, { id: 't2', at: expect.any(String) }]);
     expect(now().done[1].ick).toBeUndefined();
+    // Taking it back brings the answers back too, though they were cleared.
+    useIcks.getState().clear('t1');
+    const { undoLast } = await import('./undo');
+    await undoLast();
+    await undoLast();
+    expect(useIcks.getState().icks.t1).toMatchObject({ step: 'Gloves' });
+    fake.offline = true;
+    expect(await store.getState().complete('t1')).toBe(false);
   });
 
   it('the next morning: kept tasks go on today without a question, done ones count for yesterday', async () => {

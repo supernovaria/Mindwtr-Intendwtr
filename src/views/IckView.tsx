@@ -66,6 +66,11 @@ export function IckView({ taskId }: { taskId: string }) {
   }, [online, task, ick.screen, close]);
 
   useEffect(() => {
+    // Enter held a little long presses one button, not the next screen's too.
+    const onHeld = (e: KeyboardEvent) => {
+      if (e.repeat && (e.key === 'Enter' || e.key === ' ') && e.target instanceof HTMLButtonElement) e.preventDefault();
+    };
+    window.addEventListener('keydown', onHeld, true);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !e.defaultPrevented) {
         e.preventDefault();
@@ -89,15 +94,25 @@ export function IckView({ taskId }: { taskId: string }) {
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onHeld, true);
+      window.removeEventListener('keydown', onKey);
+    };
   });
+
+  // A second press meant for the last screen's button shouldn't answer this one.
+  const arrived = useRef(0);
+  useEffect(() => {
+    arrived.current = performance.now();
+  }, [ick.screen]);
+  const tooSoon = () => performance.now() - arrived.current < 450;
 
   /** Just that step, with the timer going. */
   const start = (from: Ick) => {
     ensureOnToday(taskId);
     save({ ...from, screen: 'doing', endsAt: Date.now() + from.minutes * 60_000, when: undefined });
   };
-  const startNow = () => start(advance({ ...ick, screen: 'when' }));
+  const startNow = () => !tooSoon() && start(advance({ ...ick, screen: 'when' }));
   const planning = useRef(false);
   const planAt = (when: string) => {
     if (planning.current) return;
@@ -123,33 +138,35 @@ export function IckView({ taskId }: { taskId: string }) {
     });
   };
   const didIt = () => {
+    if (tooSoon()) return;
     useStore.getState().tookStep(taskId, ick.step.trim());
     save(stepDone(ick));
   };
-  // A second press meant for "Did it" shouldn't answer the screen after it.
-  const arrived = useRef(0);
-  useEffect(() => {
-    if (ick.screen === 'finale') arrived.current = performance.now();
-  }, [ick.screen]);
-  const finish = (how: 'done' | 'on' | 'enough' | 'later') => {
-    if (performance.now() - arrived.current < 450) return;
+  const finishing = useRef(false);
+  /** `top`: no step, the task just goes to the top of today. */
+  const finish = (how: 'done' | 'on' | 'top' | 'enough' | 'later') => {
+    if (tooSoon() || finishing.current) return;
     const s = useStore.getState();
     if (how === 'done') {
-      void okToMarkDone(task).then((ok) => {
-        if (!ok) return;
-        cheer(title);
-        void s.complete(taskId); // reads the ick as it starts, so the review knows
-        close();
-        useIcks.getState().clear(taskId);
-      });
+      finishing.current = true;
+      void (async () => {
+        // Cheer only once Mindwtr has taken it; otherwise the answers stay as they are.
+        if ((await okToMarkDone(task)) && (await s.complete(taskId))) {
+          cheer(title);
+          const top = useOverlay.getState().overlay;
+          if (top?.kind === 'ick' && top.taskId === taskId) close();
+          useIcks.getState().clear(taskId);
+        }
+        finishing.current = false;
+      })();
       return;
     }
     if (how === 'on' && ick.step.trim()) return start(ick);
     if (how === 'on' && ick.screen === 'finale') return save({ ...ick, screen: 'next' });
     close();
-    save(putAway(ick));
+    save(putAway(how === 'top' ? { ...ick, step: '', then: [] } : ick));
     if (how === 'enough' && s.day.pick.includes(taskId)) void s.removeFromPick(taskId);
-    if (how === 'on') {
+    if (how === 'top') {
       ensureOnToday(taskId);
       const { day, reorder } = useStore.getState();
       if (day.pick[0] !== taskId) void reorder([taskId, ...day.pick.filter((x) => x !== taskId)]);
@@ -159,15 +176,20 @@ export function IckView({ taskId }: { taskId: string }) {
 
   // The step screens: the number stamps in before the next screen comes.
   const [stamping, setStamping] = useState(false);
-  const stepWritten = (then: () => void) => {
+  const stampTimer = useRef(0);
+  useEffect(() => () => clearTimeout(stampTimer.current), []);
+  const stepWritten = (go: (now: Ick) => void) => {
     if (!ick.step.trim() || stamping) return;
-    if (calmMotion()) return then();
+    if (calmMotion()) return go(ick);
     setStamping(true);
-    setTimeout(() => {
+    stampTimer.current = window.setTimeout(() => {
       setStamping(false);
-      then();
+      const now = useIcks.getState().icks[taskId];
+      if (now?.screen === ick.screen) go(now); // unless you went back meanwhile
     }, 420);
   };
+  const toNext = (now: Ick) => save(advance(tidy(now)));
+  const toStart = (now: Ick) => start(tidy(now));
 
   const levelBefore = useRef(1 - ick.cleaned);
   if (ick.screen !== 'finale') levelBefore.current = 1 - ick.cleaned;
@@ -257,23 +279,23 @@ export function IckView({ taskId }: { taskId: string }) {
             </div>
           )}
           {ick.screen === 'better' && <Field value={ick.better} label={TITLES.better!} hint="I can stop thinking about it" onChange={(better) => patch({ better })} onEnter={next} />}
-          {ick.screen === 'step' && <Steps ick={ick} patch={patch} stamping={stamping} hint={STEP_HINTS[ick.feels[0] ?? 'none']} onNext={() => stepWritten(next)} />}
-          {ick.screen === 'next' && <Steps ick={ick} patch={patch} stamping={stamping} first={ick.taken.length + 1} onNext={() => stepWritten(() => start(tidy(ick)))} />}
+          {ick.screen === 'step' && <Steps ick={ick} patch={patch} stamping={stamping} hint={STEP_HINTS[ick.feels[0] ?? 'none']} onNext={() => stepWritten(toNext)} />}
+          {ick.screen === 'next' && <Steps ick={ick} patch={patch} stamping={stamping} first={ick.taken.length + 1} onNext={() => stepWritten(toStart)} />}
           {ick.screen === 'reward' && <Field value={ick.reward} label={TITLES.reward!} hint="Coffee on the balcony" onChange={(reward) => patch({ reward })} onEnter={next} />}
           {ick.screen === 'when' && <When minutes={ick.minutes} helps={helps} planned={ick.when} online={online} onStart={startNow} onPlan={planAt} />}
           {ick.screen === 'doing' && <Doing ick={ick} helps={helps} onStart={() => start(ick)} onDone={didIt} onStop={() => { patch({ endsAt: undefined }); close(); }} />}
         </div>
         {ick.screen !== 'doing' && (
           <div className="ick-foot">
-            {ick.screen !== 'feel' && ick.screen !== 'next' && <button type="button" className="ick-quiet" onClick={() => save(back(ick))}><Icon name="back" /> Back</button>}
+            {ick.screen !== 'feel' && ick.screen !== 'next' && <button type="button" className="ick-quiet" onClick={() => { clearTimeout(stampTimer.current); setStamping(false); save(back(ick)); }}><Icon name="back" /> Back</button>}
             <span className="grow" />
             {ick.screen === 'next' ? (
               <>
-                <button type="button" className="ick-quiet" title="Close this, with the task at the top of today" onClick={() => finish('on')}>Go on without one</button>
-                <button type="button" className="ick-primary" disabled={!answered} onClick={() => stepWritten(() => start(tidy(ick)))}>Start</button>
+                <button type="button" className="ick-quiet" title="Close this, with the task at the top of today" onClick={() => finish('top')}>Go on without one</button>
+                <button type="button" className="ick-primary" disabled={!answered} onClick={() => stepWritten(toStart)}>Start</button>
               </>
             ) : ick.screen === 'step' ? (
-              <button type="button" className="ick-primary" disabled={!answered} onClick={() => stepWritten(next)}>Next</button>
+              <button type="button" className="ick-primary" disabled={!answered} onClick={() => stepWritten(toNext)}>Next</button>
             ) : ick.screen !== 'when' && (
               <button type="button" className={answered ? 'ick-primary' : 'ick-primary skip'} onClick={next}>{answered ? 'Next' : 'Skip'}</button>
             )}
@@ -312,10 +334,10 @@ function Steps({ ick, patch, stamping, hint, first = 1, onNext }: { ick: Ick; pa
   };
   const full = ick.step.trim() && ick.then.every((t) => t.trim());
   return (
-    <div ref={list} onFocus={(e) => setAt([...list.current!.querySelectorAll('.ick-step input')].indexOf(e.target))} onBlur={() => setAt(-1)}>
+    <div ref={list} onFocus={(e) => setAt([...e.currentTarget.querySelectorAll('.ick-step input')].indexOf(e.target))} onBlur={() => setAt(-1)}>
       <div className="ick-step">
         <StepNumber n={first} text={ick.step} editing={at === 0} stamp={stamping} />
-        <input className="ick-field" type="text" autoFocus aria-label={first > 1 ? 'Next step' : 'First step'} value={ick.step} onChange={(e) => patch({ step: e.target.value })} onKeyDown={onEnter(onNext)} />
+        <input className="ick-field" type="text" autoFocus readOnly={stamping} aria-label={first > 1 ? 'Next step' : 'First step'} value={ick.step} onChange={(e) => patch({ step: e.target.value })} onKeyDown={onEnter(onNext)} />
       </div>
       {hint && <p className="ick-hint">{hint}</p>}
       <div className="ick-minutes">
@@ -334,6 +356,7 @@ function Steps({ ick, patch, stamping, hint, first = 1, onNext }: { ick: Ick; pa
               type="text"
               aria-label={`Step ${first + i + 1}`}
               placeholder="And after that"
+              readOnly={stamping}
               value={text}
               onChange={(e) => setThen(i, e.target.value)}
               onKeyDown={(e) => {

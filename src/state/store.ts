@@ -82,7 +82,7 @@ function finishing(day: DayState, ids: string[]): Pick<DayState, 'doneAt' | 'ick
 /** For a task that had an ick worked on: what gets better once it's done, or ''. */
 function ickBeaten(day: DayState, id: string): string | undefined {
   const ick = useIcks.getState().icks[id];
-  return ick?.begun || ick?.step.trim() || day.steps?.[id] ? (ick?.better.trim() ?? '') : undefined;
+  return ick?.begun || ick?.step.trim() || day.steps?.[id] ? (ick?.better.trim() || day.icks?.[id] || '') : undefined;
 }
 
 /** First steps taken that day, one entry each. */
@@ -127,7 +127,7 @@ interface Actions {
   /** True when Mindwtr got every change. */
   startDay: () => Promise<boolean>;
   /** `pastDay`: it was done on an earlier day (a morning review), so it doesn't join today's done list. */
-  complete: (id: string, pastDay?: string) => Promise<void>;
+  complete: (id: string, pastDay?: string) => Promise<boolean>;
   /** Moves the current task down one. `within`: the list the strip shows (e.g. the running block's tasks); defaults to all of today. */
   skip: (id: string, within?: string[]) => Promise<void>;
   reorder: (pick: string[]) => Promise<void>;
@@ -543,6 +543,7 @@ export const useStore = create<Store>((set, get) => {
       const { day } = get();
       const listed = !pastDay || day.pick.includes(id);
       const ick = ickBeaten(day, id);
+      const answers = useIcks.getState().icks[id];
       if (listed) saveDay({
         ...day,
         ...finishing(day, [id]),
@@ -584,8 +585,12 @@ export const useStore = create<Store>((set, get) => {
           applyVersioned(result);
         });
         if (pastDay) useReviews.getState().markDoneOn(pastDay, id, ick);
-        if (listed) record(`Done: “${title}”`, () => get().reopen(id));
+        if (listed) record(`Done: “${title}”`, () => {
+          if (answers) useIcks.getState().save(id, answers); // cleared once it was done
+          return get().reopen(id);
+        });
         await syncToMindwtr(false);
+        return true;
       } catch (error) {
         // Undo locally so the task isn't lost from view, and put back the `today`
         // tag taken off above, or the next poll would drop it from the pick.
@@ -594,6 +599,7 @@ export const useStore = create<Store>((set, get) => {
         addError(`Couldn't complete "${title}": ${message(error)}`);
         if (untagged) await serial(() => updateTask(mindwtr, id, (task) => (isOpen(task) && !hasTodayTag(task) ? { tags: withTodayTag(task.tags, true) } : null)))
           .then(applyVersioned, () => undefined);
+        return false;
       }
     },
 

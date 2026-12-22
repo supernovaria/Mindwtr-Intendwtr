@@ -48,6 +48,14 @@ export function ReviewView({ date }: { date: string }) {
   const [closing, setClosing] = useState(false);
   const [big, setBig] = useState<Task | null>(null);
   useReturnFocus();
+  const held = useRef<string | null>(null);
+  /** Counts the tasks broken down here, so "what's left" moves on. */
+  const [brokenDown, setBrokenDown] = useState(0);
+  const wasBig = useRef<string | null>(null);
+  useEffect(() => {
+    if (big) wasBig.current = big.id;
+    else if (wasBig.current) document.querySelector<HTMLElement>(`.left-task[data-id="${CSS.escape(wasBig.current)}"]`)?.focus();
+  }, [big]);
 
   const isToday = day.date === date;
   const now = useMemo(() => daySoFar({ date, day, record: days[date], tasks, online }), [date, day, days, tasks, online]);
@@ -84,6 +92,9 @@ export function ReviewView({ date }: { date: string }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // A letter held down answers once: not the next screen, and not into the notes.
+      if (e.repeat && e.key === held.current) return e.preventDefault();
+      if (!e.repeat) held.current = !typing(e.target) && e.key.length === 1 ? e.key : null;
       if (e.defaultPrevented || big) return;
       if (e.key === 'Escape') {
         if (document.querySelector('.settings-panel')) return;
@@ -144,7 +155,7 @@ export function ReviewView({ date }: { date: string }) {
                       ))}
                     </div>
                   </div>
-                  <Left key={String(oneByOne)} oneByOne={oneByOne} date={date} left={now.left} review={review} isToday={isToday} online={online} update={update} onBig={setBig} onEnd={() => go(3)} />
+                  <Left key={String(oneByOne)} oneByOne={oneByOne} date={date} left={now.left} review={review} isToday={isToday} online={online} update={update} onBig={setBig} brokenDown={brokenDown} onEnd={() => go(3)} />
                 </>
               )}
               {step === 3 && <Enoughness name={dayName(date)} isToday={isToday} review={review} update={update} />}
@@ -173,7 +184,10 @@ export function ReviewView({ date }: { date: string }) {
               else for (const t of chosen) withoutRecording(() => useStore.getState().togglePick(t.id));
               if (!rest) choices[big.id] = bigToSomeday ? 'someday' : 'list';
               update({ choices });
-              if (!rest) setBig(null);
+              if (!rest) {
+                setBig(null);
+                setBrokenDown((n) => n + 1);
+              }
             }}
           />
         </Dialog>
@@ -249,8 +263,8 @@ function Done({ done, steps, also, onAlso }: { done: TitledTask[]; steps: StepTa
   );
 }
 
-function Left({ oneByOne, date, left, review, isToday, online, update, onBig, onEnd }: {
-  oneByOne: boolean; date: string; left: { id: string; title: string }[]; review: Review; isToday: boolean; online: boolean; update: (p: Partial<Review>) => void; onBig: (task: Task) => void;
+function Left({ oneByOne, date, left, review, isToday, online, update, onBig, brokenDown, onEnd }: {
+  oneByOne: boolean; date: string; left: { id: string; title: string }[]; review: Review; isToday: boolean; online: boolean; update: (p: Partial<Review>) => void; onBig: (task: Task) => void; brokenDown: number;
   /** One at a time: the last one has its place. */
   onEnd: () => void;
 }) {
@@ -275,12 +289,18 @@ function Left({ oneByOne, date, left, review, isToday, online, update, onBig, on
   useEffect(() => {
     list.current?.querySelector<HTMLElement>('.left-task')?.focus({ preventScroll: true });
   }, [here]);
+  const onward = () => (here < rows.length - 1 ? setAt(here + 1) : onEnd());
   const put = (id: string, choice: Choice, row?: HTMLElement) => {
     choose(id, choice);
-    if (!oneByOne) return void (row?.nextElementSibling as HTMLElement | null)?.focus();
-    if (here < rows.length - 1) setAt(here + 1);
-    else onEnd();
+    if (oneByOne) onward();
+    else (row?.nextElementSibling as HTMLElement | null)?.focus();
   };
+  const counted = useRef(brokenDown);
+  useEffect(() => {
+    if (counted.current === brokenDown) return;
+    counted.current = brokenDown;
+    if (oneByOne) onward();
+  });
 
   if (!rows.length) return <p className="muted review-none">Nothing. The list is clear.</p>;
   return (
@@ -296,6 +316,7 @@ function Left({ oneByOne, date, left, review, isToday, online, update, onBig, on
             <li
               key={t.id}
               className="left-task"
+              data-id={t.id}
               tabIndex={0}
               aria-label={t.title}
               onKeyDown={(e) => {

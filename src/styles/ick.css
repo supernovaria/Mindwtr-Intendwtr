@@ -16,7 +16,7 @@
 .ick-column { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -46%); width: min(560px, calc(100vw - 48px)); max-height: calc(100vh - 24px); display: flex; flex-direction: column; }
 .ick-view .ick-column { min-height: 430px; }
 /* On a slimed window the question needs a panel of its own. */
-.goop-wipe .ick-column { width: min(640px, calc(100vw - 40px)); min-height: 480px; padding: 26px 40px 28px; border-radius: 26px; background: var(--ick-ground); box-shadow: 0 7px 0 rgb(62 84 0 / 0.16); transform: translate(-50%, -50%); }
+.goop-wipe .ick-column { width: min(640px, calc(100vw - 40px)); min-height: 480px; padding: 26px 40px 28px; border-radius: 26px; background: var(--ick-ground); transform: translate(-50%, -50%); }
 .ick-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--ick-muted); font-size: 14px; }
 .ick-top { align-items: flex-start; }
 .ick-top span { min-width: 0; overflow-wrap: anywhere; }
@@ -170,6 +170,7 @@
   .ick-view .ick-column { min-height: 360px; }
   .goop-wipe .ick-column { padding: 16px 28px 16px; min-height: 420px; }
   .ick-screen h1 { margin: 4px 0 14px; font-size: 24px; line-height: 32px; }
+  .ick-doing .ick-with { margin: 0 0 16px; }
   .ick-foot { margin-top: 12px; }
   .ick-minutes { margin-top: 12px; }
   .badge-spot { margin-bottom: 12px; zoom: 0.75; }
