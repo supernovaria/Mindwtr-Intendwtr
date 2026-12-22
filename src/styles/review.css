@@ -161,7 +161,7 @@ kbd { font: inherit; font-size: 11px; opacity: 0.6; }
 /* Looking back: an open diary. The page edges behind it are two plain sheets. */
 .diary { flex: 1; min-width: 0; max-width: 1180px; display: flex; align-items: center; gap: 14px; }
 .diary > .icon-button { flex: none; }
-.diary > .icon-button:disabled { opacity: 0.3; }
+.diary > .icon-button[aria-disabled='true'] { opacity: 0.3; background: none; cursor: default; }
 .book { position: relative; flex: 1; min-width: 0; align-self: stretch; }
 .book::before, .book::after { content: ''; position: absolute; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
 .book::before { inset: 4px -8px; }
@@ -186,7 +186,7 @@ kbd { font: inherit; font-size: 11px; opacity: 0.6; }
 .book-page .book-date + h2 { margin-top: 0; }
 .book-page .book-verdict { margin-bottom: 14px; font-size: 30px; line-height: 40px; letter-spacing: -0.3px; }
 .book-page .done-lines { margin: 0; }
-.book-page .done-lines li > .small { margin-left: auto; flex: 0 1 auto; max-width: 50%; text-align: right; }
+.book-page .done-lines li > .muted.small { margin-left: auto; flex: 0 1 auto; max-width: 50%; text-align: right; }
 .done-lines time { margin-left: auto; flex: none; font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .ick-beaten > small + time { margin-left: 0; color: inherit; }
 .book-note { margin: 0; font-size: 16px; line-height: 32px; white-space: pre-wrap; overflow-wrap: anywhere; background: repeating-linear-gradient(transparent 0 31px, var(--border) 31px 32px); }

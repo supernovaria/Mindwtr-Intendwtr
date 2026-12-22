@@ -1,11 +1,20 @@
 // A day to look back on, as an open diary: what got done on the left page, how
 // it was and what came of the rest on the right. ‹ › or the arrow keys turn it.
 import { useRef } from 'react';
-import { parseISO } from 'date-fns';
+import { differenceInCalendarDays, parseISO } from 'date-fns';
+import { planningDay } from '../state/logic';
+import { dayName, longDate } from '../state/dayNames';
 import type { Choice, Review } from '../state/review';
 import type { DaySoFar } from '../state/dayReview';
 import { DoneLines, ENOUGH } from './DoneLines';
 import { Icon } from './icons';
+
+/** Where a task kept for "next" went: the day after, or the later day the review was filled in. */
+function wentTo(date: string, closedAt?: string): string {
+  const on = closedAt ? planningDay(new Date(closedAt)) : date;
+  if (differenceInCalendarDays(parseISO(on), parseISO(date)) <= 1) return 'Next day';
+  return dayName(on) === 'today' ? 'Today' : longDate(on);
+}
 
 export function DiaryBook({ date, review, day, isToday, earlier, later, onTurn, onEdit, onClose }: {
   date: string;
@@ -22,7 +31,7 @@ export function DiaryBook({ date, review, day, isToday, earlier, later, onTurn, 
   const closed = review.closed;
   const { done, steps } = closed ?? day;
   const left: { id: string; title: string; choice?: Choice }[] = closed?.left ?? day.left;
-  const where: Record<Choice, string> = { next: isToday ? 'Tomorrow' : 'Next day', list: 'Back to the list', someday: 'Someday', waiting: 'Waiting', done: 'Done' };
+  const where: Record<Choice, string> = { next: isToday ? 'Tomorrow' : wentTo(date, review.closedAt), list: 'Back to the list', someday: 'Someday', waiting: 'Waiting', done: 'Done' };
   const verdict = ENOUGH.find((x) => x.id === review.enough)?.label;
   const at = parseISO(date);
   const page = useRef({ date, way: '' });
@@ -30,7 +39,7 @@ export function DiaryBook({ date, review, day, isToday, earlier, later, onTurn, 
   const empty = !done.length && !steps.length && !review.also.length;
   return (
     <div className="diary">
-      <button type="button" className="icon-button" title="Earlier day (←)" aria-label="Earlier day" disabled={!earlier} onClick={() => onTurn(earlier)}><Icon name="back" /></button>
+      <button type="button" className="icon-button" title="Earlier day (←)" aria-label="Earlier day" aria-disabled={!earlier} onClick={() => onTurn(earlier)}><Icon name="back" /></button>
       <div className="book">
         <div className={`book-pages ${page.current.way}`} key={date}>
           <section className="book-page">
@@ -76,7 +85,7 @@ export function DiaryBook({ date, review, day, isToday, earlier, later, onTurn, 
           <button type="button" className="btn btn-primary btn-large" autoFocus onClick={onClose}>Close <kbd>Esc</kbd></button>
         </footer>
       </div>
-      <button type="button" className="icon-button" title="Later day (→)" aria-label="Later day" disabled={!later} onClick={() => onTurn(later)}><Icon name="forward" /></button>
+      <button type="button" className="icon-button" title="Later day (→)" aria-label="Later day" aria-disabled={!later} onClick={() => onTurn(later)}><Icon name="forward" /></button>
     </div>
   );
 }

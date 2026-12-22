@@ -56,7 +56,10 @@ export function ReviewView({ date }: { date: string }) {
   const now = useMemo(() => daySoFar({ date, day, record: days[date], tasks, online }), [date, day, days, tasks, online]);
   const due = useReviewDue();
   // Closed days, and past ones that aren't waiting for a review: something to read.
-  const reading = !review.editing && (Boolean(review.closedAt) || (!isToday && date !== due));
+  // Once the steps are open they stay, even if the day stops being the one that's due (04:00, or today is done).
+  const writing = useRef<string | null>(null);
+  const reading = !review.editing && (Boolean(review.closedAt) || (!isToday && date !== due && writing.current !== date));
+  writing.current = reading ? null : date;
   const step = review.step;
   const oneByOne = useSettings((s) => s.reviewLeft === 'one');
   const setSettings = useSettings((s) => s.update);
@@ -169,7 +172,7 @@ export function ReviewView({ date }: { date: string }) {
                   <Left key={String(oneByOne)} oneByOne={oneByOne} date={date} left={now.left} review={review} isToday={isToday} online={online} update={update} onBig={setBig} brokenDown={brokenDown} onEnd={() => go(3)} />
                 </>
               )}
-              {step === 3 && <Enoughness name={dayName(date)} isToday={isToday} review={review} update={update} />}
+              {step === 3 && <Enoughness name={dayName(date)} isToday={isToday} handsOver={isToday || !Object.keys(days).some((d) => d > date && d < day.date)} review={review} update={update} />}
               </div>
               <footer className="review-foot">
                 {step > 1 ? <button type="button" className="quiet-button" onClick={() => go((step - 1) as 1 | 2)}><Icon name="back" /> Back</button> : <span />}
@@ -368,7 +371,7 @@ function Left({ oneByOne, date, left, review, isToday, online, update, onBig, br
   );
 }
 
-function Enoughness({ name, isToday, review, update }: { name: string; isToday: boolean; review: Review; update: (p: Partial<Review>) => void }) {
+function Enoughness({ name, isToday, handsOver, review, update }: { name: string; isToday: boolean; /** Off when other days lie between: the line would never show. */ handsOver: boolean; review: Review; update: (p: Partial<Review>) => void }) {
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => first.current?.focus(), []);
   return (
@@ -383,8 +386,8 @@ function Enoughness({ name, isToday, review, update }: { name: string; isToday: 
       </div>
       <label className="review-label" htmlFor="review-note">Notes</label>
       <textarea id="review-note" className="text-input" value={review.note} onChange={(e) => update({ note: e.target.value })} />
-      <label className="review-label" htmlFor="review-next">{isToday ? 'Note for tomorrow' : 'Note for today'}</label>
-      <input id="review-next" className="text-input" placeholder="One line to start with" value={review.forNext} onChange={(e) => update({ forNext: e.target.value })} />
+      {handsOver && <><label className="review-label" htmlFor="review-next">{isToday ? 'Note for tomorrow' : 'Note for today'}</label>
+      <input id="review-next" className="text-input" placeholder="One line to start with" value={review.forNext} onChange={(e) => update({ forNext: e.target.value })} /></>}
     </>
   );
 }
