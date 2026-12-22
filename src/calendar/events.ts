@@ -23,6 +23,8 @@ export interface CalEvent {
 export interface CalendarProvider {
   readonly name: string;
   listToday(): Promise<CalEvent[]>;
+  /** Another day's events (`YYYY-MM-DD`), for the review. */
+  listDay(date: string): Promise<CalEvent[]>;
   update(id: string, change: { title?: string; start?: Date; end?: Date }): Promise<CalEvent>;
   /** Splits [start, end) at `at` into two events with the same title. */
   split(id: string, at: Date): Promise<[CalEvent, CalEvent]>;
@@ -55,6 +57,9 @@ export function createStubProvider(): CalendarProvider {
   };
   return {
     name: 'Sample day (Google Calendar not connected)',
+    async listDay() {
+      return this.listToday();
+    },
     async listToday() {
       return events.map((e) => ({ ...e })).sort((a, b) => a.start.getTime() - b.start.getTime());
     },
@@ -128,16 +133,18 @@ export function createGoogleProvider(calendars: GoogleCalendarInfo[], chosen: st
       editable: Boolean(cal?.writable) && !raw.allDay && raw.ownBlock,
     };
   };
+  const listFrom = async (day: Date): Promise<CalEvent[]> => {
+    const from = new Date(day);
+    from.setHours(0, 0, 0, 0);
+    const to = new Date(from);
+    to.setDate(to.getDate() + 1);
+    const raw = await gcal().events(chosen, from.toISOString(), to.toISOString());
+    return raw.map(toEvent).sort((a, b) => a.start.getTime() - b.start.getTime());
+  };
   return {
     name: `Google Calendar · ${chosen.length} calendar${chosen.length === 1 ? '' : 's'}`,
-    async listToday() {
-      const from = new Date();
-      from.setHours(0, 0, 0, 0);
-      const to = new Date(from);
-      to.setDate(to.getDate() + 1);
-      const raw = await gcal().events(chosen, from.toISOString(), to.toISOString());
-      return raw.map(toEvent).sort((a, b) => a.start.getTime() - b.start.getTime());
-    },
+    listToday: () => listFrom(new Date()),
+    listDay: (date) => listFrom(new Date(`${date}T00:00:00`)),
     async update(id, change) {
       const { calendarId, eventId } = split(id);
       await gcal().update(calendarId, eventId, { title: change.title, start: change.start?.toISOString(), end: change.end?.toISOString() });

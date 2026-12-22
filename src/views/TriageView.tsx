@@ -30,7 +30,7 @@ import { handedOver, useReviews } from '../state/review';
 import { hasFirstStep, useIcks } from '../state/ick';
 import { useOverlay } from '../state/overlay';
 import { whenLabel } from '../state/dayNames';
-import { DiaryButton, ReviewOffer, useReviewDue } from '../components/DiaryButton';
+import { DiaryButton, useReviewDue } from '../components/DiaryButton';
 import { Icon } from '../components/icons';
 import { openFirstStep } from './IckView';
 
@@ -183,7 +183,6 @@ export function TriageView() {
         </div>
       </header>
       <ConnectionBanner />
-      {due && !calendarOnly && <ReviewOffer due={due} />}
       <DndContext
         sensors={sensors}
         collisionDetection={collision}

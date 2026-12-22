@@ -381,6 +381,17 @@ describe('closing the day', () => {
     expect(reviews.getState().reviews[DATE]).toMatchObject({ editing: false, closed: { next: ['t2'] } });
   });
 
+  it('a finished ick is marked for the review, also one saved by an older version', async () => {
+    storage.set('intendwtr.ick', JSON.stringify({ t1: { screen: 'doing', cleaned: 0.7, feel: 'gross', better: 'It is gone', step: 'Gloves', minutes: 5, reward: '' } }));
+    const { store, now } = await setup(DATE);
+    const { useIcks } = await import('./ick');
+    expect(useIcks.getState().icks.t1).toMatchObject({ feels: ['gross'], then: [], help: [] });
+    await store.getState().complete('t1');
+    await store.getState().complete('t2');
+    expect(now().done).toMatchObject([{ id: 't1', ick: 'It is gone', at: expect.any(String) }, { id: 't2', at: expect.any(String) }]);
+    expect(now().done[1].ick).toBeUndefined();
+  });
+
   it('the next morning: kept tasks go on today without a question, done ones count for yesterday', async () => {
     const { store, reviews, close, now } = await setup('2026-12-22');
     reviews.getState().keepDay({ date: DATE, done: [], left: [{ id: 't1', title: 'A' }, { id: 't2', title: 'B' }, { id: 'gone', title: 'Deleted' }], steps: [] });

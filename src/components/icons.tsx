@@ -1,11 +1,11 @@
 // Thin line icons (24 grid), the same weight as the view icons.
-export type IconName = 'diary' | 'close' | 'back' | 'forward' | 'check' | 'gift' | 'minus' | 'plus' | 'waiting' | 'arrow' | 'sun' | 'step' | 'caret';
+export type IconName = 'diary' | 'close' | 'back' | 'forward' | 'check' | 'gift' | 'minus' | 'plus' | 'waiting' | 'arrow' | 'sun' | 'step' | 'caret' | 'pen' | 'list' | 'one' | 'archive';
 
 const PATHS: Record<IconName, React.ReactNode> = {
   diary: (
     <>
-      <rect x="5" y="3" width="16" height="18" rx="2" />
-      <path d="M3 8h4M3 12h4M3 16h4M11.5 8h5" />
+      <rect x="4" y="3" width="15" height="18" rx="2" />
+      <path d="M8.5 3v18M15.5 12H21" />
     </>
   ),
   close: <path d="M18 6 6 18M6 6l12 12" />,
@@ -27,6 +27,19 @@ const PATHS: Record<IconName, React.ReactNode> = {
     <>
       <circle cx="12" cy="12" r="4" />
       <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </>
+  ),
+  pen: <path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5zM14.500 5.5l4 4" />,
+  list: <path d="M4 6h16M4 12h16M4 18h16" />,
+  one: (
+    <>
+      <rect x="4" y="6" width="16" height="12" rx="2" />
+    </>
+  ),
+  archive: (
+    <>
+      <rect x="3" y="4" width="18" height="5" rx="1" />
+      <path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4" />
     </>
   ),
   step: <path d="m7 4 13 8-13 8z" />,

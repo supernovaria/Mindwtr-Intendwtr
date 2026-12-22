@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advance, back, emptyIck, hasFirstStep } from './ick';
+import { advance, back, emptyIck, hasFirstStep, putAway, stepDone } from './ick';
 import { emptyReview, handedOver, pastTime, reviewDue, type DayRecord, type Review } from './review';
 
 const rec = (date: string): DayRecord => ({ date, done: [], left: [{ id: 'a', title: 'A' }], steps: [] });
@@ -38,20 +38,24 @@ describe('when the review is offered', () => {
 });
 
 describe('ick flow', () => {
-  it('goes through the questions, and going back never refills the goop', () => {
-    let i = advance(advance(emptyIck()));
-    expect(i.screen).toBe('step');
-    const { cleaned } = i;
-    i = back(i);
-    expect(i).toMatchObject({ screen: 'better', cleaned });
-    expect(advance(i).cleaned).toBe(cleaned);
+  it('asks what would help only when there is an ick, and going back never refills the goop', () => {
+    expect(advance(emptyIck()).screen).toBe('better');
+    expect(back({ ...emptyIck(), screen: 'better' }).screen).toBe('feel');
+    const i = advance({ ...emptyIck(), feels: ['boring', 'gross'] });
+    expect(i.screen).toBe('help');
+    const further = advance(i);
+    expect(back(further)).toMatchObject({ screen: 'help', cleaned: further.cleaned });
+    expect(advance(back(further)).cleaned).toBe(further.cleaned);
   });
-  it('is only fully clean after the first step', () => {
-    let i = { ...emptyIck(), step: 'Open the letter' };
-    for (let n = 0; n < 5; n += 1) i = advance(i) as typeof i;
-    expect(i.screen).toBe('doing');
+  it('is only fully clean after the first step, and moves on to the next one written down', () => {
+    let i = { ...emptyIck(), step: 'Open the letter', then: ['', 'Read it'] };
+    while (i.screen !== 'doing') i = advance(i) as typeof i;
     expect(i.cleaned).toBeLessThan(1);
     expect(hasFirstStep(i)).toBe(true);
-    expect(advance(i)).toMatchObject({ screen: 'finale', cleaned: 1 });
+    const done = stepDone(i);
+    expect(done).toMatchObject({ screen: 'finale', cleaned: 1, taken: ['Open the letter'], step: 'Read it', then: [] });
+    // Enough for today: the step still to do is kept; with none left, only that it was begun.
+    expect(hasFirstStep(putAway(done))).toBe(true);
+    expect(putAway(stepDone(done))).toMatchObject({ screen: 'feel', begun: true, step: '' });
   });
 });

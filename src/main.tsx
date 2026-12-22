@@ -9,6 +9,7 @@ import { ReviewView } from './views/ReviewView';
 import { IckView } from './views/IckView';
 import { WayPrompt } from './components/WayPrompt';
 import { FloodHost } from './components/ick/Goop';
+import { CheerHost } from './components/ick/Cheer';
 import { useOverlay } from './state/overlay';
 import { TaskMenuHost } from './components/TaskMenu';
 import { UndoKeys } from './components/UndoKeys';
@@ -31,6 +32,7 @@ function TriageWindow() {
       {overlay?.kind === 'review' && <ReviewView key="review" date={overlay.date} />}
       {overlay?.kind === 'ick' && <IckView key={overlay.taskId} taskId={overlay.taskId} />}
       <FloodHost />
+      <CheerHost />
     </>
   );
 }
