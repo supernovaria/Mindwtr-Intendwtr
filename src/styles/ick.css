@@ -65,10 +65,10 @@
 .ick-foot .grow { flex: 1; }
 .ick-quiet { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--ick-muted); padding: 10px 8px; border-radius: 8px; }
 .ick-foot .ick-quiet:first-child { margin-left: -8px; }
-.ick-primary, .ick-start, .keep-going { border: 0; background: var(--ick-button); color: var(--ick-on-button); box-shadow: 0 4px 0 var(--ick-lip); transition: transform 90ms, box-shadow 90ms, filter 120ms; }
+.ick-primary, .ick-start { border: 0; background: var(--ick-button); color: var(--ick-on-button); box-shadow: 0 4px 0 var(--ick-lip); transition: transform 90ms, box-shadow 90ms, filter 120ms; }
 .ick-primary { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 46px; min-width: 112px; padding: 0 24px; border-radius: 14px; font-size: 16px; font-weight: 700; margin-bottom: 4px; }
-:is(.ick-primary, .ick-start, .keep-going):hover:not(:disabled) { filter: brightness(1.05); }
-:is(.ick-primary, .ick-start, .keep-going):active:not(:disabled) { transform: translateY(4px); box-shadow: 0 0 0 var(--ick-lip); }
+:is(.ick-primary, .ick-start):hover:not(:disabled) { filter: brightness(1.05); }
+:is(.ick-primary, .ick-start):active:not(:disabled) { transform: translateY(4px); box-shadow: 0 0 0 var(--ick-lip); }
 .ick-primary:disabled { opacity: 0.4; }
 .ick-primary.skip { background: transparent; box-shadow: none; color: var(--ick-muted); font-weight: 500; }
 .ick-primary.big { min-height: 58px; min-width: 200px; font-size: 19px; }
@@ -106,22 +106,22 @@
 .first-step .icon { color: var(--ick-accent); }
 
 /* Did it: clean, and a badge for it */
-.ick-finale, .cheer { --ick-button: #bfe320; --ick-lip: #8fb50b; --ick-on-button: #1f2608; }
 .ick-finale { overflow: hidden; }
 .finale-column { align-items: center; text-align: center; transform: translate(-50%, -50%); }
 .badge-spot { position: relative; display: grid; place-items: center; margin-bottom: 22px; }
-.badge { display: block; animation: land 460ms cubic-bezier(.25, 1.45, .45, 1) both; }
+.badge { display: block; animation: land 380ms cubic-bezier(.22, 1, .36, 1) both; }
 .badge-check { stroke-dasharray: 1 2; animation: check 260ms 240ms cubic-bezier(.4, 0, .2, 1) both; }
-.ring { position: absolute; inset: 0; margin: auto; width: 104px; height: 104px; border-radius: 50%; border: 6px solid #bfe320; opacity: 0; animation: ring 620ms 190ms cubic-bezier(.15, .7, .3, 1) both; }
+.ring { position: absolute; inset: 0; margin: auto; width: 72px; height: 72px; border-radius: 50%; border: 2px solid var(--primary); opacity: 0; animation: ring 620ms 190ms cubic-bezier(.15, .7, .3, 1) both; }
 .finale-column h1 { margin: 0; max-width: 100%; font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: -0.5px; overflow-wrap: anywhere; }
 .finale-dots { display: flex; gap: 7px; margin: 14px 0 0; }
-.finale-dots i { width: 26px; height: 8px; border-radius: 4px; background: var(--border); }
-.finale-dots i.on { background: #bfe320; }
-.finale-reward { display: flex; align-items: center; gap: 10px; margin: 16px 0 0; font-size: 20px; line-height: 28px; font-weight: 600; }
-.finale-reward .icon { color: #d99a00; }
-.finale-reward span { overflow-wrap: anywhere; }
-.keep-going { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 92px; line-height: 32px; margin-top: 34px; padding: 12px 26px 12px 30px; border-radius: 20px; font-size: 24px; font-weight: 700; letter-spacing: -0.2px; text-align: left; box-shadow: 0 6px 0 var(--ick-lip); }
-.keep-going:active:not(:disabled) { transform: translateY(6px); }
+.finale-dots i { width: 26px; height: 4px; border-radius: 2px; background: var(--border); }
+.finale-dots i.on { background: var(--primary); }
+.finale-step { margin: 0 0 10px; max-width: 100%; font-size: 17px; line-height: 24px; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.finale-column .finale-reward { display: flex; align-items: center; gap: 16px; font-size: 40px; line-height: 48px; text-align: left; }
+.finale-reward .icon { color: var(--primary); }
+.finale-reward span { min-width: 0; overflow-wrap: anywhere; }
+.keep-going { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 92px; line-height: 32px; margin-top: 34px; padding: 12px 26px 12px 30px; border: 0; border-radius: 14px; background: var(--primary); color: var(--primary-foreground); font-size: 24px; font-weight: 600; letter-spacing: -0.2px; text-align: left; transition: background 120ms; }
+.keep-going:hover { background: var(--primary-hover); }
 .keep-going > span:first-child { min-width: 0; transition: transform 220ms cubic-bezier(.22, 1, .36, 1); }
 .keep-going small { display: block; font-size: 15px; line-height: 21px; font-weight: 500; letter-spacing: 0; overflow-wrap: anywhere; }
 .ick-finale .keep-going:focus-visible { outline: 3px solid var(--foreground); outline-offset: 3px; }
@@ -140,7 +140,7 @@
 .cheer { position: fixed; inset: 0; z-index: 95; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; background: var(--surface); animation: cheer-out 260ms calc(var(--cheer) - 260ms) ease-in both; overflow: hidden; }
 .cheer h1 { margin: 12px 0 6px; max-width: 760px; font-size: 38px; line-height: 46px; font-weight: 700; letter-spacing: -0.6px; overflow-wrap: anywhere; animation: rise 340ms 200ms cubic-bezier(.22, 1, .36, 1) both; }
 .cheer p { margin: 0; font-size: 18px; color: var(--muted-foreground); animation: rise 340ms 280ms cubic-bezier(.22, 1, .36, 1) both; }
-.cheer .ring { width: 148px; height: 148px; }
+.cheer .ring { width: 104px; height: 104px; }
 
 .burst { position: absolute; left: 50%; top: 50%; pointer-events: none; }
 .burst i { position: absolute; animation: fly 780ms cubic-bezier(.12, .75, .3, 1) both; }
@@ -175,6 +175,7 @@
   .ick-minutes { margin-top: 12px; }
   .badge-spot { margin-bottom: 12px; zoom: 0.75; }
   .keep-going { margin-top: 18px; min-height: 72px; }
+  .finale-column .finale-reward { font-size: 32px; line-height: 40px; }
   .finale-task { margin-top: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {

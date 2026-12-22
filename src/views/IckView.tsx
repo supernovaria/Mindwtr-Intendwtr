@@ -202,14 +202,20 @@ export function IckView({ taskId }: { taskId: string }) {
         <WindowGoop level={0} from={levelBefore.current} />
         <CleanSparkles />
         <div className="ick-column finale-column">
-          <div className="badge-spot"><span className="ring" /><Badge /><Burst count={18} reach={130} delay={190} /></div>
-          <h1>{ick.taken.at(-1) || 'First step done'}</h1>
+          <div className="badge-spot"><span className="ring" /><Badge /><Burst count={18} reach={120} delay={190} /></div>
+          {reward ? (
+            <>
+              <p className="finale-step">{ick.taken.at(-1) || 'First step done'}</p>
+              <h1 className="finale-reward"><Icon name="gift" size={38} weight={1.6} /> <span>{reward}</span></h1>
+            </>
+          ) : (
+            <h1>{ick.taken.at(-1) || 'First step done'}</h1>
+          )}
           {total > 1 && (
             <p className="finale-dots" role="img" aria-label={`${ick.taken.length} of ${total} steps done`}>
               {Array.from({ length: total }, (_, i) => <i key={i} className={i < ick.taken.length ? 'on' : ''} />)}
             </p>
           )}
-          {reward && <p className="finale-reward"><Icon name="gift" size={22} /> <span>{reward}</span></p>}
           <button type="button" className="keep-going" autoFocus onClick={() => finish('on')}>
             <span>
               Keep going

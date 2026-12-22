@@ -166,3 +166,8 @@ Changed:
 - **Rewards:** numbers stamp in as steps are written; a step done brings a badge, a burst and clean sparkles (many, then one now and then); the whole ick task done fills the window for about two seconds (any key ends it). Nothing of this with reduced motion.
 - **Review:** the day (calendar, what was finished when, where the rest goes) sits beside all three steps. "What's left" is one task at a time or all in a list, with a switch that is remembered. Finished icks come first, in slime green. Completion times are kept from now on (`doneAt`), so earlier days have none.
 - **Diary icon:** the one with the strap. When a day is waiting it becomes a blue button with a pen and "Review", which replaces the separate offer line in triage; × on hover puts it away.
+
+## D24. The last ick page in blue, and the open diary (Emily, 2026-12-22)
+- **Wiped clean** is the look for ick tasks; drips stay as the other choice in settings.
+- **After a step** the slime and its cartoon style are gone: the reward is the headline, with a plain blue check and a flat blue "Keep going". Burst and sparkles stay. The whole-task moment uses the same check.
+- **Looking back opens a diary** (`DiaryBook`): what got done on the left page, how it was and what was left on the right. It shows closed days, and past days that are no longer offered for review; those have "Review this day". ‹ › or the arrow keys turn the page. Filling in a review keeps the three steps.

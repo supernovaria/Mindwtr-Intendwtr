@@ -6,7 +6,7 @@ import { create } from 'zustand';
 import { calmMotion } from './motion';
 import { SLIME } from './goopPaths';
 
-const COLORS = [SLIME.main, '#ffd23f', '#4cb8ff', SLIME.back, '#ff8fb1'];
+const COLORS = [SLIME.main, '#ffd23f', '#4cb8ff', SLIME.back, '#2563eb'];
 const STAR = 'M0-10C1-2 2-1 10 0 2 1 1 2 0 10-1 2-2 1-10 0-2-1-1-2 0-10Z';
 
 /** Flat pieces flying out from the middle of whatever holds this. `reach` in px. */
@@ -47,14 +47,12 @@ export function Burst({ count = 14, reach = 90, delay = 0, fall = 0 }: { count?:
   );
 }
 
-/** A flat round badge with a check that draws itself as it lands. */
-export function Badge({ size = 104 }: { size?: number }) {
+/** Clean again, so the app's own blue: a plain disc with a check that draws itself. */
+export function Badge({ size = 72 }: { size?: number }) {
   return (
-    <svg className="badge" width={size} height={size * 1.06} viewBox="0 0 100 106" aria-hidden>
-      <circle cx="50" cy="56" r="50" fill={SLIME.back} />
-      <circle cx="50" cy="50" r="50" fill={SLIME.main} />
-      <path d="M18 38A35 35 0 0 1 38 18" fill="none" stroke={SLIME.shine} strokeWidth="7" strokeLinecap="round" />
-      <path className="badge-check" pathLength="1" d="M29 52 44 67 73 36" fill="none" stroke="#fff" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" />
+    <svg className="badge" width={size} height={size} viewBox="0 0 100 100" aria-hidden>
+      <circle cx="50" cy="50" r="50" fill="var(--primary)" />
+      <path className="badge-check" pathLength="1" d="M31 51.5 44.5 65 70 37" fill="none" stroke="var(--primary-foreground)" strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -118,7 +116,7 @@ export function CheerHost() {
   if (title === null) return null;
   return (
     <div className="cheer" role="status" style={{ '--cheer': `${CHEER_MS}ms` } as React.CSSProperties} onClick={() => useCheer.setState({ title: null })}>
-      <div className="badge-spot"><span className="ring" /><Badge size={148} /><Burst count={34} reach={330} delay={170} fall={150} /></div>
+      <div className="badge-spot"><span className="ring" /><Badge size={104} /><Burst count={34} reach={330} delay={170} fall={150} /></div>
       <h1>{title}</h1>
       <p>Done. No more ick.</p>
       <CleanSparkles first={12} />

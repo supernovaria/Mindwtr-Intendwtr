@@ -1,9 +1,9 @@
 // The review of the day, one thing at a time: what got done, where the rest
 // goes, and whether it was enough. Works for today and, the next morning, for
-// yesterday. Closed days are pages to look back on.
+// yesterday. Looking back at a day opens it as a diary (DiaryBook).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../state/store';
-import { emptyReview, useReviews, type Choice, type Enough, type Review, type StepTaken, type TitledTask } from '../state/review';
+import { emptyReview, useReviews, type Choice, type Review, type StepTaken, type TitledTask } from '../state/review';
 import { useSettings } from '../state/settings';
 import { closeDay, daySoFar, isSettled } from '../state/dayReview';
 import { hasFirstStep, useIcks } from '../state/ick';
@@ -12,21 +12,16 @@ import { dayName, longDate } from '../state/dayNames';
 import { withoutRecording } from '../state/undo';
 import type { Task } from '../types';
 import { BreakDown, Dialog } from '../components/BreakDown';
-import { DiaryButton } from '../components/DiaryButton';
+import { DiaryBook } from '../components/DiaryBook';
+import { DiaryButton, useReviewDue } from '../components/DiaryButton';
 import { DayRecordPanel } from '../components/DayRecordPanel';
-import { CleanSparkles } from '../components/ick/Cheer';
+import { DoneLines, ENOUGH } from '../components/DoneLines';
 import { ConnectionBanner } from '../components/ConnectionBanner';
 import { Icon, type IconName } from '../components/icons';
 import { IckButton } from '../components/ick/Goop';
 import { openIck } from '../components/WayPrompt';
 import { ViewSwitch } from '../components/ViewSwitch';
 import { useReturnFocus } from '../components/useReturnFocus';
-
-const ENOUGH: { id: Enough; label: string; key: string }[] = [
-  { id: 'yes', label: 'Enough', key: 'Y' },
-  { id: 'no', label: 'Not enough', key: 'N' },
-  { id: 'off', label: 'Day off', key: 'D' },
-];
 
 const ORDER: Choice[] = ['done', 'next', 'list', 'someday', 'waiting'];
 
@@ -59,7 +54,9 @@ export function ReviewView({ date }: { date: string }) {
 
   const isToday = day.date === date;
   const now = useMemo(() => daySoFar({ date, day, record: days[date], tasks, online }), [date, day, days, tasks, online]);
-  const reading = Boolean(review.closedAt) && !review.editing;
+  const due = useReviewDue();
+  // Closed days, and past ones that aren't waiting for a review: something to read.
+  const reading = !review.editing && (Boolean(review.closedAt) || (!isToday && date !== due));
   const step = review.step;
   const oneByOne = useSettings((s) => s.reviewLeft === 'one');
   const setSettings = useSettings((s) => s.update);
@@ -103,6 +100,10 @@ export function ReviewView({ date }: { date: string }) {
       } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !reading) {
         e.preventDefault();
         if (!e.repeat) void forward(); // held a little long: still one step
+      } else if (reading && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && ['ArrowLeft', 'PageUp', 'ArrowRight', 'PageDown'].includes(e.key)) {
+        if (typing(e.target) || document.querySelector('.settings-panel')) return;
+        e.preventDefault();
+        turn(all[at + (e.key === 'ArrowLeft' || e.key === 'PageUp' ? -1 : 1)]);
       } else if (!reading && step === 3 && !typing(e.target) && !e.ctrlKey && !e.altKey && !e.metaKey) {
         const pick = ENOUGH.find((x) => x.key.toLowerCase() === e.key.toLowerCase());
         if (!pick) return;
@@ -120,9 +121,9 @@ export function ReviewView({ date }: { date: string }) {
       <div className="review-page" inert={Boolean(big)}>
         <header className="review-header">
           <div className="review-date">
-            <button type="button" className="icon-button" aria-label="Earlier day" title="Earlier day" disabled={at <= 0} onClick={() => turn(all[at - 1])}><Icon name="back" /></button>
+            {!reading && <><button type="button" className="icon-button" aria-label="Earlier day" title="Earlier day" disabled={at <= 0} onClick={() => turn(all[at - 1])}><Icon name="back" /></button>
             <h1>{longDate(date)}</h1>
-            <button type="button" className="icon-button" aria-label="Later day" title="Later day" disabled={at >= all.length - 1} onClick={() => turn(all[at + 1])}><Icon name="forward" /></button>
+            <button type="button" className="icon-button" aria-label="Later day" title="Later day" disabled={at >= all.length - 1} onClick={() => turn(all[at + 1])}><Icon name="forward" /></button></>}
           </div>
           <div className="header-actions">
             <ViewSwitch />
@@ -133,7 +134,17 @@ export function ReviewView({ date }: { date: string }) {
         <ConnectionBanner />
         <div className="review-scroll">
           {reading ? (
-            <ClosedDay review={review} isToday={isToday} onEdit={() => update({ step: 1, editing: true })} onClose={close} />
+            <DiaryBook
+              date={date}
+              review={review}
+              day={isToday ? now : (days[date] ?? now)}
+              isToday={isToday}
+              earlier={all[at - 1]}
+              later={all[at + 1]}
+              onTurn={turn}
+              onEdit={() => update(review.closedAt ? { step: 1, editing: true } : { editing: true })}
+              onClose={close}
+            />
           ) : (
             <>
             <DayRecordPanel date={date} now={now} review={review} withDone={step > 1} placed={step > 1 ? placed : []} labels={labels} />
@@ -193,31 +204,6 @@ export function ReviewView({ date }: { date: string }) {
         </Dialog>
       )}
     </div>
-  );
-}
-
-/** What got done. A finished ick comes first, in its own colours, with the steps that led there folded into it. */
-function DoneLines({ done, steps, sparkle }: { done: TitledTask[]; steps: StepTaken[]; sparkle?: boolean }) {
-  const icks = done.filter((t) => t.ick !== undefined);
-  const beaten = new Set(icks.map((t) => t.id));
-  return (
-    <>
-      {icks.map((t) => (
-        <li key={t.id} className="ick-beaten">
-          {sparkle && <CleanSparkles first={7} />}
-          <span className="ick-dot"><Icon name="check" size={18} weight={3.2} /></span>
-          <span>
-            <strong>{t.title}</strong>
-            {t.ick && <span className="ick-better">{t.ick}</span>}
-          </span>
-          <small>No more ick</small>
-        </li>
-      ))}
-      {done.filter((t) => t.ick === undefined).map((t) => <li key={t.id}><Icon name="check" weight={2} /> <span>{t.title}</span></li>)}
-      {steps.filter((t) => !beaten.has(t.id)).map((t, i) => (
-        <li key={`s-${i}`}><span className="ick-dot small"><Icon name="step" size={9} weight={3} /></span> <span>{t.step} <span className="muted small">{t.title}</span></span></li>
-      ))}
-    </>
   );
 }
 
@@ -400,29 +386,5 @@ function Enoughness({ name, isToday, review, update }: { name: string; isToday: 
       <label className="review-label" htmlFor="review-next">{isToday ? 'Note for tomorrow' : 'Note for today'}</label>
       <input id="review-next" className="text-input" placeholder="One line to start with" value={review.forNext} onChange={(e) => update({ forNext: e.target.value })} />
     </>
-  );
-}
-
-function ClosedDay({ review, isToday, onEdit, onClose }: { review: Review; isToday: boolean; onEdit: () => void; onClose: () => void }) {
-  const { done, steps, left } = review.closed ?? { done: [], steps: [], left: [] };
-  const where: Record<Choice, string> = { next: isToday ? 'Tomorrow' : 'Next day', list: 'Back to the list', someday: 'Someday', waiting: 'Waiting', done: 'Done' };
-  const verdict = ENOUGH.find((x) => x.id === review.enough)?.label;
-  return (
-    <section className="review-card closed">
-      <div className="review-body">
-      <h2>{verdict ?? 'Day closed'}</h2>
-      {review.note.trim() && <p className="closed-note">{review.note}</p>}
-      <ul className="done-lines">
-        <DoneLines done={done} steps={steps} />
-        {review.also.map((t, i) => <li key={`a-${i}`}><Icon name="check" weight={2} /> <span>{t}</span></li>)}
-        {left.map((t) => <li key={`l-${t.id}`} className="moved"><Icon name="arrow" size={14} /> <span>{t.title}</span> <span className="muted small">{where[t.choice]}{t.choice === 'waiting' && review.waitingOn[t.id] ? `: ${review.waitingOn[t.id]}` : ''}</span></li>)}
-      </ul>
-      {review.forNext.trim() && <p className="closed-next"><Icon name="sun" size={15} /> {review.forNext}</p>}
-      </div>
-      <footer className="review-foot">
-        <button type="button" className="quiet-button" onClick={onEdit}>Edit</button>
-        <button type="button" className="btn btn-primary btn-large" autoFocus onClick={onClose}>Close <kbd>Esc</kbd></button>
-      </footer>
-    </section>
   );
 }
