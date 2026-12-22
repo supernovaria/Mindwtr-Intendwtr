@@ -169,5 +169,5 @@ Changed:
 
 ## D24. The last ick page in blue, and the open diary (Emily, 2026-12-22)
 - **Wiped clean** is the look for ick tasks; drips stay as the other choice in settings.
-- **After a step** the slime and its cartoon style are gone: the reward is the headline, with a plain blue check and a flat blue "Keep going". Burst and sparkles stay. The whole-task moment uses the same check.
+- **After a step** the slime and its cartoon style are gone: the reward is the headline, with a plain blue check and a blue "Keep going" that presses down like a key. Burst and sparkles stay. The whole-task moment uses the same check.
 - **Looking back opens a diary** (`DiaryBook`): what got done on the left page, how it was and what was left on the right. It shows closed days, and past days that are no longer offered for review; those have "Review this day". ‹ › or the arrow keys turn the page. Filling in a review keeps the three steps.
