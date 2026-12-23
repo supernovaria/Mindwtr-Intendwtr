@@ -135,8 +135,8 @@ export interface IntendwtrBridge {
     add: (url: string) => Promise<LinkedCalendar>;
     remove: (id: string) => Promise<void>;
     clear: () => Promise<void>;
-    /** `failed`: a line for each calendar that couldn't be loaded. */
-    events: (from: string, to: string) => Promise<{ events: GoogleEvent[]; failed: string[] }>;
+    /** `failed`: the calendars that couldn't be loaded, and why. */
+    events: (from: string, to: string) => Promise<{ events: GoogleEvent[]; failed: { id: string; why: string }[] }>;
   };
 }
 

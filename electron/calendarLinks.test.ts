@@ -59,6 +59,52 @@ describe('feedEvents', () => {
     expect(got.map((e) => [e.title, e.ownBlock])).toEqual([['Focus', true], ['(no title)', true]]);
   });
 
+  it('repeats in the time zone it was made in', () => {
+    const on = (day: string, ...events: string[]) => feedEvents(feed(...events), 'c', new Date(`${day}T00:00:00Z`), new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000)).map((e) => e.start.slice(0, 16));
+    // Monday 16:00 in Los Angeles is Tuesday in UTC, an hour later in winter than in summer.
+    const la = event('UID:l', 'SUMMARY:x', 'DTSTART;TZID=America/Los_Angeles:20260706T160000', 'DTEND;TZID=America/Los_Angeles:20260706T170000', 'RRULE:FREQ=WEEKLY;BYDAY=MO');
+    expect(on('2026-12-22', la)).toEqual(['2026-12-22T00:00']);
+    expect(on('2026-07-13', la)).toEqual(['2026-07-13T23:00']);
+    // Between the European and the American clock change: moved, and cancelled with EXDATE.
+    const ny = ['UID:n', 'SUMMARY:x', 'DTSTART;TZID=America/New_York:20260701T090000', 'DTEND;TZID=America/New_York:20260701T100000', 'RRULE:FREQ=WEEKLY'];
+    const moved = event('UID:n', 'SUMMARY:x', 'RECURRENCE-ID;TZID=America/New_York:20261028T090000', 'DTSTART;TZID=America/New_York:20261028T110000', 'DTEND;TZID=America/New_York:20261028T120000');
+    expect(on('2026-10-28', event(...ny))).toEqual(['2026-10-28T13:00']);
+    expect(on('2026-10-28', event(...ny), moved)).toEqual(['2026-10-28T15:00']);
+    expect(on('2026-10-28', event(...ny, 'EXDATE;TZID=America/New_York:20261028T090000'))).toEqual([]);
+  });
+
+  it("reads Outlook's own time zones from the feed", () => {
+    const zone = (id: string) => [
+      'BEGIN:VTIMEZONE', `TZID:${id}`,
+      'BEGIN:STANDARD', 'DTSTART:16010101T020000', 'TZOFFSETFROM:-0400', 'TZOFFSETTO:-0500', 'RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=1SU;BYMONTH=11', 'END:STANDARD',
+      'BEGIN:DAYLIGHT', 'DTSTART:16010101T020000', 'TZOFFSETFROM:-0500', 'TZOFFSETTO:-0400', 'RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=2SU;BYMONTH=3', 'END:DAYLIGHT',
+      'END:VTIMEZONE',
+    ].join('\r\n');
+    const got = list(
+      zone('Eastern Standard Time'), zone('(UTC-05:00) Eastern: US'),
+      event('UID:a', 'SUMMARY:plain', 'DTSTART;TZID=Eastern Standard Time:20261223T090000', 'DTEND;TZID=Eastern Standard Time:20261223T093000'),
+      event('UID:b', 'SUMMARY:quoted', 'DTSTART;TZID="(UTC-05:00) Eastern: US":20261223T100000', 'DTEND;TZID="(UTC-05:00) Eastern: US":20261223T103000'),
+    );
+    expect(got.map((e) => [e.title, e.start])).toEqual([['plain', '2026-12-23T14:00:00.000Z'], ['quoted', '2026-12-23T15:00:00.000Z']]);
+  });
+
+  it('follows repeat rules', () => {
+    // 23 December 2026 is the fourth Wednesday of the month.
+    const rule = (r: string, first = '20260601') => list(event('UID:r', 'SUMMARY:x', `DTSTART:${first}T090000`, `DTEND:${first}T100000`, `RRULE:${r}`)).length;
+    expect(rule('FREQ=WEEKLY;COUNT=300;BYDAY=FR,MO,WE')).toBe(1);
+    expect(rule('FREQ=WEEKLY;COUNT=10;BYDAY=FR,MO,WE')).toBe(0);
+    expect(rule('FREQ=WEEKLY;INTERVAL=2;BYDAY=WE', '20200101')).toBe(1);
+    expect(rule('FREQ=WEEKLY;INTERVAL=2;BYDAY=WE', '20200108')).toBe(0);
+    expect(rule('FREQ=DAILY;INTERVAL=3', '20261220')).toBe(1);
+    expect(rule('FREQ=DAILY;INTERVAL=3', '20261219')).toBe(0);
+    expect(rule('FREQ=MONTHLY;BYDAY=WE;BYSETPOS=1')).toBe(0);
+    expect(rule('FREQ=MONTHLY;BYDAY=WE;BYSETPOS=4')).toBe(1);
+    expect(rule('FREQ=MONTHLY;BYDAY=4WE')).toBe(1);
+    expect(rule('FREQ=YEARLY', '20101223')).toBe(1);
+    expect(rule('FREQ=DAILY;UNTIL=20261223')).toBe(1);
+    expect(rule('FREQ=DAILY;UNTIL=20261222')).toBe(0);
+  });
+
   it('keeps the id when a block moves within the day', () => {
     const at = (h: string) => list(event('UID:a:1', 'SUMMARY:x', `DTSTART:20261223T${h}0000`, 'DTEND:20261223T200000'))[0].id;
     expect(at('09')).toBe(at('14'));
@@ -111,6 +157,6 @@ describe('CalendarLinks', () => {
     const { events, failed } = await links().events(from.toISOString(), to.toISOString());
     expect(events).toHaveLength(1);
     expect(failed).toHaveLength(1);
-    expect(failed[0]).not.toContain('x.test');
+    expect(failed[0].why).not.toContain('x.test');
   });
 });

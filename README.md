@@ -97,4 +97,4 @@ Rebuild after pulling changes. "Start with Windows" in ⚙ Settings works with `
 
 ## License
 
-AGPL-3.0-only, because it includes code from Mindwtr (`vendor/mindwtr-core`) and Mindwtr QuickAdd.
+AGPL-3.0-only, because it includes code from Mindwtr (`vendor/mindwtr-core`) and Mindwtr QuickAdd. Repeating calendar events are worked out by [ical.js](https://github.com/kewisch/ical.js) (MPL-2.0).

@@ -48,7 +48,7 @@ export class CalendarLinks {
     try {
       return JSON.parse(this.vault.open(readFileSync(this.path))) as Saved[];
     } catch {
-      throw new Error("Couldn't read the saved calendar links. Disconnect them in Settings and paste them again.");
+      throw new Error("Couldn't read the saved calendar links. Forget them in Settings, then paste them again.");
     }
   }
 
@@ -103,15 +103,15 @@ export class CalendarLinks {
   }
 
   /** One calendar that fails doesn't hide the others: it is named in `failed`. */
-  async events(from: string, to: string): Promise<{ events: GoogleEvent[]; failed: string[] }> {
+  async events(from: string, to: string): Promise<{ events: GoogleEvent[]; failed: { id: string; why: string }[] }> {
     const events: GoogleEvent[] = [];
-    const failed: string[] = [];
+    const failed: { id: string; why: string }[] = [];
     await Promise.all(
       this.read().map(async (c) => {
         try {
           events.push(...feedEvents(await this.download(c.url), c.id, new Date(from), new Date(to)));
         } catch (error) {
-          failed.push(`${c.name}: ${error instanceof Error ? error.message : String(error)}`);
+          failed.push({ id: c.id, why: `${c.name}: ${error instanceof Error ? error.message : String(error)}` });
         }
       }),
     );

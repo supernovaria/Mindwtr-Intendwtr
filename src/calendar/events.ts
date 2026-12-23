@@ -27,7 +27,7 @@ export interface CalendarProvider {
   /** Can change the calendar. If not, the edit functions throw. */
   readonly writes: boolean;
   /** Calendars the last listToday couldn't load, while others did. */
-  problem?: string | null;
+  failed?: { id: string; why: string }[];
   listToday(): Promise<CalEvent[]>;
   /** Another day's events (`YYYY-MM-DD`), for the review. */
   listDay(date: string): Promise<CalEvent[]>;
@@ -120,9 +120,9 @@ function gcal() {
 
 const date = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T00:00:00`) : new Date(v));
 
-function toEvent(raw: GoogleEvent, calendar: { color?: string; writable: boolean } | undefined): CalEvent {
+function toEvent(raw: GoogleEvent, calendar: { color?: string; writable: boolean; mine: boolean } | undefined): CalEvent {
   // Work blocks only: your own events, not meetings with others, even on a calendar you can write to.
-  const block = !raw.allDay && raw.ownBlock;
+  const block = !raw.allDay && raw.ownBlock && Boolean(calendar?.mine);
   return {
     id: `${raw.calendarId}|${raw.id}`,
     calendarId: raw.calendarId,
@@ -149,7 +149,7 @@ function dayRange(day: Date): [string, string] {
 
 /** Calendars connected by private link, through the main process. */
 export function createLinkProvider(linked: LinkedCalendar[]): CalendarProvider {
-  const byId = new Map(linked.map((c) => [c.id, { color: c.color, writable: false }]));
+  const byId = new Map(linked.map((c) => [c.id, { color: c.color, writable: false, mine: true }]));
   const list = async (day: Date) => {
     const { events, failed } = await bridge!.calendarLinks.events(...dayRange(day));
     return { events: events.map((e) => toEvent(e, byId.get(e.calendarId))).sort(byStart), failed };
@@ -160,11 +160,11 @@ export function createLinkProvider(linked: LinkedCalendar[]): CalendarProvider {
   return {
     name: `Private link · ${linked.length} calendar${linked.length === 1 ? '' : 's'}`,
     writes: false,
-    problem: null,
+    failed: [],
     async listToday() {
       const { events, failed } = await list(new Date());
-      if (failed.length && failed.length === linked.length) throw new Error(failed.join(' '));
-      this.problem = failed.length ? failed.join(' ') : null;
+      if (failed.length && failed.length === linked.length) throw new Error(failed.map((f) => f.why).join(' '));
+      this.failed = failed;
       return events;
     },
     listDay: async (day) => (await list(new Date(`${day}T00:00:00`))).events,
@@ -176,7 +176,8 @@ export function createLinkProvider(linked: LinkedCalendar[]): CalendarProvider {
 
 /** Google Calendar through the main process. Ids are "calendarId|eventId". */
 export function createGoogleProvider(calendars: GoogleCalendarInfo[], chosen: string[]): CalendarProvider {
-  const byId = new Map(calendars.map((c) => [c.id, c]));
+  // One you can only read is someone else's: their blocks aren't yours.
+  const byId = new Map(calendars.map((c) => [c.id, { ...c, mine: c.writable }]));
   const split = (id: string) => {
     const i = id.indexOf('|');
     return { calendarId: id.slice(0, i), eventId: id.slice(i + 1) };
@@ -269,6 +270,7 @@ export const useCalendar = create<CalendarState>((set, get) => ({
         await get().load();
         return;
       }
+      if (get().linked.length) set({ linked: [], provider: null, events: [] }); // the sign-in took their place
       const calendars = await gcal().calendars();
       const chosen = (readChosen() ?? calendars.filter((c) => c.primary).map((c) => c.id)).filter((id) => calendars.some((c) => c.id === id));
       set({ calendars, chosen, linked: [], provider: createGoogleProvider(calendars, chosen) });
@@ -340,9 +342,13 @@ export const useCalendar = create<CalendarState>((set, get) => ({
     try {
       const events = await provider.listToday();
       if (get().provider !== provider) return; // connected or disconnected meanwhile
-      set({ events, error: provider.problem ?? null, lastSynced: new Date() });
+      // A calendar that couldn't be reached keeps what it showed before, or its blocks would lose their tasks.
+      const failed = provider.failed ?? [];
+      const midnight = new Date().setHours(0, 0, 0, 0);
+      const kept = failed.length ? get().events.filter((e) => e.end.getTime() > midnight && failed.some((f) => f.id === e.calendarId)) : [];
+      set({ events: [...events, ...kept].sort(byStart), error: failed.length ? failed.map((f) => f.why).join(' ') : null, lastSynced: new Date() });
     } catch (error) {
-      set({ error: message(error) });
+      if (get().provider === provider) set({ error: message(error) });
     } finally {
       set({ syncing: false });
     }

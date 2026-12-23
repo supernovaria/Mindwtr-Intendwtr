@@ -137,7 +137,7 @@ function GoogleWay({ ready, replaces, onDone }: { ready: boolean; replaces: bool
     if (gone.current) return;
     setBusy(null);
     const { google, error } = useCalendar.getState();
-    if (what === 'signin' && google?.signedIn) onDone();
+    if (what === 'signin' && google?.signedIn && !error) onDone();
     else setProblem(error);
   };
   return (

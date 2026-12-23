@@ -85,7 +85,7 @@ export function CalendarSettings({ onLeave }: { onLeave: () => void }) {
     <div className="gcal-setup">
       <button className="btn btn-primary btn-sm" onClick={connect}>Connect calendar…</button>
       {errorLine}
-      {error && <button className="link-button" onClick={() => void clearLinks()}>Forget saved calendar links</button>}
+      {error?.startsWith("Couldn't read the saved calendar links") && <button className="link-button" onClick={() => void clearLinks()}>Forget saved calendar links</button>}
     </div>
   );
 }

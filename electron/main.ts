@@ -567,6 +567,12 @@ function registerIpc(gcal: GoogleCalendar, links: CalendarLinks) {
   ipcMain.handle(IPC.gcalStatus, () => gcal.status());
   ipcMain.handle(IPC.gcalSignIn, async () => {
     await gcal.signIn();
+    try {
+      await gcal.calendars();
+    } catch (error) {
+      gcal.signOut(); // signed in but no use, e.g. the Calendar API isn't enabled: what worked before stays
+      throw error;
+    }
     links.clear(); // the full connection takes their place
   });
   ipcMain.handle(IPC.linksList, () => links.list());
