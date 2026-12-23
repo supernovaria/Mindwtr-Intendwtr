@@ -108,9 +108,9 @@ function hasGuests(props: Prop[]): boolean {
 function canFallIn(props: Prop[], first: number, last: number): boolean {
   const get = (name: string) => props.find((p) => p.name === name)?.value;
   const start = dateOf(get('DTSTART'));
-  // A changed occurrence also takes away the original one, on the day that was.
+  // A changed occurrence also takes away the original one, which may have lasted days.
   const original = dateOf(get('RECURRENCE-ID'));
-  if (original !== null && original >= first && original <= last) return true;
+  if (original !== null && original <= last) return true;
   if (start === null || start > last) return false;
   const lasts = Boolean(get('DURATION')) || (dateOf(get('DTEND')) ?? start) > start;
   if (get('RDATE')) return true;

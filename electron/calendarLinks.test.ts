@@ -59,6 +59,14 @@ describe('feedEvents', () => {
     expect(got.map((e) => [e.title, e.ownBlock])).toEqual([['Focus', true], ['(no title)', true]]);
   });
 
+  it('takes away a long occurrence that was moved', () => {
+    const week = event('UID:w', 'SUMMARY:On call', 'DTSTART;VALUE=DATE:20261026', 'DTEND;VALUE=DATE:20261102', 'RRULE:FREQ=WEEKLY;INTERVAL=4');
+    const moved = event('UID:w', 'SUMMARY:On call', 'RECURRENCE-ID;VALUE=DATE:20261221', 'DTSTART;VALUE=DATE:20270104', 'DTEND;VALUE=DATE:20270111');
+    const on = (day: number, ...events: string[]) => feedEvents(feed(...events), 'c', new Date(2026, 11, day), new Date(2026, 11, day + 1)).length;
+    expect([on(21, week), on(26, week), on(28, week)]).toEqual([1, 1, 0]);
+    expect([on(21, week, moved), on(26, week, moved)]).toEqual([0, 0]);
+  });
+
   it('repeats in the time zone it was made in', () => {
     const on = (day: string, ...events: string[]) => feedEvents(feed(...events), 'c', new Date(`${day}T00:00:00Z`), new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000)).map((e) => e.start.slice(0, 16));
     // Monday 16:00 in Los Angeles is Tuesday in UTC, an hour later in winter than in summer.
