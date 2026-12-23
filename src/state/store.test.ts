@@ -481,3 +481,24 @@ describe('closing the day', () => {
     expect(reviews.getState().reviews[DATE].closed!.left.find((t) => t.id === 't2')!.choice).toBe('list');
   });
 });
+
+describe('store: work blocks', () => {
+  it('sorts the list by the calendar, and undo puts it back', async () => {
+    const store = await openWindow();
+    const { useCalendar } = await import('../calendar/events');
+    const { undoLast } = await import('./undo');
+    const hour = 3600_000;
+    const event = (id: string, inHours: number) => ({ id, calendarId: 'c', title: id, start: new Date(Date.now() + inHours * hour), end: new Date(Date.now() + (inHours + 1) * hour), allDay: false, takesTasks: true, editable: true });
+    useCalendar.setState({ events: [event('one', 1), event('two', 3)] });
+    await store.getState().refresh(true);
+    store.getState().setPick(['t1', 't2', 't3']);
+    store.getState().assignBlock('t1', 'one');
+    store.getState().assignBlock('t3', 'one');
+    expect(pickOf(store)).toEqual(['t1', 't2', 't3']);
+    store.getState().assignBlock('t2', 'two');
+    expect(pickOf(store)).toEqual(['t1', 't3', 't2']);
+    await undoLast();
+    expect(pickOf(store)).toEqual(['t1', 't2', 't3']);
+    expect(store.getState().day.blocks).toEqual({ t1: 'one', t3: 'one' });
+  });
+});

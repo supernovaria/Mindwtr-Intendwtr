@@ -12,11 +12,12 @@ const recurring = () => import('../backend/recurring');
 import { ApiError, mindwtr, newIdempotencyKey, UnreachableError, updateTask, type VersionedTask } from '../backend/mindwtr';
 import { focusTaskLimit, snapshot } from '../backend/transport';
 import type { Area, Project, Task } from '../types';
-import { activePick, reinsert, restoreOrder, hasTodayTag, insertIntoPick, isoDate, isOpen, mayReconcile, mergeSubset, planningDay, plannedWrites, patchFor, reconcilePick, rollSkips, SKIP_PROMPT_THRESHOLD, skipCurrent, syncTarget, TODAY_TAG, withTodayTag } from './logic';
+import { activePick, calendarOrder, reinsert, restoreOrder, hasTodayTag, insertIntoPick, isoDate, isOpen, mayReconcile, mergeSubset, planningDay, plannedWrites, patchFor, reconcilePick, rollSkips, SKIP_PROMPT_THRESHOLD, skipCurrent, syncTarget, TODAY_TAG, withTodayTag } from './logic';
 import { layoutNow } from '../backend/windows';
 import { recordUndo, undoRecorder, withoutRecording } from './undo';
 import { useReviews, type StepTaken, type TitledTask } from './review';
 import { useIcks } from './ick';
+import { useCalendar } from '../calendar/events';
 import { sameTitle, type Place } from './places';
 
 const POLL_MS = 4000;
@@ -164,7 +165,7 @@ interface Actions {
   addSteps: (id: string, titles: string[]) => Promise<void>;
   /** Scoping check: "I know the first step" — stop asking for this task today. */
   knowFirstStep: (id: string) => void;
-  /** Time blocks: plans a picked task in a work block (an event id), or takes it out (null). */
+  /** Time blocks: plans a picked task in a work block (an event id), or takes it out (null). The list then follows the blocks' order. */
   assignBlock: (taskId: string, eventId: string | null) => void;
   /** Puts a task in a work block, picking it for today first if it isn't yet. */
   planInBlock: (taskId: string, eventId: string) => void;
@@ -778,9 +779,16 @@ export const useStore = create<Store>((set, get) => {
       const { day } = get();
       const before = day.blocks?.[taskId] ?? null;
       if (before === eventId) return;
-      recordUndo(eventId ? `Planned “${titleOf(taskId)}” in a block` : `Took “${titleOf(taskId)}” out of its block`, () => get().assignBlock(taskId, before));
+      recordUndo(eventId ? `Planned “${titleOf(taskId)}” in a block` : `Took “${titleOf(taskId)}” out of its block`, async () => {
+        get().assignBlock(taskId, before);
+        await reorderBack(day.pick);
+      });
       const { [taskId]: _old, ...rest } = day.blocks ?? {};
-      saveDay({ ...day, blocks: eventId ? { ...rest, [taskId]: eventId } : rest });
+      const blocks = eventId ? { ...rest, [taskId]: eventId } : rest;
+      // What is planned later can't be done first: today's list follows the calendar.
+      const pick = eventId ? calendarOrder(day.pick, day.done, blocks, useCalendar.getState().events, new Date()) : day.pick;
+      saveDay({ ...day, blocks, pick });
+      if (day.started && pick.join() !== day.pick.join()) void syncToMindwtr(false);
     },
 
     planInBlock(taskId, eventId) {
@@ -789,6 +797,7 @@ export const useStore = create<Store>((set, get) => {
       const picked = !day.pick.includes(taskId);
       recordUndo(`Planned “${titleOf(taskId)}” in a block`, async () => {
         get().assignBlock(taskId, blockBefore);
+        await reorderBack(day.pick);
         if (picked) await unpick(taskId);
       });
       withoutRecording(() => {

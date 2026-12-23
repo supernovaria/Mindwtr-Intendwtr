@@ -6,7 +6,7 @@ import { DndContext, DragOverlay, PointerSensor, KeyboardSensor, closestCenter, 
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useStore } from '../state/store';
-import { isAvailable, isoDate, planningDay } from '../state/logic';
+import { calendarOrder, isAvailable, isoDate, planningDay } from '../state/logic';
 import { SECTION_TITLES, triageSections, type SectionKey } from '../state/sections';
 import { useSettings, type Settings } from '../state/settings';
 import type { Area, Project, Task } from '../types';
@@ -21,6 +21,8 @@ import { taskMenuHandler } from '../components/TaskMenu';
 import { EditableTitle } from '../components/EditableTitle';
 import { formatTime, useCalendar } from '../calendar/events';
 import { moveFocus, numberKey, numberedBlocks } from '../calendar/blockKeys';
+import { useCalendarOrder } from '../calendar/order';
+import { say } from '../state/notice';
 import { useBlockTaskListWriter } from '../calendar/blockWriter';
 import { SettingsPanel } from '../components/SettingsPanel';
 import { ViewSwitch } from '../components/ViewSwitch';
@@ -55,6 +57,7 @@ const collision: CollisionDetection = (args) => {
 
 export function TriageView() {
   useBlockTaskListWriter();
+  useCalendarOrder();
   const assignBlock = useStore((s) => s.assignBlock);
   const reorderPick = useStore((s) => s.reorder);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -94,7 +97,17 @@ export function TriageView() {
     const pick = useStore.getState().day.pick;
     const from = pick.indexOf(activeId);
     const to = pick.indexOf(overId);
-    if (from >= 0 && to >= 0) void reorderPick(arrayMove(pick, from, to));
+    if (from < 0 || to < 0) return;
+    // Not before something that is planned earlier.
+    const { day: d, tasks: all } = useStore.getState();
+    const { events } = useCalendar.getState();
+    const wanted = arrayMove(pick, from, to);
+    const allowed = calendarOrder(wanted, d.done, d.blocks ?? {}, events, new Date());
+    if (allowed.join() !== wanted.join()) {
+      const block = events.find((e) => e.id === d.blocks?.[activeId]);
+      say(`Kept in calendar order: “${all.find((t) => t.id === activeId)?.title ?? 'This task'}” is planned for ${block ? formatTime(block.start) : 'another time'}`);
+    }
+    if (allowed.join() !== pick.join()) void reorderPick(allowed);
   };
   useCalendarSync();
   const calendarShown = useCalendarShown();

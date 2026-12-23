@@ -22,6 +22,7 @@ New since the last version. Restart Intendwtr first.
 
 - [ ] **Overdue:** triage starts with an Overdue list, oldest first. Check that it has the Inbox, Waiting and Someday ones you expect.
 - [ ] **What still needs a time:** click the calendar icon at the top of the Today column. First click greys out tasks that are in a calendar block, the second hides them, the third shows them again.
+- [ ] **List follows the calendar:** with tasks a, b, c, put a and c in one block and b in a later one. The list should turn into a, c, b. Ctrl+Z takes it back.
 - [ ] **Private calendar link:** your own Google connection stays as it is. To see the new dialog, disconnect Google Calendar in ⚙ Settings and click Connect calendar…. Try the private link (steps are in the dialog), then connect Google again the same way; your file is still there, so it is one click plus the sign-in.
 - [ ] **Project or area:** in triage, click the project name under a task, or the folder that shows when you hover a task without one. Type a few letters and press Enter. Also try P on a selected task, right-click → Project or area…, and a new project name. Ctrl+Z takes it back. Check one of them in Mindwtr.
 - [ ] **Assign while typing:** double-click a task's title and type + (project), ! (area), @ (context) or # (tag): a list opens, Space or Enter picks. Enter saves. The same works when you add a task.

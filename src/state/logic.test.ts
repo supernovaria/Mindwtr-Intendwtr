@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '../types';
-import { blockQueue, dueBucket, insertIntoPick, isAvailable, mergeSubset, patchFor, plannedWrites, rollSkips, syncTarget, withTaskList, withTodayTag } from './logic';
+import { blockQueue, calendarOrder, dueBucket, insertIntoPick, isAvailable, mergeSubset, patchFor, plannedWrites, rollSkips, syncTarget, withTaskList, withTodayTag } from './logic';
 
 const t = (id: string, extra: Partial<Task> = {}): Task =>
   ({ id, title: id, status: 'next', tags: [], contexts: [], createdAt: '', updatedAt: '', ...extra }) as Task;
@@ -156,5 +156,20 @@ describe('undo helpers', () => {
     expect(reinsert(['a', 'x', 'c'], 'b', ['a', 'b', 'c'])).toEqual(['a', 'x', 'b', 'c']);
     expect(reinsert(['a'], 'b', ['a', 'b'])).toEqual(['a', 'b']);
     expect(reinsert(['a', 'b'], 'b', ['b', 'a'])).toEqual(['a', 'b']);
+  });
+});
+
+describe('calendarOrder', () => {
+  const at = (h: number) => new Date(2026, 11, 23, h);
+  const blocks = [{ id: 'two', start: at(14), end: at(16) }, { id: 'one', start: at(10), end: at(12) }, { id: 'over', start: at(7), end: at(8) }];
+  const order = (pick: string, assigned: Record<string, string>, done: string[] = []) => calendarOrder([...pick], done, assigned, blocks, at(9)).join('');
+  it('puts a task in a later block after those in an earlier one', () => {
+    expect(order('abc', { a: 'one', c: 'one', b: 'two' })).toBe('acb');
+  });
+  it('leaves tasks without a block where they are, and keeps the order within a block', () => {
+    expect(order('bxcay', { a: 'one', c: 'one', b: 'two' })).toBe('cxaby');
+  });
+  it('ignores finished tasks, past blocks and events that are gone', () => {
+    expect(order('bcda', { a: 'over', b: 'two', c: 'one', d: 'gone' }, ['c'])).toBe('bcda');
   });
 });
