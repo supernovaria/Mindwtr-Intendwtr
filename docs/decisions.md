@@ -213,6 +213,6 @@ Changed:
 
 ## D31. Flatpak (asked for by the Linux tester, 2026-12-23)
 - A third Linux package next to the AppImage and .deb (D28), also started in CI on X11 and in a Wayland session. Not on Flathub: it is a file to download, like the others.
-- **What the sandbox lets it do:** read Mindwtr's config and data (also those of Mindwtr's own Flatpak and snap), reach the network (Mindwtr's local connection, calendars), show notifications and a tray icon, use the keyring, and write to the autostart folder for "Start when you log in". Nothing else in the home folder.
+- **What the sandbox lets it do:** read Mindwtr's config and data (also those of Mindwtr's own Flatpak and snap), reach the network (Mindwtr's local connection, calendars), show notifications and a tray icon, use the keyring, and write to the autostart folder for "Start when you log in". Nothing else in the home folder. This limits accidents more than attacks: whatever can write to the autostart folder can start anything at the next login. The alternative is the desktop's Background portal, which Flathub would probably ask for.
 - **X11 only**, through XWayland on Wayland, for the reason in D28. The sandbox gives no Wayland access and `--ozone-platform=x11` is passed, so the app doesn't restart itself there.
 - Its folders are the sandbox's; Mindwtr's and the desktop's are found through `electron/flatpak.ts`.

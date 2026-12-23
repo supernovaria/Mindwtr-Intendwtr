@@ -8,7 +8,7 @@ See `project-description.md` (product spec) and `docs/decisions.md` (settled dec
 
 Intendwtr runs on Windows, Linux and macOS. Mindwtr must be running on the same computer, with **Settings → Advanced → Enable local API server** turned on. Intendwtr finds the rest in Mindwtr's own config, so there is nothing to set up.
 
-There are no releases yet. The installers are made for every pull request: open the latest run of [Build](../../actions/workflows/build.yml) and download them under **Artifacts** (needs a GitHub login; they are kept for 14 days). Or build them yourself with `npm run dist`, on the system they are for (then `npm run dist:flatpak` for the Flatpak, which needs `flatpak-builder` and Flathub). None of them is signed.
+There are no releases yet. The installers are made for every pull request: open the latest run of [Build](../../actions/workflows/build.yml) and download them under **Artifacts** (needs a GitHub login; they are kept for 14 days). Or build them yourself with `npm run dist`, on the system they are for (then `npm run dist:flatpak` for the Flatpak; it needs `flatpak-builder`, and Flathub added for your user: `flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo`). None of them is signed.
 
 **Windows:** run it from source, see [below](#everyday-use-run-from-source). The installer (`Intendwtr-Setup-….exe`) works only where Smart App Control is off.
 
