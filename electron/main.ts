@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { autostartOn, refreshAutostart, setAutostart } from './autostart';
+import { flatpakCommand } from './flatpak';
 import { IPC, type AppSettings, type RawRequest, type StripMode, type StripPlacement, type WindowName } from './bridge';
 import { CalendarLinks } from './calendarLinks';
 import { GoogleCalendar, sealText } from './gcal';
@@ -65,8 +66,8 @@ function writeMainSettings(change: Partial<MainSettings>) {
  */
 const loginItem = () => (app.isPackaged || devUrl ? {} : { path: process.execPath, args: [app.getAppPath()] });
 const openAtLoginLabel = isWindows ? 'Start with Windows' : isMac ? 'Open at login' : 'Start when you log in';
-/** What starts this app on Linux: the AppImage file (it runs from a temporary mount), or the program. */
-const linuxCommand = () => (process.env.APPIMAGE ? [process.env.APPIMAGE] : [process.execPath, ...(app.isPackaged ? [] : [app.getAppPath()])]);
+/** What starts this app on Linux: Flatpak, the AppImage file (it runs from a temporary mount), or the program. */
+const linuxCommand = () => flatpakCommand() ?? (process.env.APPIMAGE ? [process.env.APPIMAGE] : [process.execPath, ...(app.isPackaged ? [] : [app.getAppPath()])]);
 function openAtLoginBlocked(): AppSettings['openAtLoginBlocked'] {
   if (isMac && !app.isPackaged) return { note: 'only in the installed app', hint: 'Not when run from source' };
   if (devUrl) return { note: 'not in a dev run', hint: 'Not in a dev run (npm run dev); use npm start' };

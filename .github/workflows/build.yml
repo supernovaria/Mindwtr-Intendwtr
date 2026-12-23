@@ -68,6 +68,25 @@ jobs:
             grep -q '^all good' "screenshots/linux-wayland-$1/smoke.log"
           done
 
+      - name: Build and install the Flatpak (Linux)
+        if: runner.os == 'Linux' && !cancelled()
+        run: |
+          sudo apt-get install -y -q flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          DEBUG=@malept/flatpak-bundler npm run dist:flatpak
+          flatpak install --user -y --noninteractive ./release/*.flatpak
+          flatpak info --user --show-permissions com.supernovaria.intendwtr
+      - name: Start the Flatpak (Linux, X11 and Wayland)
+        if: runner.os == 'Linux' && !cancelled()
+        run: |
+          # The smoke test uses a home folder of its own; the app is installed in this one.
+          export FLATPAK_USER_DIR="$HOME/.local/share/flatpak" XDG_RUNTIME_DIR="$(mktemp -d)"
+          app="flatpak run com.supernovaria.intendwtr"
+          xvfb-run -a -s '-screen 0 1440x900x24' dbus-run-session -- bash -c "openbox & sleep 1; node scripts/smoke.mjs --out screenshots/linux-flatpak -- $app"
+          export XDG_SESSION_TYPE=wayland
+          dbus-run-session -- mutter --headless --virtual-monitor 1440x900 --wayland -- node scripts/smoke.mjs --out screenshots/linux-wayland-flatpak -- $app
+          grep -q '^all good' screenshots/linux-wayland-flatpak/smoke.log
+
       - name: Install from the disk image and start it (macOS)
         if: runner.os == 'macOS'
         run: |
@@ -91,6 +110,7 @@ jobs:
             release/*.exe
             release/*.AppImage
             release/*.deb
+            release/*.flatpak
             release/*.dmg
             release/*.zip
           if-no-files-found: error

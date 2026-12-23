@@ -9,6 +9,7 @@
 // token in Mindwtr works without restarting.
 //
 // Nothing here writes Mindwtr's files. Writes go through the Local API.
+import { hostEnv } from './flatpak';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, posix, win32 } from 'node:path';
@@ -44,7 +45,7 @@ export interface MindwtrDirs {
  * in `config` and `data` inside it. Before Mindwtr 1.3.2 the files lay directly
  * in that folder. On Linux the two are separate folders and nothing moved.
  */
-export function candidateDirs(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env, home: string = homedir()): MindwtrDirs[] {
+export function candidateDirs(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = hostEnv(), home: string = homedir()): MindwtrDirs[] {
   if (platform === 'win32' || platform === 'darwin') {
     const path = platform === 'win32' ? win32 : posix;
     const roots: string[] = [];

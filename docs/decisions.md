@@ -210,3 +210,9 @@ Changed:
 - **Button at the top of today's list:** tasks that are on the calendar are shown, greyed out, or hidden (`onCalendar` in settings, kept between starts). While greyed out or hidden, the count says how many still need a time. Only there when a calendar is connected.
 - **Today's list follows the calendar:** tasks in work blocks stand in the order of their blocks (`calendarOrder`), because something planned later can't be done first. Sorted when a task is put in a block, when a block that holds tasks moves (also while Intendwtr was closed), and when dragging in triage would break the order (a notice says so). Tasks without a block keep their place. "Do now" and Skip in the strip still win until the next change.
 - "On the calendar" means in a block that isn't over. A task left in a past block counts as unscheduled again, as in the strip.
+
+## D31. Flatpak (asked for by the Linux tester, 2026-12-23)
+- A third Linux package next to the AppImage and .deb (D28), also started in CI on X11 and in a Wayland session. Not on Flathub: it is a file to download, like the others.
+- **What the sandbox lets it do:** read Mindwtr's config and data (also those of Mindwtr's own Flatpak and snap), reach the network (Mindwtr's local connection, calendars), show notifications and a tray icon, use the keyring, and write to the autostart folder for "Start when you log in". Nothing else in the home folder. This limits accidents more than attacks: whatever can write to the autostart folder can start anything at the next login. The alternative is the desktop's Background portal, which Flathub would probably ask for.
+- **X11 only**, through XWayland on Wayland, for the reason in D28. The sandbox gives no Wayland access and `--ozone-platform=x11` is passed, so the app doesn't restart itself there.
+- Its folders are the sandbox's; Mindwtr's and the desktop's are found through `electron/flatpak.ts`.
