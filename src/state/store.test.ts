@@ -531,6 +531,42 @@ describe('store: work blocks', () => {
     expect(pickOf(store)).toEqual(['t1', 't3', 't2']);
   });
 
+  it('undo restores the order when a task with a block is added again', async () => {
+    const { store, s, undoLast } = await planned();
+    s.assignBlock('t1', 'one');
+    s.assignBlock('t2', 'two');
+    s.togglePick('t1');
+    expect(pickOf(store)).toEqual(['t2', 't3']);
+    s.togglePick('t1');
+    expect(pickOf(store)).toEqual(['t1', 't3', 't2']);
+    await undoLast();
+    expect(pickOf(store)).toEqual(['t2', 't3']);
+    s.togglePick('t1', ['t2', 't1', 't3']);
+    expect(pickOf(store)).toEqual(['t1', 't2', 't3']);
+    await undoLast();
+    expect(pickOf(store)).toEqual(['t2', 't3']);
+  });
+
+  it('undo of a block change never sorts, and still works when a task joined since', async () => {
+    const { store, s, undoLast } = await planned();
+    s.assignBlock('t1', 'one');
+    s.assignBlock('t2', 'two');
+    await s.reorder(['t2', 't1', 't3']); // "Do now"
+    s.assignBlock('t2', null);
+    await undoLast();
+    expect(pickOf(store)).toEqual(['t2', 't1', 't3']);
+    expect(store.getState().day.blocks).toEqual({ t1: 'one', t2: 'two' });
+
+    s.setPick(['t2', 't1']);
+    s.assignBlock('t1', null);
+    s.assignBlock('t1', 'one');
+    expect(pickOf(store)).toEqual(['t1', 't2']);
+    const { withoutRecording } = await import('./undo');
+    withoutRecording(() => s.togglePick('t3')); // as from the other window
+    await undoLast();
+    expect(pickOf(store)).toEqual(['t2', 't1', 't3']);
+  });
+
   it('follows a block that moved, also while closed, but not other events', async () => {
     const { store, s, followCalendar } = await planned();
     s.assignBlock('t1', 'one');

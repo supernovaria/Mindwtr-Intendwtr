@@ -24,7 +24,9 @@ function known(): Starts {
 export function followCalendar(events: CalEvent[]): void {
   if (!events.length) return; // not loaded yet, or signed out: keep what we know
   const before = known();
-  localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(events.map((e) => [e.id, e.start.getTime()]))));
+  // Kept for a day even if missing now: one of several calendars may have failed to load.
+  const recent = Object.entries(before).filter(([, start]) => start > Date.now() - 24 * 3600_000);
+  localStorage.setItem(KEY, JSON.stringify(Object.fromEntries([...recent, ...events.map((e) => [e.id, e.start.getTime()])])));
   const { day, reorder } = useStore.getState();
   const used = new Set(Object.values(day.blocks ?? {}));
   if (!events.some((e) => used.has(e.id) && before[e.id] !== undefined && before[e.id] !== e.start.getTime())) return;

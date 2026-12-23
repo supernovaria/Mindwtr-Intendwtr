@@ -94,8 +94,7 @@ export function TriageView() {
       const at = rest.indexOf(overId);
       if (at < 0) return;
       if (!s.day.pick.includes(candidate)) {
-        s.togglePick(candidate);
-        void withoutRecording(() => reorderPick(inCalendarOrder([...rest.slice(0, at), candidate, ...rest.slice(at)], candidate)));
+        s.togglePick(candidate, inCalendarOrder([...rest.slice(0, at), candidate, ...rest.slice(at)], candidate));
       } else {
         const allowed = inCalendarOrder([...rest.slice(0, at), candidate, ...rest.slice(at)], candidate);
         if (allowed.join() !== s.day.pick.join()) void reorderPick(allowed);
