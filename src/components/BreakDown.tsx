@@ -123,11 +123,11 @@ export function DialogHead({ title, task, onClose, closeHint = 'Close (Esc)' }: 
 }
 
 /** A dialog over the page. Whoever shows it makes the page behind inert. */
-export function Dialog({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
+export function Dialog({ label, wide, onClose, children }: { label: string; wide?: boolean; onClose: () => void; children: React.ReactNode }) {
   return (
     <div className="dialog-back" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div
-        className="dialog"
+        className={`dialog${wide ? ' wide' : ''}`}
         role="dialog"
         aria-modal="true"
         tabIndex={-1}

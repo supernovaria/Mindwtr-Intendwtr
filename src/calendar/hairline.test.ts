@@ -3,7 +3,7 @@ import { hairlineBands, hairlineTooltip } from './hairline';
 import type { CalEvent } from './events';
 
 const at = (h: number, m = 0) => new Date(2026, 11, 20, h, m);
-const ev = (id: string, start: Date, end: Date, allDay = false): CalEvent => ({ id, calendarId: 'c', title: id, start, end, allDay, editable: true });
+const ev = (id: string, start: Date, end: Date, allDay = false): CalEvent => ({ id, calendarId: 'c', title: id, start, end, allDay, editable: true, takesTasks: true });
 const now = at(13, 5);
 const fmt = (d: Date) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 

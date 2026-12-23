@@ -6,7 +6,7 @@ import type { CalEvent } from './events';
 /** Work blocks that can still take tasks, in time order. Block n is index n-1. */
 export function numberedBlocks(events: CalEvent[], now = new Date()): CalEvent[] {
   return events
-    .filter((e) => e.editable && !e.allDay && e.end > now)
+    .filter((e) => e.takesTasks && !e.allDay && e.end > now)
     .sort((a, b) => a.start.getTime() - b.start.getTime());
 }
 

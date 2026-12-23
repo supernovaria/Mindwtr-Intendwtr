@@ -10,6 +10,7 @@ import { IckView } from './views/IckView';
 import { WayPrompt } from './components/WayPrompt';
 import { FloodHost } from './components/ick/Goop';
 import { CheerHost } from './components/ick/Cheer';
+import { ConnectCalendar } from './components/ConnectCalendar';
 import { useOverlay } from './state/overlay';
 import { PlacePickerHost } from './components/PlacePicker';
 import { TaskMenuHost } from './components/TaskMenu';
@@ -32,6 +33,7 @@ function TriageWindow() {
       {!overlay && asked && <WayPrompt key={asked.id} task={asked} />}
       {overlay?.kind === 'review' && <ReviewView key="review" date={overlay.date} />}
       {overlay?.kind === 'ick' && <IckView key={overlay.taskId} taskId={overlay.taskId} />}
+      {overlay?.kind === 'calendar' && <ConnectCalendar />}
       <PlacePickerHost />
       <FloodHost />
       <CheerHost />

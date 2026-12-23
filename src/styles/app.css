@@ -247,8 +247,7 @@ html.layout-strip:not(.web) .strip { height: auto; max-height: 100vh; border: 0;
 /* Google Calendar setup in Settings */
 .gcal-setup { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; }
 .gcal-setup p { margin: 0; }
-.gcal-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; color: var(--muted-foreground); }
-.gcal-steps a { color: var(--primary); }
+.linked-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .settings-panel .small { font-size: 12px; line-height: 17px; }
 
 /* Strip: the window grows with the task's notes; past the screen height the body scrolls. */
@@ -436,3 +435,4 @@ html.web.layout-strip #root:has(.taskbar-mode) { margin: 0; }
 .titlebar { gap: 4px; }
 .titlebar-title { white-space: nowrap; }
 .titlebar .header-divider { margin: 0 4px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

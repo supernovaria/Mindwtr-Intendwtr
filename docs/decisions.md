@@ -197,3 +197,10 @@ Changed:
 - **Start at login** is off until switched on, on both: an AppImage or an app opened from the disk image may still move. Linux uses `~/.config/autostart/intendwtr.desktop`, rewritten at each start so it follows a new AppImage. macOS offers it only from the Applications folder.
 - **Google sign-in on Linux** needs a keyring. Without one Electron would "encrypt" with a fixed password, so Intendwtr refuses.
 - Shortcut hints show ⌘ on a Mac (`shortcut` in `src/backend/platform.ts`).
+
+## D29. Two ways to connect a calendar (Emily, 2026-12-23)
+- **Why:** the full Google connection needs a Google Cloud project per person, because a shared one would show its owner's email address to everyone. Most people won't set that up, so a private `.ics` link is the easy way.
+- **Connect calendar…** in Settings opens a dialog with both ways side by side: what each can and can't do, how long it takes, and the steps folded away (`ConnectCalendar`). From the strip it opens in the triage window, which has room for it.
+- **Private link:** read only, one link per calendar (`electron/calendarLinks.ts`). Tasks can still be planned into your own blocks, because that is stored in Intendwtr: `takesTasks` on an event is separate from `editable`. The link counts as a secret: encrypted on disk, never sent back to the page, never in an error message.
+- **Reading the feed** (`electron/calendarFeed.ts`) only works out events that can fall in the days asked for. Repeat rules come from ical.js; Mindwtr's own `.ics` parser was tried first, but gets repeating events from other time zones, Outlook's zone names and some rules wrong. An event's id is its uid plus the day, so a block that moves within its day keeps its tasks.
+- **One kind at a time:** signing in to Google removes the links, or events would show twice.

@@ -70,9 +70,19 @@ Every pull request also builds the installers on Windows, Linux and macOS and st
 - The task list is polled every 4 s with `If-None-Match` (cheap 304 when nothing changed).
 - Never writes `data.json`, the SQLite store or Dropbox. The focus limit and the read-only fallback (Mindwtr closed) come from the `data.json` mirror, read only.
 
-## Google Calendar
+## Calendar
 
-Open ⚙ Settings → Google Calendar, choose the downloaded OAuth client file (a "Desktop app" client; steps in `emily-tasks.md`), and click **Connect Google Calendar**. Then choose which calendars to show. The calendar is hidden until it is connected. The file is kept as `credentials.json` in `%APPDATA%\intendwtr\` (macOS: `~/Library/Application Support/Intendwtr/`, Linux: `~/.config/Intendwtr/`). The sign-in itself is stored encrypted; on Linux that needs a keyring (GNOME Keyring or KWallet), and without one Intendwtr won't connect to Google.
+Open ⚙ Settings → Calendar → **Connect calendar…**. There are two ways, and the dialog has all the steps for each. The calendar is hidden until one is connected.
+
+| | Private link | Full Google connection |
+|---|---|---|
+| Setup | about 2 minutes per calendar: paste its "Secret address in iCal format" | about 15 minutes, once: needs a Google Cloud project of your own |
+| See your day, plan tasks into work blocks | yes | yes |
+| Move, rename and split work blocks | no | yes |
+| Write a block's tasks into its event | no | yes |
+| Calendars outside Google | those with an `.ics` link | no |
+
+Both are kept on your computer, in `%APPDATA%\intendwtr\` (macOS: `~/Library/Application Support/Intendwtr/`, Linux: `~/.config/Intendwtr/`). Links (`calendar-links.bin`) and the Google sign-in (`google-token.bin`) are encrypted; the Google client file is `credentials.json`. On Linux this needs a keyring (GNOME Keyring or KWallet); without one, Intendwtr won't connect a calendar.
 
 ## Everyday use: run from source
 
@@ -87,4 +97,4 @@ Rebuild after pulling changes. "Start with Windows" in ⚙ Settings works with `
 
 ## License
 
-AGPL-3.0-only, because it includes code from Mindwtr (`vendor/mindwtr-core`) and Mindwtr QuickAdd.
+AGPL-3.0-only, because it includes code from Mindwtr (`vendor/mindwtr-core`) and Mindwtr QuickAdd. Repeating calendar events are worked out by [ical.js](https://github.com/kewisch/ical.js) (MPL-2.0).
