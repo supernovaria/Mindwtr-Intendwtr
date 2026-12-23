@@ -3,8 +3,9 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, posix } from 'node:path';
+import { hostEnv } from './flatpak';
 
-export function autostartPath(env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string {
+export function autostartPath(env: NodeJS.ProcessEnv = hostEnv(), home: string = homedir()): string {
   const config = env.XDG_CONFIG_HOME && posix.isAbsolute(env.XDG_CONFIG_HOME) ? env.XDG_CONFIG_HOME : posix.join(home, '.config');
   return posix.join(config, 'autostart', 'intendwtr.desktop');
 }

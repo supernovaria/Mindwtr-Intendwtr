@@ -10,7 +10,7 @@
 // finding port, token and data.json there is tested too. Needs Node 22+.
 import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -65,9 +65,12 @@ const tryRun = (cmd, args) => {
 };
 
 // ---- A home of its own, with Mindwtr's files where this system keeps them ----
-const temp = mkdtempSync(join(tmpdir(), 'intendwtr-smoke-'));
+// (A Flatpak has a /tmp of its own, and keeps its profile in the home folder.)
+const isFlatpak = program === 'flatpak';
+const temp = mkdtempSync(join(isFlatpak ? homedir() : tmpdir(), 'intendwtr-smoke-'));
 const env = { ...process.env, INTENDWTR_USER_DATA: join(temp, 'profile') };
 mkdirSync(env.INTENDWTR_USER_DATA, { recursive: true });
+if (isFlatpak) delete env.INTENDWTR_USER_DATA;
 if (isMac || isLinux) {
   env.HOME = temp;
   delete env.XDG_CONFIG_HOME;
@@ -236,5 +239,5 @@ try {
   if (isMac || isLinux) tryRun('pkill', ['-f', `remote-debugging-port=${DEBUG_PORT}`]);
   else tryRun('taskkill', ['/pid', String(app.pid), '/t', '/f']);
 }
-log(failed ? `${failed} failed` : `all good: ${program}`);
+log(failed ? `${failed} failed` : `all good: ${[program, ...programArgs].join(' ')}`);
 process.exit(failed ? 1 : 0);
