@@ -29,6 +29,7 @@ export function TaskMeta({ task, projects, areas, today }: { task: Task; project
   }
   if (task.status === 'inbox') bits.push(<span key="s" className="meta-status">inbox</span>);
   if (task.status === 'waiting') bits.push(<span key="s" className="meta-status">waiting</span>);
+  if (task.status === 'someday') bits.push(<span key="s" className="meta-status">someday</span>);
   for (const c of task.contexts ?? []) bits.push(<span key={`c${c}`} className="meta-context">{c}</span>);
   if (!bits.length) return null;
   return <span className="task-meta">{bits}</span>;

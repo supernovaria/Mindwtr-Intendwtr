@@ -32,8 +32,10 @@ export interface Settings {
   goop: 'drips' | 'wipe';
   /** Review, what's left: one task at a time, or all of them in a list. */
   reviewLeft: 'one' | 'all';
-  /** Triage: which of Mindwtr's sections start open. */
-  triageOpen: Record<'today' | 'reviewDue' | 'next' | 'upcoming', boolean>;
+  /** Triage, today's list: tasks that are on the calendar are shown, greyed out or hidden. */
+  onCalendar: 'show' | 'dim' | 'hide';
+  /** Triage: which sections start open. */
+  triageOpen: Record<'overdue' | 'today' | 'reviewDue' | 'next' | 'upcoming', boolean>;
 }
 
 const KEY = 'intendwtr.settings';
@@ -49,7 +51,8 @@ export const DEFAULT_SETTINGS: Settings = {
   reviewTime: '18:00',
   goop: 'wipe',
   reviewLeft: 'one',
-  triageOpen: { today: true, reviewDue: false, next: false, upcoming: false },
+  onCalendar: 'show',
+  triageOpen: { overdue: true, today: true, reviewDue: false, next: false, upcoming: false },
   weatherPlace: { name: 'Berlin', label: 'Berlin, Germany', latitude: 52.52437, longitude: 13.41053, timezone: 'Europe/Berlin' },
 };
 

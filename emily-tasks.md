@@ -20,6 +20,8 @@ Desktop doesn't need this, because it reads the file from your local Dropbox fol
 ## Try by hand
 New since the last version. Restart Intendwtr first.
 
+- [ ] **Overdue:** triage starts with an Overdue list, oldest first. Check that it has the Inbox, Waiting and Someday ones you expect.
+- [ ] **What still needs a time:** click the calendar icon at the top of the Today column. First click greys out tasks that are in a calendar block, the second hides them, the third shows them again.
 - [ ] **Private calendar link:** your own Google connection stays as it is. To see the new dialog, disconnect Google Calendar in ⚙ Settings and click Connect calendar…. Try the private link (steps are in the dialog), then connect Google again the same way; your file is still there, so it is one click plus the sign-in.
 - [ ] **Project or area:** in triage, click the project name under a task, or the folder that shows when you hover a task without one. Type a few letters and press Enter. Also try P on a selected task, right-click → Project or area…, and a new project name. Ctrl+Z takes it back. Check one of them in Mindwtr.
 - [ ] **Assign while typing:** double-click a task's title and type + (project), ! (area), @ (context) or # (tag): a list opens, Space or Enter picks. Enter saves. The same works when you add a task.
@@ -67,4 +69,4 @@ New since the last version. Restart Intendwtr first.
 - [ ] **Time blocks** (needs Google Calendar connected): drag a task from the Today column onto one of your work blocks in the calendar column. The block should list the task, and during that block the strip should show only its tasks.
 - [ ] **Strip height:** open the strip on a task with no notes: it should be just tall enough for it. Tick through to a task with a checklist or notes, or click Switch: it should grow, then shrink back.
 - [ ] **Right-click menu:** right-click a task in triage, today's pick, the strip or the taskbar bar. Try Show in Mindwtr: Mindwtr should open on that task. Also try Mark done, Do now and Rename from the menu.
-- [ ] **Mindwtr's sections:** triage should list Today, Review Due, Next Actions and Upcoming with the same tasks and counts as Mindwtr's Focus view. Only Today starts open; change that in ⚙ Settings → Open when triage starts.
+- [ ] **Mindwtr's sections:** triage should list Review Due, Next Actions and Upcoming as in Mindwtr's Focus view, without the overdue ones (they have their own list). Only Overdue and Today start open; change that in ⚙ Settings → Open when triage starts.

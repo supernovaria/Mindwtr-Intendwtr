@@ -1,5 +1,5 @@
 // Thin line icons (24 grid), the same weight as the view icons.
-export type IconName = 'diary' | 'close' | 'back' | 'forward' | 'check' | 'gift' | 'minus' | 'plus' | 'waiting' | 'arrow' | 'sun' | 'step' | 'caret' | 'pen' | 'list' | 'one' | 'archive' | 'folder';
+export type IconName = 'diary' | 'close' | 'back' | 'forward' | 'check' | 'gift' | 'minus' | 'plus' | 'waiting' | 'arrow' | 'sun' | 'step' | 'caret' | 'pen' | 'list' | 'one' | 'archive' | 'folder' | 'onCalendar' | 'offCalendar';
 
 const PATHS: Record<IconName, React.ReactNode> = {
   diary: (
@@ -43,6 +43,18 @@ const PATHS: Record<IconName, React.ReactNode> = {
     </>
   ),
   folder: <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.900 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z" />,
+  onCalendar: (
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M3 10h18M8 3v4M16 3v4m-7 8.500 2.200 2.200 4.300-4.300" />
+    </>
+  ),
+  offCalendar: (
+    <>
+      <path d="M8 3v4M16 3v4M3 10h7M14.500 10H21M8.500 5H19a2 2 0 0 1 2 2v10.500M18.500 21H5a2 2 0 0 1-2-2V7a2 2 0 0 1 1-1.700" />
+      <path d="m3 3 18 18" />
+    </>
+  ),
   step: <path d="m7 4 13 8-13 8z" />,
 };
 

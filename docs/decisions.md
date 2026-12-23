@@ -128,7 +128,7 @@ Changed:
   - Show in Mindwtr opens `mindwtr://open?task=<id>`, Mindwtr's own task link (the Store app registers it).
   - On the desktop it is a native menu, so the small strip and the taskbar bar don't cut it off; the strip stays open while it shows. The browser preview draws its own.
   - Mark done in the strip offers Undo, like the Done button.
-- **Triage lists follow Mindwtr's Focus view** (changed the same day, replacing Due today / Due this week and a first try at Started / To review): Today, Review Due, Next Actions, Upcoming, under Starred in Mindwtr.
+- **Triage lists follow Mindwtr's Focus view**, plus Overdue since D30 (changed the same day, replacing Due today / Due this week and a first try at Started / To review): Today, Review Due, Next Actions, Upcoming, under Starred in Mindwtr.
   - Computed by Mindwtr's own code (`focus-sections.ts` in the vendored core), so membership, order and counts match the app. Today = next actions due today or earlier, or starting today; Review Due = review date reached, or waiting and due; Next Actions = the other available next actions; Upcoming = starting in the next 7 days.
   - Differences: project sections (only used for sequential projects) aren't loaded, and Mindwtr's area filter and saved Focus filters don't apply.
   - Which sections start open is a setting (⚙ → Open when triage starts); by default only Today. Folding one by hand lasts until the next restart.
@@ -204,3 +204,8 @@ Changed:
 - **Private link:** read only, one link per calendar (`electron/calendarLinks.ts`). Tasks can still be planned into your own blocks, because that is stored in Intendwtr: `takesTasks` on an event is separate from `editable`. The link counts as a secret: encrypted on disk, never sent back to the page, never in an error message.
 - **Reading the feed** (`electron/calendarFeed.ts`) only works out events that can fall in the days asked for. Repeat rules come from ical.js; Mindwtr's own `.ics` parser was tried first, but gets repeating events from other time zones, Outlook's zone names and some rules wrong. An event's id is its uid plus the day, so a block that moves within its day keeps its tasks.
 - **One kind at a time:** signing in to Google removes the links, or events would show twice.
+
+## D30. Overdue section, and what's not on the calendar yet (Emily, 2026-12-23)
+- **Overdue** is the first section in triage: every open task with a past due day, oldest first, including inbox, waiting, someday, starred, not-yet-started and later steps of a sequential project. Mindwtr's Focus view shows only some of these. They are left out of the four sections below, so Today's count is lower than Mindwtr's. Not shown when nothing is overdue.
+- **Button at the top of today's list:** tasks that are on the calendar are shown, greyed out, or hidden (`onCalendar` in settings, kept between starts). While greyed out or hidden, the count says how many still need a time. Only there when a calendar is connected.
+- "On the calendar" means in a block that isn't over. A task left in a past block counts as unscheduled again, as in the strip.

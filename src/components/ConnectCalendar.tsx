@@ -88,11 +88,11 @@ function LinkWay({ more, onDone }: { more: boolean; onDone: () => void }) {
   return (
     <section className="connect-way" aria-labelledby="connect-link">
       <h2 id="connect-link">Private link <span className="connect-tag">Easiest</span></h2>
-      <p className="connect-time">About 2 minutes per calendar</p>
+      <p className="connect-time">About 2 minutes for one calendar</p>
       <p>Paste a secret link from your calendar’s settings. Intendwtr can read that calendar, but not change it.</p>
       <Can
         yes={['See your day in every view', 'Plan tasks into your own work blocks (saved in Intendwtr only)', 'Works with Google, and other calendars that give you an .ics link']}
-        no={['Move, rename or split work blocks', 'Write a block’s tasks into the calendar event']}
+        no={['Move, rename or split work blocks', 'Write a block’s tasks into the calendar event', 'Add a whole account at once: each calendar in it needs its own link']}
       />
       <Steps>
         <ol>
@@ -146,7 +146,7 @@ function GoogleWay({ ready, replaces, onDone }: { ready: boolean; replaces: bool
       <p className="connect-time">About 15 minutes, once</p>
       <p>Connect through a free Google project of your own. Setting that up means clicking through Google’s developer pages.</p>
       <Can
-        yes={['Everything the private link does', 'Move, rename and split work blocks', 'Write a block’s tasks into the calendar event', 'Pick from all your calendars in one go']}
+        yes={['Everything the private link does', 'Move, rename and split work blocks', 'Write a block’s tasks into the calendar event', 'Pick from all calendars in your account at once']}
         no={['Calendars outside Google']}
       />
       <Steps>
