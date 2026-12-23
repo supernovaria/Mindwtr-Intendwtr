@@ -483,22 +483,64 @@ describe('closing the day', () => {
 });
 
 describe('store: work blocks', () => {
-  it('sorts the list by the calendar, and undo puts it back', async () => {
+  const hour = 3600_000;
+  const event = (id: string, inHours: number) => ({ id, calendarId: 'c', title: id, start: new Date(Date.now() + inHours * hour), end: new Date(Date.now() + (inHours + 1) * hour), allDay: false, takesTasks: true, editable: true });
+  /** Three tasks in today, two blocks: 'one', then 'two'. */
+  async function planned() {
     const store = await openWindow();
     const { useCalendar } = await import('../calendar/events');
     const { undoLast } = await import('./undo');
-    const hour = 3600_000;
-    const event = (id: string, inHours: number) => ({ id, calendarId: 'c', title: id, start: new Date(Date.now() + inHours * hour), end: new Date(Date.now() + (inHours + 1) * hour), allDay: false, takesTasks: true, editable: true });
+    const { followCalendar } = await import('../calendar/order');
     useCalendar.setState({ events: [event('one', 1), event('two', 3)] });
     await store.getState().refresh(true);
     store.getState().setPick(['t1', 't2', 't3']);
-    store.getState().assignBlock('t1', 'one');
-    store.getState().assignBlock('t3', 'one');
+    return { store, s: store.getState(), undoLast, followCalendar, useCalendar };
+  }
+
+  it('sorts the list by the calendar, and undo puts it back', async () => {
+    const { store, s, undoLast } = await planned();
+    s.assignBlock('t1', 'one');
+    s.assignBlock('t3', 'one');
     expect(pickOf(store)).toEqual(['t1', 't2', 't3']);
-    store.getState().assignBlock('t2', 'two');
+    s.assignBlock('t2', 'two');
     expect(pickOf(store)).toEqual(['t1', 't3', 't2']);
     await undoLast();
     expect(pickOf(store)).toEqual(['t1', 't2', 't3']);
     expect(store.getState().day.blocks).toEqual({ t1: 'one', t3: 'one' });
+  });
+
+  it('undo of planning a task leaves later changes of the order alone', async () => {
+    const { store, s, undoLast } = await planned();
+    s.assignBlock('t3', 'one');
+    const { withoutRecording } = await import('./undo');
+    await withoutRecording(() => s.reorder(['t2', 't1', 't3'])); // as from the other window
+    await undoLast();
+    expect(pickOf(store)).toEqual(['t2', 't1', 't3']);
+    expect(store.getState().day.blocks).toEqual({});
+  });
+
+  it('puts a task that is taken out and added again back in its place', async () => {
+    const { store, s } = await planned();
+    s.assignBlock('t1', 'one');
+    s.assignBlock('t2', 'two');
+    s.togglePick('t1');
+    s.togglePick('t1');
+    expect(pickOf(store)).toEqual(['t1', 't3', 't2']);
+    await s.reorder(['t2', 't3', 't1']); // "Do now"
+    s.planInBlock('t2', 'two'); // the same block again
+    expect(pickOf(store)).toEqual(['t1', 't3', 't2']);
+  });
+
+  it('follows a block that moved, also while closed, but not other events', async () => {
+    const { store, s, followCalendar } = await planned();
+    s.assignBlock('t1', 'one');
+    s.assignBlock('t2', 'two');
+    followCalendar([event('one', 1), event('two', 3), event('lunch', 2)]);
+    await s.reorder(['t2', 't1', 't3']); // "Do now"
+    followCalendar([event('one', 1), event('two', 3), event('lunch', 4)].map((e) => (e.id === 'lunch' ? e : { ...e, start: new Date(JSON.parse(storage.get('intendwtr.blockStarts')!)[e.id]) })));
+    expect(pickOf(store)).toEqual(['t2', 't1', 't3']);
+    followCalendar([]);
+    followCalendar([event('one', 5), event('two', 6)]);
+    expect(pickOf(store)).toEqual(['t1', 't2', 't3']);
   });
 });

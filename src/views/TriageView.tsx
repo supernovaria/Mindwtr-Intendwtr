@@ -11,7 +11,7 @@ import { SECTION_TITLES, triageSections, type SectionKey } from '../state/sectio
 import { useSettings, type Settings } from '../state/settings';
 import type { Area, Project, Task } from '../types';
 import { QuickAddBox } from '../components/QuickAddBox';
-import { CalendarPanel, useCalendarShown, useCalendarSync } from '../components/CalendarPanel';
+import { CalendarPanel, useCalendarShown, useCalendarSync, useTick } from '../components/CalendarPanel';
 import { ConnectionBanner } from '../components/ConnectionBanner';
 import { isPlaceKey, openPlaces } from '../components/PlacePicker';
 import { PlaceButton, TaskMeta } from '../components/TaskMeta';
@@ -55,6 +55,18 @@ const collision: CollisionDetection = (args) => {
   return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((c) => c.id !== PICK_END) });
 };
 
+/** The order wanted by dragging `moved`, kept to the calendar's: nothing goes before what is planned earlier. Says so when that held `moved` back. */
+function inCalendarOrder(wanted: string[], moved: string): string[] {
+  const { day, tasks } = useStore.getState();
+  const { events } = useCalendar.getState();
+  const allowed = calendarOrder(wanted, day.done, day.blocks ?? {}, events, new Date());
+  const block = events.find((e) => e.id === day.blocks?.[moved]);
+  if (block && allowed.indexOf(moved) !== wanted.indexOf(moved)) {
+    say(`Kept in calendar order: “${tasks.find((t) => t.id === moved)?.title ?? 'This task'}” is planned for ${formatTime(block.start)}`);
+  }
+  return allowed;
+}
+
 export function TriageView() {
   useBlockTaskListWriter();
   useCalendarOrder();
@@ -83,9 +95,10 @@ export function TriageView() {
       if (at < 0) return;
       if (!s.day.pick.includes(candidate)) {
         s.togglePick(candidate);
-        void withoutRecording(() => reorderPick([...rest.slice(0, at), candidate, ...rest.slice(at)]));
+        void withoutRecording(() => reorderPick(inCalendarOrder([...rest.slice(0, at), candidate, ...rest.slice(at)], candidate)));
       } else {
-        void reorderPick([...rest.slice(0, at), candidate, ...rest.slice(at)]);
+        const allowed = inCalendarOrder([...rest.slice(0, at), candidate, ...rest.slice(at)], candidate);
+        if (allowed.join() !== s.day.pick.join()) void reorderPick(allowed);
       }
       return;
     }
@@ -98,15 +111,7 @@ export function TriageView() {
     const from = pick.indexOf(activeId);
     const to = pick.indexOf(overId);
     if (from < 0 || to < 0) return;
-    // Not before something that is planned earlier.
-    const { day: d, tasks: all } = useStore.getState();
-    const { events } = useCalendar.getState();
-    const wanted = arrayMove(pick, from, to);
-    const allowed = calendarOrder(wanted, d.done, d.blocks ?? {}, events, new Date());
-    if (allowed.join() !== wanted.join()) {
-      const block = events.find((e) => e.id === d.blocks?.[activeId]);
-      say(`Kept in calendar order: “${all.find((t) => t.id === activeId)?.title ?? 'This task'}” is planned for ${block ? formatTime(block.start) : 'another time'}`);
-    }
+    const allowed = inCalendarOrder(arrayMove(pick, from, to), activeId);
     if (allowed.join() !== pick.join()) void reorderPick(allowed);
   };
   useCalendarSync();
@@ -382,6 +387,7 @@ function PickColumn() {
   const busy = useStore((s) => s.busy);
   const online = useStore((s) => s.connection === 'online');
   const events = useCalendar((s) => s.events);
+  useTick(60_000); // blocks end
   const today = isoDate(new Date());
   const icks = useIcks((s) => s.icks);
   const line = useReviews((s) => handedOver(s.reviews, s.days, day.date)?.line);

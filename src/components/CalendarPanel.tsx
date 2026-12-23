@@ -16,7 +16,7 @@ function fromTimeInput(base: Date, value: string): Date {
   return d;
 }
 
-function useTick(ms: number) {
+export function useTick(ms: number) {
   const [, setN] = useState(0);
   useEffect(() => {
     const id = setInterval(() => setN((n) => n + 1), ms);

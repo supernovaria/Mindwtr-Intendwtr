@@ -254,6 +254,14 @@ export const useStore = create<Store>((set, get) => {
     saveDay({ ...day, pick: restoreOrder(day.pick, before), ...(skipped ? { skipped } : {}) });
     if (day.started) await syncToMindwtr(false);
   };
+  /** Today's list in the calendar's order: what is planned later can't be done first. */
+  const byCalendar = (pick: string[], blocks: Record<string, string>) => calendarOrder(pick, get().day.done, blocks, useCalendar.getState().events, new Date());
+  /** Undo helper for planning a task: `restore` puts the block back, and the order too, unless it was changed again since. */
+  const unplan = async (before: string[], after: string[], restore: () => void) => {
+    const untouched = get().day.pick.join() === after.join();
+    restore();
+    if (untouched && before.join() !== after.join()) await reorderBack(before);
+  };
   /** Takes a task off today and changes it in Mindwtr (someday, waiting, another day). True when it went through. */
   const shelve = async (id: string, where: string, change: (task: Task) => Record<string, unknown>): Promise<boolean> => {
     const record = undoRecorder();
@@ -524,7 +532,9 @@ export const useStore = create<Store>((set, get) => {
       const { day } = get();
       const removing = day.pick.includes(id);
       recordUndo(`${removing ? 'Took out of' : 'Picked for'} today: “${titleOf(id)}”`, () => (removing ? repick(id, day.pick) : unpick(id)));
-      saveDay({ ...day, pick: removing ? day.pick.filter((x) => x !== id) : [...day.pick, id] });
+      // Added again while its block is still planned: straight to its place in the calendar's order.
+      const added = day.blocks?.[id] ? byCalendar([...day.pick, id], day.blocks) : [...day.pick, id];
+      saveDay({ ...day, pick: removing ? day.pick.filter((x) => x !== id) : added });
       // On today a few times without getting done: ask what's in the way. It is already
       // added, so ignoring the question costs nothing.
       if (!removing && (get().skips[id] ?? 0) >= SKIP_PROMPT_THRESHOLD && ownsPick()) set({ asking: id });
@@ -778,15 +788,11 @@ export const useStore = create<Store>((set, get) => {
     assignBlock(taskId, eventId) {
       const { day } = get();
       const before = day.blocks?.[taskId] ?? null;
-      if (before === eventId) return;
-      recordUndo(eventId ? `Planned “${titleOf(taskId)}” in a block` : `Took “${titleOf(taskId)}” out of its block`, async () => {
-        get().assignBlock(taskId, before);
-        await reorderBack(day.pick);
-      });
       const { [taskId]: _old, ...rest } = day.blocks ?? {};
       const blocks = eventId ? { ...rest, [taskId]: eventId } : rest;
-      // What is planned later can't be done first: today's list follows the calendar.
-      const pick = eventId ? calendarOrder(day.pick, day.done, blocks, useCalendar.getState().events, new Date()) : day.pick;
+      const pick = eventId ? byCalendar(day.pick, blocks) : day.pick;
+      if (before === eventId && pick.join() === day.pick.join()) return;
+      recordUndo(eventId ? `Planned “${titleOf(taskId)}” in a block` : `Took “${titleOf(taskId)}” out of its block`, () => unplan(day.pick, pick, () => get().assignBlock(taskId, before)));
       saveDay({ ...day, blocks, pick });
       if (day.started && pick.join() !== day.pick.join()) void syncToMindwtr(false);
     },
@@ -795,14 +801,16 @@ export const useStore = create<Store>((set, get) => {
       const { day } = get();
       const blockBefore = day.blocks?.[taskId] ?? null;
       const picked = !day.pick.includes(taskId);
-      recordUndo(`Planned “${titleOf(taskId)}” in a block`, async () => {
-        get().assignBlock(taskId, blockBefore);
-        await reorderBack(day.pick);
-        if (picked) await unpick(taskId);
-      });
+      const record = undoRecorder();
       withoutRecording(() => {
         if (picked) get().togglePick(taskId);
         get().assignBlock(taskId, eventId);
+      });
+      const after = get().day.pick;
+      if (!picked && blockBefore === eventId && after.join() === day.pick.join()) return;
+      record(`Planned “${titleOf(taskId)}” in a block`, async () => {
+        await unplan(day.pick, after, () => get().assignBlock(taskId, blockBefore));
+        if (picked) await unpick(taskId);
       });
     },
 
