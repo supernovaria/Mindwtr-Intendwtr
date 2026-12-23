@@ -258,6 +258,21 @@ export function mergeSubset(list: string[], subset: string[]): string[] {
   return list.map((id) => (members.has(id) ? subset[i++] : id));
 }
 
+/**
+ * Today's list in an order the calendar allows: tasks in work blocks go in the
+ * order of their blocks, among themselves. The rest stay where they are, and so
+ * do tasks in the same block, finished ones and ones whose block is over.
+ */
+export function calendarOrder(pick: string[], done: string[], assigned: Record<string, string>, blocks: WorkBlock[], now: Date): string[] {
+  const byId = new Map(blocks.map((b) => [b.id, b]));
+  const startOf = (id: string) => {
+    const b = done.includes(id) ? undefined : byId.get(assigned[id]);
+    return b && b.end > now ? b.start.getTime() : null;
+  };
+  const planned = pick.filter((id) => startOf(id) !== null);
+  return mergeSubset(pick, planned.sort((a, b) => startOf(a)! - startOf(b)!));
+}
+
 /** Undo helper: `list` with the ids it shares with `before` back in `before`'s order; other ids stay where they are. */
 export function restoreOrder(list: string[], before: string[]): string[] {
   const present = new Set(list);

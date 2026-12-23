@@ -1,7 +1,8 @@
 // Ctrl+Z anywhere outside a text field takes back the last change made in this
 // window, and a short notice says what was undone. In a text field Ctrl+Z
-// stays the field's own undo.
+// stays the field's own undo. Other short notices (`say`) show in the same place.
 import { useEffect, useState } from 'react';
+import { onNotice } from '../state/notice';
 import { onUndo, undoLast } from '../state/undo';
 import { useStore } from '../state/store';
 
@@ -15,6 +16,7 @@ export function UndoKeys() {
       timer = setTimeout(() => setNotice(null), 2500);
     };
     const off = onUndo((label) => show(`Undone: ${label}`));
+    const offNotice = onNotice(show);
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z' || e.defaultPrevented) return;
       const t = e.target as HTMLElement | null;
@@ -30,6 +32,7 @@ export function UndoKeys() {
     window.addEventListener('keydown', onKey);
     return () => {
       off();
+      offNotice();
       clearTimeout(timer);
       window.removeEventListener('keydown', onKey);
     };

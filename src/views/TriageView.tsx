@@ -1,17 +1,17 @@
-// Morning triage, full screen: candidates on the left (due today, due this
-// week, then everything by area and project), today's ordered pick in the
+// Morning triage, full screen: candidates on the left (overdue, today and the
+// other sections, then everything by area and project), today's ordered pick in the
 // middle, today's calendar on the right.
 import React, { useEffect, useMemo, useState } from 'react';
 import { DndContext, DragOverlay, PointerSensor, KeyboardSensor, closestCenter, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useStore } from '../state/store';
-import { isAvailable, isoDate, planningDay } from '../state/logic';
+import { calendarOrder, isAvailable, isoDate, planningDay } from '../state/logic';
 import { SECTION_TITLES, triageSections, type SectionKey } from '../state/sections';
-import { useSettings } from '../state/settings';
+import { useSettings, type Settings } from '../state/settings';
 import type { Area, Project, Task } from '../types';
 import { QuickAddBox } from '../components/QuickAddBox';
-import { CalendarPanel, useCalendarShown, useCalendarSync } from '../components/CalendarPanel';
+import { CalendarPanel, useCalendarShown, useCalendarSync, useTick } from '../components/CalendarPanel';
 import { ConnectionBanner } from '../components/ConnectionBanner';
 import { isPlaceKey, openPlaces } from '../components/PlacePicker';
 import { PlaceButton, TaskMeta } from '../components/TaskMeta';
@@ -21,6 +21,8 @@ import { taskMenuHandler } from '../components/TaskMenu';
 import { EditableTitle } from '../components/EditableTitle';
 import { formatTime, useCalendar } from '../calendar/events';
 import { moveFocus, numberKey, numberedBlocks } from '../calendar/blockKeys';
+import { useCalendarOrder } from '../calendar/order';
+import { say } from '../state/notice';
 import { useBlockTaskListWriter } from '../calendar/blockWriter';
 import { SettingsPanel } from '../components/SettingsPanel';
 import { ViewSwitch } from '../components/ViewSwitch';
@@ -39,7 +41,7 @@ import { openFirstStep } from './IckView';
 const PICK_END = 'pick-end';
 
 const BROWSE_STATUSES = new Set(['next', 'inbox', 'waiting']);
-const SECTION_ORDER: SectionKey[] = ['today', 'reviewDue', 'next', 'upcoming'];
+const SECTION_ORDER: SectionKey[] = ['overdue', 'today', 'reviewDue', 'next', 'upcoming'];
 
 // The pointer's target first (a work block, a task in Today), else the nearest
 // sortable item. The Today column's free space only counts for tasks dragged in
@@ -53,8 +55,21 @@ const collision: CollisionDetection = (args) => {
   return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((c) => c.id !== PICK_END) });
 };
 
+/** The order wanted by dragging `moved`, kept to the calendar's: nothing goes before what is planned earlier. Says so when that held `moved` back. */
+function inCalendarOrder(wanted: string[], moved: string): string[] {
+  const { day, tasks } = useStore.getState();
+  const { events } = useCalendar.getState();
+  const allowed = calendarOrder(wanted, day.done, day.blocks ?? {}, events, new Date());
+  const block = events.find((e) => e.id === day.blocks?.[moved]);
+  if (block && allowed.indexOf(moved) !== wanted.indexOf(moved)) {
+    say(`Kept in calendar order: “${tasks.find((t) => t.id === moved)?.title ?? 'This task'}” is planned for ${formatTime(block.start)}`);
+  }
+  return allowed;
+}
+
 export function TriageView() {
   useBlockTaskListWriter();
+  useCalendarOrder();
   const assignBlock = useStore((s) => s.assignBlock);
   const reorderPick = useStore((s) => s.reorder);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -79,10 +94,10 @@ export function TriageView() {
       const at = rest.indexOf(overId);
       if (at < 0) return;
       if (!s.day.pick.includes(candidate)) {
-        s.togglePick(candidate);
-        void withoutRecording(() => reorderPick([...rest.slice(0, at), candidate, ...rest.slice(at)]));
+        s.togglePick(candidate, inCalendarOrder([...rest.slice(0, at), candidate, ...rest.slice(at)], candidate));
       } else {
-        void reorderPick([...rest.slice(0, at), candidate, ...rest.slice(at)]);
+        const allowed = inCalendarOrder([...rest.slice(0, at), candidate, ...rest.slice(at)], candidate);
+        if (allowed.join() !== s.day.pick.join()) void reorderPick(allowed);
       }
       return;
     }
@@ -94,7 +109,9 @@ export function TriageView() {
     const pick = useStore.getState().day.pick;
     const from = pick.indexOf(activeId);
     const to = pick.indexOf(overId);
-    if (from >= 0 && to >= 0) void reorderPick(arrayMove(pick, from, to));
+    if (from < 0 || to < 0) return;
+    const allowed = inCalendarOrder(arrayMove(pick, from, to), activeId);
+    if (allowed.join() !== pick.join()) void reorderPick(allowed);
   };
   useCalendarSync();
   const calendarShown = useCalendarShown();
@@ -140,7 +157,7 @@ export function TriageView() {
   const picked = useMemo(() => new Set(day.pick), [day.pick]);
   const visible = useMemo(() => tasks.filter((t) => t.status !== 'reference'), [tasks]);
 
-  // Mindwtr's Focus sections, by Mindwtr's own rules.
+  // Overdue, then Mindwtr's Focus sections.
   const sections = useMemo(() => triageSections(tasks, projects), [tasks, projects]);
   const starred = visible.filter((t) => t.isFocusedToday);
   starred.sort((a, b) => (a.focusOrder ?? 99) - (b.focusOrder ?? 99));
@@ -205,7 +222,7 @@ export function TriageView() {
               {starred.map(row)}
             </div>
           )}
-          {SECTION_ORDER.map((key) => (
+          {SECTION_ORDER.filter((key) => key !== 'overdue' || sections.overdue.length > 0).map((key) => (
             <div className="group" key={key}>
               <button className="group-toggle" aria-expanded={open[key]} onClick={() => setOpen((o) => ({ ...o, [key]: !o[key] }))}>
                 <span className="disclosure-caret">▶</span> {SECTION_TITLES[key]} {sections[key].length > 0 && <span className="count">{sections[key].length}</span>}
@@ -369,6 +386,7 @@ function PickColumn() {
   const busy = useStore((s) => s.busy);
   const online = useStore((s) => s.connection === 'online');
   const events = useCalendar((s) => s.events);
+  useTick(60_000); // blocks end
   const today = isoDate(new Date());
   const icks = useIcks((s) => s.icks);
   const line = useReviews((s) => handedOver(s.reviews, s.days, day.date)?.line);
@@ -377,11 +395,20 @@ function PickColumn() {
   const done = new Set(day.done);
   const active = day.pick.filter((id) => !done.has(id));
   const numbered = numberedBlocks(events);
+  const calendarShown = useCalendarShown();
+  const update = useSettings((s) => s.update);
+  const saved = useSettings((s) => s.onCalendar);
+  const onCalendar = calendarShown ? saved : 'show';
+  const blockOf = (id: string) => events.find((e) => e.id === day.blocks?.[id]);
+  // A block that is over frees its tasks (as in the strip): they need a new time.
+  const now = new Date();
+  const scheduled = new Set(active.filter((id) => (blockOf(id)?.end ?? now) > now));
+  const shown = onCalendar === 'hide' ? active.filter((id) => !scheduled.has(id)) : active;
   const blockLabel = (id: string) => {
-    const event = events.find((e) => e.id === day.blocks?.[id]);
+    const event = blockOf(id);
     if (!event) return null;
     const num = numbered.indexOf(event) + 1;
-    return `${num ? `${num} · ` : ''}${formatTime(event.start)} ${event.title}`;
+    return `${event.end <= now ? 'was ' : ''}${num ? `${num} · ` : ''}${formatTime(event.start)} ${event.title}`;
   };
 
   // Always go on to the strip: anything Mindwtr didn't take (a star past the
@@ -399,14 +426,17 @@ function PickColumn() {
           <button className="icon-button small" title="Put away" aria-label="Put away" onClick={() => useStore.getState().patchDay({ lineSeen: true })}><Icon name="close" size={13} /></button>
         </p>
       )}
-      <h2>Today <span className="count">{active.length}</span></h2>
+      <div className="pick-head">
+        <h2>Today <span className="count">{onCalendar === 'show' ? active.length : `${active.length - scheduled.size} to schedule`}</span></h2>
+        {calendarShown && <OnCalendarButton state={onCalendar} onChange={(next) => update({ onCalendar: next })} />}
+      </div>
       {day.pick.length === 0 && <p className="muted small empty">Click tasks on the left to pick them. Drag to put them in order.</p>}
-        <SortableContext items={active} strategy={verticalListSortingStrategy}>
+        <SortableContext items={shown} strategy={verticalListSortingStrategy}>
           <ol className="pick-list">
-            {active.map((id, i) => {
+            {shown.map((id) => {
               const task = byId.get(id);
               return (
-                <SortablePick key={id} id={id} index={i}>
+                <SortablePick key={id} id={id} index={active.indexOf(id)} dim={onCalendar === 'dim' && scheduled.has(id)}>
                   <span className="pick-body" onContextMenu={taskMenuHandler(id)}>
                     {task ? <TaskTitle task={task} /> : <span className="task-title">(not found in Mindwtr)</span>}
                     {task && <TaskMeta task={task} projects={projects} areas={areas} today={today} />}
@@ -421,6 +451,9 @@ function PickColumn() {
             })}
           </ol>
         </SortableContext>
+      {shown.length < active.length && (
+        <button className="quiet-line" onClick={() => update({ onCalendar: 'show' })}>{active.length - shown.length} on the calendar, hidden. Show</button>
+      )}
       {day.done.length > 0 && (
         <ul className="done-list">
           {day.done.map((id) => (
@@ -441,6 +474,22 @@ function PickColumn() {
         </button>
       </div>
     </section>
+  );
+}
+
+const ON_CALENDAR: Record<Settings['onCalendar'], { next: Settings['onCalendar']; icon: 'onCalendar' | 'offCalendar'; now: string; then: string }> = {
+  show: { next: 'dim', icon: 'onCalendar', now: 'Tasks on the calendar: shown', then: 'grey them out' },
+  dim: { next: 'hide', icon: 'onCalendar', now: 'Tasks on the calendar: greyed out', then: 'hide them' },
+  hide: { next: 'show', icon: 'offCalendar', now: 'Tasks on the calendar: hidden', then: 'show them' },
+};
+
+/** Goes through shown, greyed out and hidden, to see what still needs a time. */
+function OnCalendarButton({ state, onChange }: { state: Settings['onCalendar']; onChange: (next: Settings['onCalendar']) => void }) {
+  const { next, icon, now, then } = ON_CALENDAR[state];
+  return (
+    <button className={`icon-button on-calendar ${state}`} title={`${now}. Click to ${then}.`} aria-label={`${now}. Click to ${then}.`} onClick={() => onChange(next)}>
+      <Icon name={icon} size={16} />
+    </button>
   );
 }
 
@@ -518,7 +567,7 @@ function ScopePrompt({ task, dismissed }: { task: Task; dismissed: boolean }) {
   );
 }
 
-function SortablePick({ id, index, children }: { id: string; index: number; children: React.ReactNode }) {
+function SortablePick({ id, index, dim, children }: { id: string; index: number; dim: boolean; children: React.ReactNode }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   const assignBlock = useStore((s) => s.assignBlock);
   // Keyboard: ↑/↓ move between tasks, 1–9 put the task in that work block, 0 takes it out.
@@ -535,7 +584,11 @@ function SortablePick({ id, index, children }: { id: string; index: number; chil
         e.preventDefault();
         if (n === 0) return assignBlock(id, null);
         const block = numberedBlocks(useCalendar.getState().events)[n - 1];
-        if (block) assignBlock(id, block.id);
+        if (block) {
+          // Hidden once it's on the calendar: go on to the next task.
+          if (useSettings.getState().onCalendar === 'hide' && !moveFocus(e.currentTarget, '.pick-list > .pick-item', 1)) moveFocus(e.currentTarget, '.pick-list > .pick-item', -1);
+          assignBlock(id, block.id);
+        }
         return;
       }
       if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.altKey && !e.ctrlKey && !e.shiftKey) {
@@ -549,7 +602,7 @@ function SortablePick({ id, index, children }: { id: string; index: number; chil
   return (
     <li
       ref={setNodeRef}
-      className={`pick-item${index === 0 ? ' first' : ''}${isDragging ? ' dragging' : ''}`}
+      className={`pick-item${index === 0 ? ' first' : ''}${dim ? ' on-calendar' : ''}${isDragging ? ' dragging' : ''}`}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       {...attributes}
       {...listeners}

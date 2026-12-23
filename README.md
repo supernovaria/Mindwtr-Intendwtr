@@ -76,7 +76,7 @@ Open ⚙ Settings → Calendar → **Connect calendar…**. There are two ways, 
 
 | | Private link | Full Google connection |
 |---|---|---|
-| Setup | about 2 minutes per calendar: paste its "Secret address in iCal format" | about 15 minutes, once: needs a Google Cloud project of your own |
+| Setup | about 2 minutes for each calendar in an account: paste its "Secret address in iCal format" | about 15 minutes, once: needs a Google Cloud project of your own |
 | See your day, plan tasks into work blocks | yes | yes |
 | Move, rename and split work blocks | no | yes |
 | Write a block's tasks into its event | no | yes |
