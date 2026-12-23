@@ -139,7 +139,6 @@
         "--share=ipc",
         "--share=network",
         "--device=dri",
-        "--socket=pulseaudio",
         "--filesystem=xdg-config/mindwtr:ro",
         "--filesystem=xdg-data/mindwtr:ro",
         "--filesystem=~/.var/app/tech.dongdongbh.mindwtr:ro",
