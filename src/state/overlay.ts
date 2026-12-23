@@ -1,10 +1,10 @@
-// The full-window screens on top of triage: the review of the day, and the ick
-// view. What is open is kept in localStorage, so the strip can open one in the
+// The screens on top of triage: the review of the day, the ick view, and
+// connecting a calendar. What is open is kept in localStorage, so the strip can open one in the
 // triage window and it survives a restart halfway.
 import { create } from 'zustand';
 import { layoutNow, switchTo } from '../backend/windows';
 
-export type Overlay = { kind: 'review'; date: string } | { kind: 'ick'; taskId: string; over?: Overlay };
+export type Overlay = { kind: 'review'; date: string } | { kind: 'ick'; taskId: string; over?: Overlay } | { kind: 'calendar' };
 
 const KEY = 'intendwtr.overlay';
 function read(): Overlay | null {

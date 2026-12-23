@@ -1,9 +1,9 @@
-// Today's calendar events. Google Calendar comes later (needs credentials.json);
-// until then a stub provider serves a sample day so the layouts can be built
-// and judged with realistic content. The interface is what the Google provider
-// will implement: list today's events from the chosen calendars, and edit work
-// blocks (move, rename, split). Edits to a repeating event touch only that
-// occurrence: Google gives each occurrence its own id, which is what we edit.
+// Today's calendar events, from one of three providers:
+//   - Google Calendar, signed in: lists the chosen calendars and edits work
+//     blocks (move, rename, split). Edits to a repeating event touch only that
+//     occurrence: Google gives each its own id, which is what we edit.
+//   - private links: the same list, read only (electron/calendarLinks.ts).
+//   - a sample day, in the browser dev build.
 import { create } from 'zustand';
 import { undoRecorder } from '../state/undo';
 import { useSettings } from '../state/settings';
@@ -16,12 +16,18 @@ export interface CalEvent {
   end: Date;
   allDay: boolean;
   color?: string;
-  /** Only work blocks (your own timed events with no other guests, on a calendar you can write to) can be moved/renamed/split or hold tasks. */
+  /** A work block: your own timed event with no other guests. Which tasks it holds is kept in Intendwtr, so it needn't be editable. */
+  takesTasks: boolean;
+  /** A work block on a calendar Intendwtr can write to: it can be moved, renamed and split. */
   editable: boolean;
 }
 
 export interface CalendarProvider {
   readonly name: string;
+  /** Can change the calendar. If not, the edit functions throw. */
+  readonly writes: boolean;
+  /** Calendars the last listToday couldn't load, while others did. */
+  problem?: string | null;
   listToday(): Promise<CalEvent[]>;
   /** Another day's events (`YYYY-MM-DD`), for the review. */
   listDay(date: string): Promise<CalEvent[]>;
@@ -44,11 +50,11 @@ export function createStubProvider(): CalendarProvider {
   // Times relative to now, so there is always a past, a running and an upcoming work block to try things with.
   const h = new Date().getHours();
   let events: CalEvent[] = [
-    { id: 'e1', calendarId: 'work', title: 'Work block', start: at(h - 3), end: at(h - 1), allDay: false, color: '#2563eb', editable: true },
-    { id: 'e2', calendarId: 'meet', title: 'Team sync', start: at(h - 1), end: at(h - 1, 30), allDay: false, color: '#9333ea', editable: false },
-    { id: 'e3', calendarId: 'work', title: 'Work block', start: at(h), end: at(h + 2), allDay: false, color: '#2563eb', editable: true },
-    { id: 'e4', calendarId: 'meet', title: 'Call with venue', start: at(h + 2), end: at(h + 2, 30), allDay: false, color: '#9333ea', editable: false },
-    { id: 'e5', calendarId: 'work', title: 'Work block', start: at(h + 3), end: at(h + 5), allDay: false, color: '#2563eb', editable: true },
+    { id: 'e1', calendarId: 'work', title: 'Work block', start: at(h - 3), end: at(h - 1), allDay: false, color: '#2563eb', editable: true, takesTasks: true },
+    { id: 'e2', calendarId: 'meet', title: 'Team sync', start: at(h - 1), end: at(h - 1, 30), allDay: false, color: '#9333ea', editable: false, takesTasks: false },
+    { id: 'e3', calendarId: 'work', title: 'Work block', start: at(h), end: at(h + 2), allDay: false, color: '#2563eb', editable: true, takesTasks: true },
+    { id: 'e4', calendarId: 'meet', title: 'Call with venue', start: at(h + 2), end: at(h + 2, 30), allDay: false, color: '#9333ea', editable: false, takesTasks: false },
+    { id: 'e5', calendarId: 'work', title: 'Work block', start: at(h + 3), end: at(h + 5), allDay: false, color: '#2563eb', editable: true, takesTasks: true },
   ];
   const find = (id: string) => {
     const e = events.find((x) => x.id === id);
@@ -56,7 +62,8 @@ export function createStubProvider(): CalendarProvider {
     return e;
   };
   return {
-    name: 'Sample day (Google Calendar not connected)',
+    name: 'Sample day (no calendar connected)',
+    writes: true,
     async listDay() {
       return this.listToday();
     },
@@ -84,11 +91,11 @@ export function createStubProvider(): CalendarProvider {
   };
 }
 
-import type { GoogleCalendarInfo, GoogleEvent, GoogleStatus } from '../../electron/bridge';
+import type { GoogleCalendarInfo, GoogleEvent, GoogleStatus, LinkedCalendar } from '../../electron/bridge';
 import { bridge } from '../backend/transport';
 import { checkSplit, checkTimes } from '../shared/blockRules';
 
-export type { GoogleCalendarInfo, GoogleStatus };
+export type { GoogleCalendarInfo, GoogleStatus, LinkedCalendar };
 
 const CALENDARS_KEY = 'intendwtr.calendars';
 /** Bumped after any calendar change, so the other window reloads at once. */
@@ -111,6 +118,62 @@ function gcal() {
   return bridge.gcal;
 }
 
+const date = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T00:00:00`) : new Date(v));
+
+function toEvent(raw: GoogleEvent, calendar: { color?: string; writable: boolean } | undefined): CalEvent {
+  // Work blocks only: your own events, not meetings with others, even on a calendar you can write to.
+  const block = !raw.allDay && raw.ownBlock;
+  return {
+    id: `${raw.calendarId}|${raw.id}`,
+    calendarId: raw.calendarId,
+    title: raw.title,
+    start: date(raw.start),
+    end: date(raw.end),
+    allDay: raw.allDay,
+    color: calendar?.color,
+    takesTasks: block,
+    editable: block && Boolean(calendar?.writable),
+  };
+}
+
+const byStart = (a: CalEvent, b: CalEvent) => a.start.getTime() - b.start.getTime();
+
+/** Midnight to midnight, for the day `day` falls on. */
+function dayRange(day: Date): [string, string] {
+  const from = new Date(day);
+  from.setHours(0, 0, 0, 0);
+  const to = new Date(from);
+  to.setDate(to.getDate() + 1);
+  return [from.toISOString(), to.toISOString()];
+}
+
+/** Calendars connected by private link, through the main process. */
+export function createLinkProvider(linked: LinkedCalendar[]): CalendarProvider {
+  const byId = new Map(linked.map((c) => [c.id, { color: c.color, writable: false }]));
+  const list = async (day: Date) => {
+    const { events, failed } = await bridge!.calendarLinks.events(...dayRange(day));
+    return { events: events.map((e) => toEvent(e, byId.get(e.calendarId))).sort(byStart), failed };
+  };
+  const readOnly = async (): Promise<never> => {
+    throw new Error('A calendar connected by private link can only be read. Change the event in your calendar.');
+  };
+  return {
+    name: `Private link · ${linked.length} calendar${linked.length === 1 ? '' : 's'}`,
+    writes: false,
+    problem: null,
+    async listToday() {
+      const { events, failed } = await list(new Date());
+      if (failed.length && failed.length === linked.length) throw new Error(failed.join(' '));
+      this.problem = failed.length ? failed.join(' ') : null;
+      return events;
+    },
+    listDay: async (day) => (await list(new Date(`${day}T00:00:00`))).events,
+    update: readOnly,
+    split: readOnly,
+    setTaskList: readOnly,
+  };
+}
+
 /** Google Calendar through the main process. Ids are "calendarId|eventId". */
 export function createGoogleProvider(calendars: GoogleCalendarInfo[], chosen: string[]): CalendarProvider {
   const byId = new Map(calendars.map((c) => [c.id, c]));
@@ -118,31 +181,13 @@ export function createGoogleProvider(calendars: GoogleCalendarInfo[], chosen: st
     const i = id.indexOf('|');
     return { calendarId: id.slice(0, i), eventId: id.slice(i + 1) };
   };
-  const toEvent = (raw: GoogleEvent): CalEvent => {
-    const cal = byId.get(raw.calendarId);
-    const date = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T00:00:00`) : new Date(v));
-    return {
-      id: `${raw.calendarId}|${raw.id}`,
-      calendarId: raw.calendarId,
-      title: raw.title,
-      start: date(raw.start),
-      end: date(raw.end),
-      allDay: raw.allDay,
-      color: cal?.color,
-      // Work blocks only: your own events, not meetings with others, even on a calendar you can write to.
-      editable: Boolean(cal?.writable) && !raw.allDay && raw.ownBlock,
-    };
-  };
   const listFrom = async (day: Date): Promise<CalEvent[]> => {
-    const from = new Date(day);
-    from.setHours(0, 0, 0, 0);
-    const to = new Date(from);
-    to.setDate(to.getDate() + 1);
-    const raw = await gcal().events(chosen, from.toISOString(), to.toISOString());
-    return raw.map(toEvent).sort((a, b) => a.start.getTime() - b.start.getTime());
+    const raw = await gcal().events(chosen, ...dayRange(day));
+    return raw.map((e) => toEvent(e, byId.get(e.calendarId))).sort(byStart);
   };
   return {
     name: `Google Calendar · ${chosen.length} calendar${chosen.length === 1 ? '' : 's'}`,
+    writes: true,
     listToday: () => listFrom(new Date()),
     listDay: (date) => listFrom(new Date(`${date}T00:00:00`)),
     async update(id, change) {
@@ -163,13 +208,19 @@ export function createGoogleProvider(calendars: GoogleCalendarInfo[], chosen: st
 }
 
 interface CalendarState {
-  /** Null on desktop until Google Calendar is connected: the calendar is hidden then. The browser dev build uses a sample day. */
+  /** Null on desktop until a calendar is connected: the calendar is hidden then. The browser dev build uses a sample day. */
   provider: CalendarProvider | null;
   events: CalEvent[];
   error: string | null;
   google: GoogleStatus | null;
   calendars: GoogleCalendarInfo[];
   chosen: string[];
+  /** Calendars connected by private link. Not used while signed in to Google. */
+  linked: LinkedCalendar[];
+  /** Connects a calendar by its private link. Throws with a message for the person if that fails. */
+  addLink: (url: string) => Promise<LinkedCalendar>;
+  removeLink: (id: string) => Promise<void>;
+  clearLinks: () => Promise<void>;
   /** Looks for credentials/sign-in and picks the provider. */
   init: () => Promise<void>;
   signIn: () => Promise<void>;
@@ -203,6 +254,7 @@ export const useCalendar = create<CalendarState>((set, get) => ({
   syncing: false,
   calendars: [],
   chosen: readChosen() ?? [],
+  linked: [],
   async init() {
     if (!bridge) {
       await get().load(); // browser dev build: the sample day
@@ -212,16 +264,42 @@ export const useCalendar = create<CalendarState>((set, get) => ({
       const google = await gcal().status();
       set({ google });
       if (!google.signedIn) {
-        set({ provider: null, events: [], calendars: [] });
+        const linked = await bridge.calendarLinks.list();
+        set({ linked, calendars: [], provider: linked.length ? createLinkProvider(linked) : null, ...(linked.length ? {} : { events: [], error: null }) });
+        await get().load();
         return;
       }
       const calendars = await gcal().calendars();
       const chosen = (readChosen() ?? calendars.filter((c) => c.primary).map((c) => c.id)).filter((id) => calendars.some((c) => c.id === id));
-      set({ calendars, chosen, provider: createGoogleProvider(calendars, chosen) });
+      set({ calendars, chosen, linked: [], provider: createGoogleProvider(calendars, chosen) });
       await get().load();
     } catch (error) {
       set({ error: message(error) });
     }
+  },
+  async addLink(url) {
+    try {
+      const calendar = await bridge!.calendarLinks.add(url);
+      await get().init();
+      announce();
+      return calendar;
+    } catch (error) {
+      throw new Error(message(error));
+    }
+  },
+  async removeLink(id) {
+    try {
+      await bridge!.calendarLinks.remove(id);
+      await get().init();
+      announce();
+    } catch (error) {
+      set({ error: message(error) });
+    }
+  },
+  async clearLinks() {
+    await bridge!.calendarLinks.clear();
+    await get().init();
+    announce();
   },
   async signIn() {
     try {
@@ -238,7 +316,7 @@ export const useCalendar = create<CalendarState>((set, get) => ({
       set({ error: null });
       const google = await gcal().importCredentials();
       if (google) {
-        set({ google, provider: null, calendars: [], events: [] });
+        await get().init(); // signed out now, if it was signed in; links stay until the sign-in
         announce();
       }
     } catch (error) {
@@ -260,7 +338,9 @@ export const useCalendar = create<CalendarState>((set, get) => ({
     if (!provider) return;
     set({ syncing: true });
     try {
-      set({ events: await provider.listToday(), error: null, lastSynced: new Date() });
+      const events = await provider.listToday();
+      if (get().provider !== provider) return; // connected or disconnected meanwhile
+      set({ events, error: provider.problem ?? null, lastSynced: new Date() });
     } catch (error) {
       set({ error: message(error) });
     } finally {

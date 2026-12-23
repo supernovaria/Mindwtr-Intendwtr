@@ -50,7 +50,7 @@ export function useCalendarSync() {
   }, [load, init]);
 }
 
-/** True when there is a calendar to show (Google connected, or the browser dev sample). */
+/** True when there is a calendar to show (connected, or the browser dev sample). */
 export function useCalendarShown(): boolean {
   return useCalendar((s) => s.provider !== null);
 }
@@ -90,7 +90,7 @@ export function CalendarPanel({ editable, compact }: { editable?: boolean; compa
         <h2 className="cal-head-title" title={`${provider.name}${lastSynced ? ` · updated ${formatTime(lastSynced)}` : ''}`}>Calendar</h2>
         <button
           className="icon-button small cal-sync"
-          title="Sync now: fetch your calendars and today's events from Google"
+          title="Sync now: fetch today's events from your calendar"
           aria-label="Sync calendar now"
           disabled={syncing}
           onClick={() => void init()}
@@ -112,7 +112,7 @@ export function CalendarPanel({ editable, compact }: { editable?: boolean; compa
               num={num}
               editable={Boolean(editable && e.editable)}
               // Work blocks take tasks; once over, any event does, to log what you actually did then.
-              holds={Boolean(editable && (e.editable || e.end <= now))}
+              holds={Boolean(editable && (e.takesTasks || e.end <= now))}
               past={e.end <= now}
               now={e.start <= now && e.end > now}
             />

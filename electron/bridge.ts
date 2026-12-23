@@ -41,6 +41,13 @@ export interface GoogleCalendarInfo {
   writable: boolean;
 }
 
+/** A calendar connected by its private link. The link itself stays in the main process. */
+export interface LinkedCalendar {
+  id: string;
+  name: string;
+  color?: string;
+}
+
 export interface GoogleEvent {
   id: string;
   calendarId: string;
@@ -121,6 +128,16 @@ export interface IntendwtrBridge {
     split: (calendarId: string, eventId: string, at: string) => Promise<void>;
     setTaskList: (calendarId: string, eventId: string, lines: string[]) => Promise<void>;
   };
+  /** Calendars connected by private link: read only. */
+  calendarLinks: {
+    list: () => Promise<LinkedCalendar[]>;
+    /** Loads the link once to check it, then keeps it. */
+    add: (url: string) => Promise<LinkedCalendar>;
+    remove: (id: string) => Promise<void>;
+    clear: () => Promise<void>;
+    /** `failed`: a line for each calendar that couldn't be loaded. */
+    events: (from: string, to: string) => Promise<{ events: GoogleEvent[]; failed: string[] }>;
+  };
 }
 
 export const IPC = {
@@ -149,4 +166,9 @@ export const IPC = {
   gcalUpdate: 'gcal:update',
   gcalSplit: 'gcal:split',
   gcalSetTaskList: 'gcal:set-task-list',
+  linksList: 'calendar-links:list',
+  linksAdd: 'calendar-links:add',
+  linksRemove: 'calendar-links:remove',
+  linksClear: 'calendar-links:clear',
+  linksEvents: 'calendar-links:events',
 } as const;

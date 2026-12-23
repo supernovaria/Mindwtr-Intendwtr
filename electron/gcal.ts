@@ -42,6 +42,18 @@ const b64url = (buf: Buffer) => buf.toString('base64').replace(/\+/g, '-').repla
 /** Without a keyring, Linux "encrypts" with a fixed password; that doesn't count. */
 const canEncrypt = () => safeStorage.isEncryptionAvailable() && (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text');
 
+/** Encrypts for this user account, or says why it can't. `what` is e.g. "the Google sign-in". */
+export function sealText(text: string, what: string): Buffer {
+  if (!canEncrypt()) {
+    throw new Error(
+      process.platform === 'linux'
+        ? `Can't store ${what} securely: no keyring found. Install GNOME Keyring or KWallet, log in again, then retry.`
+        : `Can't store ${what} securely on this computer`,
+    );
+  }
+  return safeStorage.encryptString(text);
+}
+
 export class GoogleCalendar {
   constructor(
     private readonly dir: string,
@@ -167,15 +179,9 @@ export class GoogleCalendar {
   }
 
   private saveToken(token: Token) {
-    if (!canEncrypt()) {
-      throw new Error(
-        process.platform === 'linux'
-          ? "Can't store the Google sign-in securely: no keyring found. Install GNOME Keyring or KWallet, log in again, then retry."
-          : "Can't store the Google sign-in securely on this computer",
-      );
-    }
+    const sealed = sealText(JSON.stringify(token), 'the Google sign-in');
     mkdirSync(this.dir, { recursive: true });
-    writeFileSync(this.tokenPath, safeStorage.encryptString(JSON.stringify(token)));
+    writeFileSync(this.tokenPath, sealed);
     rmSync(this.legacyTokenPath, { force: true });
   }
 

@@ -131,7 +131,7 @@ export function StripView() {
   useFitWindowHeight(stripRef, bodyRef, contentRef, `${stripMode}-${expanded}`);
 
   const active = activePick(day.pick, day.done);
-  const workBlocks = events.filter((e) => e.editable && !e.allDay).map((e) => ({ id: e.id, start: e.start, end: e.end }));
+  const workBlocks = events.filter((e) => e.takesTasks && !e.allDay).map((e) => ({ id: e.id, start: e.start, end: e.end }));
   const focus = blockQueue(active, day.blocks ?? {}, workBlocks, new Date());
   const due = useReviewDue();
   const icks = useIcks((s) => s.icks);

@@ -1,14 +1,15 @@
 // Electron main process: the triage window, the always-on-top focus strip, and
 // the IPC surface behind `window.intendwtr` (bridge.ts). The Mindwtr token
 // stays here; the page only sees API responses.
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, Notification, screen, shell, Tray } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, Notification, safeStorage, screen, shell, Tray } from 'electron';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { autostartOn, refreshAutostart, setAutostart } from './autostart';
 import { IPC, type AppSettings, type RawRequest, type StripMode, type StripPlacement, type WindowName } from './bridge';
-import { GoogleCalendar } from './gcal';
+import { CalendarLinks } from './calendarLinks';
+import { GoogleCalendar, sealText } from './gcal';
 import * as mindwtr from './mindwtr';
 
 const devUrl = process.env.VITE_DEV_SERVER_URL;
@@ -478,7 +479,7 @@ function showMenu(win: BrowserWindow | null, entries: unknown): Promise<string |
   });
 }
 
-function registerIpc(gcal: GoogleCalendar) {
+function registerIpc(gcal: GoogleCalendar, links: CalendarLinks) {
   ipcMain.handle(IPC.request, (_e, req: RawRequest) => mindwtr.request(req));
   ipcMain.handle(IPC.connection, () => mindwtr.connectionInfo());
   ipcMain.handle(IPC.focusLimit, () => mindwtr.focusLimit());
@@ -564,7 +565,15 @@ function registerIpc(gcal: GoogleCalendar) {
     }
   });
   ipcMain.handle(IPC.gcalStatus, () => gcal.status());
-  ipcMain.handle(IPC.gcalSignIn, () => gcal.signIn());
+  ipcMain.handle(IPC.gcalSignIn, async () => {
+    await gcal.signIn();
+    links.clear(); // the full connection takes their place
+  });
+  ipcMain.handle(IPC.linksList, () => links.list());
+  ipcMain.handle(IPC.linksAdd, (_e, url: unknown) => links.add(typeof url === 'string' ? url.slice(0, 4000) : ''));
+  ipcMain.handle(IPC.linksRemove, (_e, id: unknown) => links.remove(String(id)));
+  ipcMain.handle(IPC.linksClear, () => links.clear());
+  ipcMain.handle(IPC.linksEvents, (_e, from: unknown, to: unknown) => links.events(String(from), String(to)));
   ipcMain.handle(IPC.gcalSignOut, () => gcal.signOut());
   ipcMain.handle(IPC.gcalImportCredentials, async (event) => {
     const parent = BrowserWindow.fromWebContents(event.sender);
@@ -620,7 +629,13 @@ if (restartOnXwayland()) {
     app.setAppUserModelId(APP_ID);
     setUpLoginItem();
     writeStartMenuShortcut();
-    registerIpc(new GoogleCalendar(app.getPath('userData'), (url) => shell.openExternal(url)));
+    registerIpc(
+      new GoogleCalendar(app.getPath('userData'), (url) => shell.openExternal(url)),
+      new CalendarLinks(join(app.getPath('userData'), 'calendar-links.bin'), {
+        seal: (text) => sealText(text, 'the calendar link'),
+        open: (data) => safeStorage.decryptString(data),
+      }),
+    );
     if (isMac) createMacMenu();
     createWindows();
     createTray();

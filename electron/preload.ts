@@ -36,6 +36,13 @@ const bridge: IntendwtrBridge = {
     split: (calendarId, eventId, at) => ipcRenderer.invoke(IPC.gcalSplit, calendarId, eventId, at),
     setTaskList: (calendarId, eventId, lines) => ipcRenderer.invoke(IPC.gcalSetTaskList, calendarId, eventId, lines),
   },
+  calendarLinks: {
+    list: () => ipcRenderer.invoke(IPC.linksList),
+    add: (url) => ipcRenderer.invoke(IPC.linksAdd, url),
+    remove: (id) => ipcRenderer.invoke(IPC.linksRemove, id),
+    clear: () => ipcRenderer.invoke(IPC.linksClear),
+    events: (from, to) => ipcRenderer.invoke(IPC.linksEvents, from, to),
+  },
 };
 
 contextBridge.exposeInMainWorld('intendwtr', bridge);

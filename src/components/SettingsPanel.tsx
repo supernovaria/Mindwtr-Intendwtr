@@ -15,7 +15,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   const clock = useSettings((s) => s.clock);
   const triageOpen = useSettings((s) => s.triageOpen);
   const writeBlockTasks = useSettings((s) => s.writeBlockTasks);
-  const calendarConnected = useCalendar((s) => s.provider !== null);
+  const calendarWrites = useCalendar((s) => s.provider?.writes === true);
   const review = useSettings((s) => s.review);
   const reviewTime = useSettings((s) => s.reviewTime);
   const goop = useSettings((s) => s.goop);
@@ -122,9 +122,9 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
       </div>
       {bridge && <DesktopSettings />}
       <div className="settings-row stacked">
-        <span>Google Calendar</span>
-        <CalendarSettings />
-        {calendarConnected && (
+        <span>Calendar</span>
+        <CalendarSettings onLeave={onClose} />
+        {calendarWrites && (
           <label className="settings-row small">
             <input type="checkbox" checked={writeBlockTasks} onChange={(e) => update({ writeBlockTasks: e.target.checked })} />
             <span>Write each work block's tasks into its event description</span>

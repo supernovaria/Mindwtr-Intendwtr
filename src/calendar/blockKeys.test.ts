@@ -3,7 +3,7 @@ import { findBlockToken, numberedBlocks } from './blockKeys';
 import type { CalEvent } from './events';
 
 const at = (h: number) => new Date(2026, 11, 20, h);
-const ev = (id: string, h: number, editable = true, allDay = false): CalEvent => ({ id, calendarId: 'c', title: id, start: at(h), end: at(h + 1), allDay, editable });
+const ev = (id: string, h: number, takesTasks = true, allDay = false): CalEvent => ({ id, calendarId: 'c', title: id, start: at(h), end: at(h + 1), allDay, takesTasks, editable: false });
 
 describe('numberedBlocks', () => {
   it('numbers work blocks still to come, in time order', () => {
