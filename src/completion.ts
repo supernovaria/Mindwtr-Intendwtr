@@ -1,4 +1,4 @@
-// Inline autocomplete for marker tokens (`!Area`, `+Project`, `@context`, `#tag`):
+// Inline autocomplete for marker tokens (`!!Area`, `!Project`, `@context`, `#tag`):
 // finds the token being typed at the caret, ranks matching names, and builds the
 // completed text.
 // Also finds an empty date command (`due:`, `/start:`, ...) at the caret, where

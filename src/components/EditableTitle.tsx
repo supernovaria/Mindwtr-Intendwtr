@@ -14,7 +14,7 @@ export function EditableTitle({
   as: Tag = 'span',
 }: {
   value: string;
-  /** A task's title: the field also takes +Project, !Area, @context and #tag, and saves by itself. */
+  /** A task's title: the field also takes !Project, !!Area, @context and #tag, and saves by itself. */
   task?: Task;
   onSave?: (next: string) => void;
   className?: string;

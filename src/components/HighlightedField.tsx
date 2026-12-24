@@ -11,7 +11,7 @@ import { typedDateCommand, type TypedDateCommand } from '../date-value';
 import { DatePicker } from './DatePicker';
 import type { CalendarPanelSettings } from '../types';
 
-/** Names offered while typing `<marker><name>`, e.g. areas after `!`. */
+/** Names offered while typing `<marker><name>`, e.g. projects after `!`. */
 export interface CompletionSource {
   marker: string;
   names: string[];

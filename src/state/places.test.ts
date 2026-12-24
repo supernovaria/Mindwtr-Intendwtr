@@ -28,8 +28,8 @@ describe('places for a task', () => {
     expect(keys({}, 'co')).toEqual(['p:conf', 'p:cafe', 'new']);
     expect(placeOptions(task({ projectId: 'cafe' }), projects, areas, 'Balcony', [])[0].place).toEqual({ newProject: 'Balcony', areaId: 'h' });
     expect(keys({}, 'conference')).toEqual(['p:conf']); // already there: no second one
-    expect(keys({}, '+')).toEqual(['p:cafe', 'p:conf', 'p:loose']);
-    expect(keys({}, '!ho')).toEqual(['a:h']);
+    expect(keys({}, '!')).toEqual(['p:cafe', 'p:conf', 'p:loose']);
+    expect(keys({}, '!!ho')).toEqual(['a:h']);
     expect(keys({}, 'work')).toEqual(['a:w', 'new']);
   });
 });

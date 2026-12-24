@@ -3,29 +3,20 @@ Daily focus layer for Mindwtr
 
 ## Try by hand
 
-### Restart Intendwtr first
-Quit it from the tray icon and start it again: these came after the version you have running.
+### Newest
+Restart Intendwtr and Mindwtr QuickAdd first (right-click the tray icon → Quit, then open it again).
 
-- [ ] **Overdue:** triage starts with an Overdue list, oldest first. Check that it has the Inbox, Waiting and Someday ones you expect.
+- [ ] **! and !!:** in either app, type ! for a list of projects and !! for areas. `!"New project"`, in quotes, makes a new one.
 - [ ] **What still needs a time:** click the calendar icon at the top of the Today column. First click greys out tasks that are in a calendar block, the second hides them, the third shows them again.
 - [ ] **List follows the calendar:** with tasks a, b, c, put a and c in one block and b in a later one. The list should turn into a, c, b. Ctrl+Z takes it back.
-- [ ] **Private calendar link:** your own Google connection stays as it is. To see the new dialog, disconnect Google Calendar in ⚙ Settings and click Connect calendar…. Try the private link (steps are in the dialog), then connect Google again the same way; your file is still there, so it is one click plus the sign-in.
-- [ ] **Project or area:** in triage, click the project name under a task, or the folder that shows when you hover a task without one. Type a few letters and press Enter. Also try P on a selected task, right-click → Project or area…, and a new project name. Ctrl+Z takes it back. Check one of them in Mindwtr.
-- [ ] **Assign while typing:** double-click a task's title and type + (project), ! (area), @ (context) or # (tag): a list opens, Space or Enter picks. Enter saves. The same works when you add a task.
-- [ ] **What helps as a step:** in an ick task, pick a few things that would help. On the first-step screen, tap one: it becomes step 1. Tap it again to take it out.
 
 ### Any time
 
 - [ ] **Yesterday's review:** skip it one evening. The next morning the button offers yesterday. Check that yesterday's calendar shows on the left.
 - [ ] **What's in the way?:** right-click a task in triage → What's in the way? (it comes by itself after three days on the list). Try "It's too big" and "It's an ick task".
-- [ ] **Ick task, wiped or dripping:** go through one, then change the look in ⚙ → Ick tasks and open another.
-- [ ] **Several steps:** write two or three steps, do the first, click Did it, then Keep going. Finish with Whole task done and look at that task in the review.
-- [ ] **Look back:** open the diary icon and turn back with ‹ or the left arrow key. Past days open as a diary; days you never reviewed have "Review this day".
-- [ ] **Leave halfway** with Esc and open it again: you should be back at the same question.
 - [ ] **Tick off in the calendar:** each task in a block has a small box. Click it: done (it asks first if steps are open). Click again: open again.
 - [ ] **Ctrl+Z:** pick a task, tick one off, move one into a block, then press Ctrl+Z (not in a text field) a few times: each change comes back, newest first, with a short "Undone: …" note at the bottom. Undoing an added task deletes it in Mindwtr (it's in Mindwtr's trash). Splitting a block can't be undone yet.
 - [ ] **Log the past:** hover an event that's over (a meeting too) and click +: pick what you did then, done tasks included. Or drag a task from a block onto it.
-- [ ] **AM/PM:** ⚙ → Times → AM/PM: every time in the app switches.
 - [ ] **Drag from the left column:** drag a task from the left column onto a work block: it's picked for today and planned in that block. Drag one onto a task in the Today column: it lands there. A plain click still picks it.
 - [ ] **Now between events:** when no event is running, a thin blue line with a dot sits above the next event in the calendar. Hover it: how long until it starts.
 - [ ] **No star notices:** ticking tasks off with Mindwtr's focus limit full shows no "couldn't be starred" notes any more.
@@ -43,7 +34,6 @@ Quit it from the tray icon and start it again: these came after the version you 
 - [ ] **Uncheck:** click Done in the strip (floating or bar). The next task should show at once, with an amber Undo where Done was. Keep the mouse there and click Undo: the task should be back and open in Mindwtr. Click Done again and move the mouse away: Undo should turn back into Done. In triage, click a struck-through task under today's pick: same.
 - [ ] **Start with Windows:** quit Intendwtr, run `npm run build`, then `npm start` from the repo folder. In ⚙ Settings, tick "Start with Windows" (it's greyed out under `npm run dev`). After the next sign-in to Windows, Intendwtr should start by itself.
 - [ ] **Rename:** double-click a task title (triage list, today's pick or the strip) and type a new name, then press Enter. The new name should show in Mindwtr within a few seconds; Esc cancels instead.
-- [ ] **Scoping check:** pick a task without subtasks in triage and click "First step?" under it in the Today column. Type a step and press Enter: it should appear as a checklist item on that task in Mindwtr.
 - [ ] **Strip height:** open the strip on a task with no notes: it should be just tall enough for it. Tick through to a task with a checklist or notes, or click Switch: it should grow, then shrink back.
 - [ ] **Right-click menu:** right-click a task in triage, today's pick, the strip or the taskbar bar. Try Show in Mindwtr: Mindwtr should open on that task. Also try Mark done, Do now and Rename from the menu.
 - [ ] **Mindwtr's sections:** triage should list Review Due, Next Actions and Upcoming as in Mindwtr's Focus view, without the overdue ones (they have their own list). Only Overdue and Today start open; change that in ⚙ Settings → Open when triage starts.
@@ -67,3 +57,8 @@ Desktop doesn't need this, because it reads the file from your local Dropbox fol
 - [x] (2026-12-24) **Calendar sync:** add an event in Google Calendar, then click ↻ next to "Calendar" in triage: it should show up, and the line under the heading should say "updated" with the time. _(You said it works.)_
 - [x] (2026-12-24) **Taskbar bar:** click ▁ in the strip's title bar (or ⚙ Settings → Focus strip → Bar on the taskbar). The strip should become one row on the taskbar, about 900 px from the left, with the task name, Done, Skip and ^. Hover it: it opens upward with the details. Move away: it closes. Click ^: it stays open. Drag the ⋮⋮ grip to move it along the taskbar. Click ❐ (title bar, when open) to float it again. _(You have used it, moved it and floated it again.)_
 - [x] (2026-12-24) **Time blocks** (needs Google Calendar connected): drag a task from the Today column onto one of your work blocks in the calendar column. The block should list the task, and during that block the strip should show only its tasks. _(You planned 17 tasks into blocks on 23 December.)_
+- [x] (2026-12-24) **Overdue:** triage starts with an Overdue list, oldest first. Check that it has the Inbox, Waiting and Someday ones you expect.
+- [x] (2026-12-24) **Private calendar link:** your own Google connection stays as it is. To see the new dialog, disconnect Google Calendar in ⚙ Settings and click Connect calendar…. Try the private link (steps are in the dialog), then connect Google again the same way; your file is still there, so it is one click plus the sign-in.
+- [x] (2026-12-24) **Project or area:** in triage, click the project name under a task, or the folder that shows when you hover a task without one. Type a few letters and press Enter. Also try P on a selected task, right-click → Project or area…, and a new project name. Ctrl+Z takes it back. Check one of them in Mindwtr.
+- [x] (2026-12-24) **Assign while typing:** double-click a task's title and type ! (project), !! (area), @ (context) or # (tag): a list opens, Space or Enter picks. Enter saves. The same works when you add a task.
+- [x] (2026-12-24) **What helps as a step:** in an ick task, pick a few things that would help. On the first-step screen, tap one: it becomes step 1. Tap it again to take it out.

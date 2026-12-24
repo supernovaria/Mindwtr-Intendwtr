@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { AREA_MARKER, PROJECT_MARKER } from '../parser/text';
 import { useStore } from '../state/store';
 import type { CompletionSource } from './HighlightedField';
 
@@ -12,8 +13,8 @@ export function useKnown() {
     const tags = [...new Set(tasks.flatMap((t) => t.tags ?? []))];
     const bare = (list: string[], marker: string) => [...new Set(list.map((t) => (t.startsWith(marker) ? t.slice(1) : t)).filter(Boolean))];
     const completions: CompletionSource[] = [
-      { marker: '+', names: projects.filter((p) => p.status !== 'archived').map((p) => p.title), minChars: 0, maxItems: 8 },
-      { marker: '!', names: areas.map((a) => a.name), minChars: 0, maxItems: 8 },
+      { marker: PROJECT_MARKER, names: projects.filter((p) => p.status !== 'archived').map((p) => p.title), minChars: 0, maxItems: 8 },
+      { marker: AREA_MARKER, names: areas.map((a) => a.name), minChars: 0, maxItems: 8 },
       { marker: '@', names: bare(contexts, '@'), minChars: 0, maxItems: 8 },
       { marker: '#', names: bare(tags, '#'), minChars: 0, maxItems: 8 },
     ];
