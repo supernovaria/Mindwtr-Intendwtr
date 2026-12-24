@@ -1,4 +1,4 @@
-// Renaming a task: the title as a text field that also takes +Project, !Area,
+// Renaming a task: the title as a text field that also takes !Project, !!Area,
 // @context and #tag, with the same suggestions as quick add.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { create } from 'zustand';

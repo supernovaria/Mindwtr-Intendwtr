@@ -181,9 +181,9 @@ Changed:
 - The last three places used come first, so P then Enter repeats the last one. A name that doesn't exist offers a new project, in the area the task is in now.
 - Mindwtr allows a project or an area, not both, and drops the section when the project changes. All three fields are always sent, so undo can restore them.
 
-## D27. +project !area @context #tag while renaming (Emily, 2026-12-22)
+## D27. !project !!area @context #tag while renaming (Emily, 2026-12-22; markers changed in D32)
 - Double-clicking a task's title opens a field with quick add's suggestions for these four (`TitleField`, `state/assign.ts`). They leave the title and are added to the task; contexts and tags are only ever added, never removed. Typing just an assignment keeps the title.
-- Only newly typed ones count: words that were in the title before stay, and so do numbers (`#3`, `+49`) and unknown areas. Dates and quick add's other commands aren't read here.
+- Only newly typed ones count: words that were in the title before stay, and so do numbers (`#3`, `+49`), unknown `!names` and unknown areas. Dates and quick add's other commands aren't read here.
 - Names that don't exist yet are made only on Enter. Leaving the field, or renaming in the taskbar bar (no room for suggestions), only uses existing ones.
 - One write and one undo for the whole change (`editTask`).
 
@@ -216,3 +216,8 @@ Changed:
 - **What the sandbox lets it do:** read Mindwtr's config and data (also those of Mindwtr's own Flatpak and snap), reach the network (Mindwtr's local connection, calendars), show notifications and a tray icon, use the keyring, and write to the autostart folder for "Start when you log in". Nothing else in the home folder. This limits accidents more than attacks: whatever can write to the autostart folder can start anything at the next login. The alternative is the desktop's Background portal, which Flathub would probably ask for.
 - **X11 only**, through XWayland on Wayland, for the reason in D28. The sandbox gives no Wayland access and `--ozone-platform=x11` is passed, so the app doesn't restart itself there.
 - Its folders are the sandbox's; Mindwtr's and the desktop's are found through `electron/flatpak.ts`.
+
+## D32. ! is a project, !! an area (Emily, 2026-12-24)
+- Same as in Mindwtr QuickAdd, which changed on 2026-12-23: `!Project` and `!!Area` instead of Mindwtr's own `+Project` and `!Area`. A typed `+` is plain text. Holds for adding, renaming and the search in the project picker.
+- A bare `!name` only finds existing projects, so "this is !important" stays as typed. `!"New project"`, in quotes, makes one.
+- `src/parser/` is QuickAdd's, which translates the markers for Mindwtr's parser. Keep the two the same.

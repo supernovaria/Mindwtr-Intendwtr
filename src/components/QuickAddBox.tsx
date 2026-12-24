@@ -1,4 +1,4 @@
-// Quick add, in both layouts. Mindwtr's own quick-add syntax (+Project, !Area,
+// Quick add, in both layouts. Mindwtr's own quick-add syntax (!Project, !!Area,
 // @context, #tag, due:…), parsed by QuickAdd's parser. Each task goes to
 // Mindwtr right away with today as start date and the `today` tag, and joins
 // today's pick.

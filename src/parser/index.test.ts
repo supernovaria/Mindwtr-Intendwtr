@@ -32,11 +32,11 @@ function expectWellFormed(spans: HighlightSpan[], length: number) {
 
 describe('core syntax regressions', () => {
     it('parses @context #tag +Project /due:', () => {
-        const input = 'Call mom @phone #family +Proj /due:tomorrow';
+        const input = 'Call mom @phone #family !Proj /due:tomorrow';
         const r = parseCapture(input, ctx);
         expect(r.title).toBe('Call mom');
         expect(r.props).toEqual({ contexts: ['@phone'], tags: ['#family'], projectId: 'p1', dueDate: '2026-10-22' });
-        expect(marks(input, r)).toEqual(['context:@phone', 'tag:#family', 'project:+Proj', 'date:/due:tomorrow']);
+        expect(marks(input, r)).toEqual(['context:@phone', 'tag:#family', 'project:!Proj', 'date:/due:tomorrow']);
         expectWellFormed(r.highlights, input.length);
         expect(r.warnings).toEqual([]);
     });
@@ -86,11 +86,11 @@ describe('core syntax regressions', () => {
     });
 
     it('matches multi-word known contexts, projects and quoted areas', () => {
-        const input = 'x @at home +Home Reno stuff !"Deep Work"';
+        const input = 'x @at home !Home Reno stuff !!"Deep Work"';
         const r = parseCapture(input, ctx);
         expect(r.title).toBe('x stuff');
         expect(r.props).toEqual({ contexts: ['@at home'], projectId: 'p2' });
-        expect(marks(input, r)).toEqual(['context:@at home', 'project:+Home Reno', 'area:!"Deep Work"']);
+        expect(marks(input, r)).toEqual(['context:@at home', 'project:!Home Reno', 'area:!!"Deep Work"']);
     });
 
     it('reports invalid date commands as warnings and leaves them unhighlighted', () => {
@@ -102,11 +102,11 @@ describe('core syntax regressions', () => {
     });
 
     it('hands an unknown project to the client instead of putting it in props', () => {
-        const input = 'x +New Thing @a';
+        const input = 'x !"New Thing" @a';
         const r = parseCapture(input, ctx, { areaId: 'a1' });
         expect(r.newProject).toEqual({ title: 'New Thing', areaId: 'a1' });
         expect(r.props).toEqual({ contexts: ['@a'] });
-        expect(marks(input, r)).toEqual(['project:+New Thing', 'context:@a']);
+        expect(marks(input, r)).toEqual(['project:!"New Thing"', 'context:@a']);
     });
 
     it('drops a /project: id the Local API would reject', () => {
@@ -138,22 +138,22 @@ describe('extension: !1..!4 priority', () => {
         expect(r.highlights).toEqual([{ start: 0, end: 2, kind: 'priority' }]);
     });
 
-    it('leaves !Work to core as an area', () => {
-        const input = 'Fix bug !Work';
+    it('leaves !!Work to core as an area', () => {
+        const input = 'Fix bug !!Work';
         const r = parseCapture(input, ctx);
         expect(r.props).toEqual({ areaId: 'a1' });
-        expect(marks(input, r)).toEqual(['area:!Work']);
+        expect(marks(input, r)).toEqual(['area:!!Work']);
     });
 
-    it('leaves !12 to core as an area', () => {
-        const input = 'Fix bug !12 @desk';
+    it('leaves !!12 to core as an area', () => {
+        const input = 'Fix bug !!12 @desk';
         const r = parseCapture(input, ctx);
         expect(r.props).toEqual({ areaId: 'a12', contexts: ['@desk'] });
-        expect(marks(input, r)).toEqual(['area:!12', 'context:@desk']);
+        expect(marks(input, r)).toEqual(['area:!!12', 'context:@desk']);
     });
 
-    it('does not treat !12, !5 or !1x as priority', () => {
-        for (const token of ['!12', '!5', '!1x', 'a!1']) {
+    it('does not treat !!12, !5 or !1x as priority', () => {
+        for (const token of ['!!12', '!5', '!1x', 'a!1']) {
             const r = parseCapture(`Fix bug ${token} @desk`, noNumericArea);
             expect(r.props.priority).toBeUndefined();
             expect(r.title).toBe(`Fix bug ${token}`);
@@ -161,19 +161,19 @@ describe('extension: !1..!4 priority', () => {
         }
     });
 
-    it('does not highlight an !Name that matched no area', () => {
-        const input = 'Fix bug !Nope';
+    it('does not highlight an !!Name that matched no area', () => {
+        const input = 'Fix bug !!Nope';
         const r = parseCapture(input, ctx);
-        expect(r.title).toBe('Fix bug !Nope');
+        expect(r.title).toBe('Fix bug !!Nope');
         expect(r.props).toEqual({});
         expect(r.highlights).toEqual([]);
     });
 
     it('combines !1 with an area in the same line', () => {
-        const input = 'Fix bug !1 !Work';
+        const input = 'Fix bug !1 !!Work';
         const r = parseCapture(input, ctx);
         expect(r.props).toEqual({ priority: 'urgent', areaId: 'a1' });
-        expect(marks(input, r)).toEqual(['priority:!1', 'area:!Work']);
+        expect(marks(input, r)).toEqual(['priority:!1', 'area:!!Work']);
     });
 
     it('lets an explicit /priority: win and leaves !N as text', () => {
@@ -187,6 +187,79 @@ describe('extension: !1..!4 priority', () => {
         const r = parseCapture(String.raw`Fix bug \!1 @desk`, ctx);
         expect(r.props.priority).toBeUndefined();
         expect(r.title).toBe('Fix bug !1');
+    });
+});
+
+describe('extension: !Project and !!Area', () => {
+    it('leaves a bare !name that is no open project as plain text', () => {
+        for (const title of ['this is !important', 'Fix !Work', 'x !Old', 'x !Projector', 'x !"Unclosed']) {
+            const r = parseCapture(title, ctx);
+            expect(r).toMatchObject({ title, props: {}, highlights: [] });
+            expect(r.newProject).toBeUndefined();
+        }
+    });
+
+    it('creates a project from a quoted name, with the area typed', () => {
+        const input = 'x !!Work !"Big !!new + thing" y';
+        const r = parseCapture(input, ctx);
+        expect(r.title).toBe('x y');
+        expect(r.newProject).toEqual({ title: 'Big !!new + thing', areaId: 'a1' });
+        expect(marks(input, r)).toEqual(['area:!!Work', 'project:!"Big !!new + thing"']);
+    });
+
+    it('works next to an area and a priority, in any order', () => {
+        for (const input of ['Fix !1 !!Work !Proj', 'Fix !Proj !!Work !1', 'Fix !"Proj" !1 !!Work']) {
+            const r = parseCapture(input, ctx);
+            expect(r.title).toBe('Fix');
+            expect(r.props).toEqual({ priority: 'urgent', projectId: 'p1' });
+            expect(r.highlights.map((h) => h.kind).sort()).toEqual(['area', 'priority', 'project']);
+        }
+    });
+
+    it('leaves a typed + as plain text', () => {
+        for (const title of ['Call +49 170 123', 'Dinner +Proj', 'Tea + cake', 'a+b']) {
+            const r = parseCapture(title, ctx);
+            expect(r).toMatchObject({ title, props: {}, highlights: [] });
+            expect(r.newProject).toBeUndefined();
+        }
+    });
+
+    it('leaves exclamation marks that name nothing as plain text', () => {
+        for (const title of ['Wow !!', 'Wow!!', 'Wow !!!', 'Wow !! nice', 'What !!?']) {
+            const r = parseCapture(title, ctx);
+            expect(r.title).toBe(title);
+            expect(r.newProject).toBeUndefined();
+        }
+        expect(parseCapture(String.raw`x \!Proj`, ctx).title).toBe('x !Proj');
+    });
+
+    it('keeps notes and links as typed', () => {
+        const r = parseCapture('x /note:very !important +1', ctx);
+        expect(r.props).toEqual({ description: 'very !important +1' });
+    });
+
+    it('keeps a UTC offset in a date', () => {
+        const input = 'x /due:2026-10-30 14:00 +0200';
+        const r = parseCapture(input, ctx);
+        expect(r.title).toBe('x');
+        expect(r.props.dueDate).toBeDefined();
+        expect(marks(input, r)).toEqual(['date:/due:2026-10-30 14:00 +0200']);
+    });
+
+    it('applies one project and leaves another as typed', () => {
+        const input = 'x !Proj !Other';
+        const r = parseCapture(input, ctx);
+        expect(r.props.projectId).toBe('p1');
+        expect(r.title).toBe('x !Other');
+        expect(marks(input, r)).toEqual(['project:!Proj']);
+    });
+
+    it('keeps highlights in place around markdown links and dates', () => {
+        const input = 'a + [Doc +x](https://b.com) due:tmrw !Home Reno';
+        const r = parseCapture(input, ctx);
+        expect(r.title).toBe('a + Doc +x');
+        expect(r.props).toMatchObject({ projectId: 'p2', dueDate: '2026-10-22' });
+        expect(marks(input, r)).toEqual(['link:[Doc +x](https://b.com)', 'date:due:tmrw', 'project:!Home Reno']);
     });
 });
 
@@ -308,11 +381,11 @@ describe('extension: bare due: and review:', () => {
     it('works at the start of the input when followed by a control token', () => {
         // (+Project works as the stop because core parses it after dates;
         // @context doesn't, because core strips contexts before dates.)
-        const input = 'due:tomorrow +Proj Ship';
+        const input = 'due:tomorrow !Proj Ship';
         const r = parseCapture(input, ctx);
         expect(r.title).toBe('Ship');
         expect(r.props).toEqual({ projectId: 'p1', dueDate: '2026-10-22' });
-        expect(marks(input, r)).toEqual(['date:due:tomorrow', 'project:+Proj']);
+        expect(marks(input, r)).toEqual(['date:due:tomorrow', 'project:!Proj']);
     });
 
     it.each([
@@ -383,13 +456,13 @@ describe('defaults', () => {
         expect(r.props).toEqual({ areaId: 'a2', isFocusedToday: true });
     });
 
-    it('a !Area in the line wins over the default area', () => {
-        const r = parseCapture('Call mom !Work', ctx, { areaId: 'a2' });
+    it('a !!Area in the line wins over the default area', () => {
+        const r = parseCapture('Call mom !!Work', ctx, { areaId: 'a2' });
         expect(r.props).toEqual({ areaId: 'a1' });
     });
 
     it('a +Project in the line suppresses the default area', () => {
-        const r = parseCapture('Call mom +Proj', ctx, { areaId: 'a2' });
+        const r = parseCapture('Call mom !Proj', ctx, { areaId: 'a2' });
         expect(r.props).toEqual({ projectId: 'p1' });
     });
 
@@ -434,7 +507,7 @@ describe('parseBulk', () => {
     });
 
     it('applies defaults to every line', () => {
-        const rows = parseBulk('a\nb +Proj', ctx, { areaId: 'a1' });
+        const rows = parseBulk('a\nb !Proj', ctx, { areaId: 'a1' });
         expect(rows.map((r) => r.props)).toEqual([{ areaId: 'a1' }, { projectId: 'p1' }]);
     });
 
@@ -451,7 +524,7 @@ describe('props contract', () => {
             'description', 'assignedTo', 'energyLevel', 'timeEstimate', 'isFocusedToday', 'attachments',
         ]);
         const r = parseCapture(
-            'All [L](https://l.com) @c #t +Proj %P /start:tomorrow /due:friday /review:monday /energy:high /estimate:1h /note:n /next /* !2',
+            'All [L](https://l.com) @c #t !Proj %P /start:tomorrow /due:friday /review:monday /energy:high /estimate:1h /note:n /next /* !2',
             ctx,
             { areaId: 'a1', isFocusedToday: true },
         );

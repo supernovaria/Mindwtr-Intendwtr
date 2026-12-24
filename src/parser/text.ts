@@ -3,6 +3,10 @@
 // copied, not imported, because core does not export them. They are only used
 // to *locate* tokens core already applied, never to decide what core applies.
 
+/** What Em types for areas and projects. Core itself reads `!Area` and `+Project`; prepass.ts translates. */
+export const AREA_MARKER = '!!';
+export const PROJECT_MARKER = '!';
+
 /** Characters core's `protectEscapes` treats as escapable with a backslash. */
 export const ESCAPE_CHARS = new Set(['@', '#', '+', '/', '!', '%']);
 

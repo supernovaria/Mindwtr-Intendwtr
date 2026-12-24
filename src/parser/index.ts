@@ -1,13 +1,15 @@
 // Capture parser: Mindwtr core's parseQuickAdd plus the QuickAdd extensions
-// (`!1`..`!4` priority, markdown links, bare `due:`/`review:`), with highlight
+// (`!1`..`!4` priority, markdown links, `!Project`/`!!Area`,
+// bare `due:`/`review:`), with highlight
 // spans for live syntax colouring. See SPEC.md, "Parser contract".
 
 import type { Area, Attachment, Project, Task } from '../../vendor/mindwtr-core/src/types';
 import { parseQuickAdd, type QuickAddResult } from '../../vendor/mindwtr-core/src/quick-add';
 import { normalizeLinkAttachmentInput } from '../../vendor/mindwtr-core/src/attachment-link-utils';
 import { generateUUID } from '../../vendor/mindwtr-core/src/uuid';
-import { prepass, toRawRange, type PrepassOptions, type PrepassResult } from './prepass';
+import { CORE_MARKERS, prepass, toRawRange, type PrepassOptions, type PrepassResult } from './prepass';
 import { locateTokens, type Located } from './locate';
+import { AREA_MARKER, PROJECT_MARKER, escapeRegExp, unescapeText } from './text';
 
 export type HighlightKind =
     | 'priority' | 'area' | 'project' | 'context' | 'tag' | 'person'
@@ -34,7 +36,7 @@ export interface ParsedCapture {
     highlights: HighlightSpan[];         // non-overlapping, sorted by start
     warnings: string[];                  // e.g. invalid date commands
     /**
-     * Set when the line names a project that doesn't exist yet (`+New Project`).
+     * Set when the line names a project that doesn't exist yet (`!"New project"`).
      * It is NOT in `props`: the client must create it (POST /projects with this
      * title and areaId) and put the new id into `props.projectId`, as Mindwtr's
      * own capture does. Ignoring it files the task without a project.
@@ -68,7 +70,7 @@ function isAssignableProject(project: Project | undefined): boolean {
 }
 
 function attempt(input: string, ctx: CaptureContext, now: Date, options: PrepassOptions, naturalLanguageDates: boolean): Attempt {
-    const pre = prepass(input, options, now);
+    const pre = prepass(input, options, now, ctx.projects.filter(isAssignableProject).map((p) => p.title));
     const result = parseQuickAdd(pre.text, ctx.projects, now, ctx.areas, {
         knownContexts: ctx.knownContexts,
         knownTags: ctx.knownTags,
@@ -214,6 +216,16 @@ export function parseCapture(input: string, ctx: CaptureContext, defaults: Captu
     }
     if (pre.priority && props.priority === pre.priority.value) {
         spans.push({ start: pre.priority.rawStart, end: pre.priority.rawEnd, kind: 'priority' });
+    }
+    // A name token that didn't apply (unknown area, second project) stays in the
+    // title as typed, not with the marker core was given. Areas first, so a
+    // restored `!Project` isn't taken for one.
+    for (const mark of [...pre.nameMarks].sort((a, b) => a.kind.localeCompare(b.kind))) {
+        if (spans.some((s) => s.kind === mark.kind && s.start === mark.rawStart)) continue;
+        const word = unescapeText(mark.word);
+        const asCore = escapeRegExp(CORE_MARKERS[mark.kind] + word);
+        const typed = (mark.kind === 'area' ? AREA_MARKER : PROJECT_MARKER) + word;
+        title = title.replace(new RegExp(String.raw`(?<=^|\s)${asCore}(?=\s|$)`, 'u'), () => typed);
     }
     for (const link of pre.markdownLinks) spans.push({ start: link.rawStart, end: link.rawEnd, kind: 'link' });
 

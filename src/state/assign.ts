@@ -1,8 +1,9 @@
-// Typing where a task belongs while renaming it: `+Project`, `!Area`,
+// Typing where a task belongs while renaming it: `!Project`, `!!Area`,
 // `@context`, `#tag`, as in quick add. Only these four, and only what is newly
 // typed: a "#3" or "@home" that was in the title before stays part of it.
 import { isSelectableProjectForTaskAssignment } from '../../vendor/mindwtr-core/src/project-utils';
 import type { HighlightSpan } from '../capture';
+import { AREA_MARKER, PROJECT_MARKER } from '../parser/text';
 import type { Area, Project, Task } from '../types';
 import type { Place } from './places';
 
@@ -28,9 +29,8 @@ export interface AssignContext {
 const fold = (s: string) => s.toLocaleLowerCase().normalize('NFKD').replace(/\p{M}/gu, '');
 const QUOTED = /^"((?:\\.|[^"\\])+)"(?=\s|$)/u;
 const LABEL = /^\p{L}[\p{L}\p{N}_-]*(?:\/[\p{L}\p{N}_-]+)*(?=[\s,.;:!?]|$)/u;
-const NAME = /^\p{L}[\p{L}\p{N}_-]*(?=[\s,.;:!?]|$)/u;
 
-/** The longest known name the text starts with, so `+Conference prep` works without quotes. */
+/** The longest known name the text starts with, so `!Conference prep` works without quotes. */
 function knownAt<T>(text: string, list: T[], nameOf: (x: T) => string): { item: T; length: number } | null {
   let best: { item: T; length: number } | null = null;
   for (const item of list) {
@@ -56,30 +56,30 @@ export function parseAssign(text: string, before: Pick<Task, 'title' | 'projectI
   let newProject: string | undefined;
   let area: Area | undefined;
 
-  for (const match of text.matchAll(/(?<=^|\s)[+!@#]/gu)) {
+  for (const match of text.matchAll(/(?<=^|\s)(?:!!?(?=[^\s!?/.,;:)])|[@#])/gu)) {
     const start = match.index;
     if (spans.some((s) => start < s.end)) continue;
     const marker = match[0];
-    const rest = text.slice(start + 1);
+    const rest = text.slice(start + marker.length);
     if (old.has(bareWord(marker + (rest.match(/^\S*/)?.[0] ?? '')))) continue;
     const quoted = QUOTED.exec(rest);
     const name = quoted?.[1].replace(/\\(.)/g, '$1');
     const target = name ?? rest;
-    const use = (length: number, kind: HighlightSpan['kind']) => spans.push({ start, end: start + 1 + (quoted ? quoted[0].length : length), kind });
+    const use = (length: number, kind: HighlightSpan['kind']) => spans.push({ start, end: start + marker.length + (quoted ? quoted[0].length : length), kind });
     const whole = <T>(found: { item: T; length: number } | null) => (found && (name === undefined || found.length === name.length) ? found : null);
-    if (marker === '+') {
+    if (marker === PROJECT_MARKER) {
       const found = whole(knownAt(target, projects, (p) => p.title));
-      const typed = name ?? NAME.exec(rest)?.[0];
       if (found) {
         project = found.item;
         newProject = undefined;
         use(found.length, 'project');
-      } else if (typed && makeNew) {
-        newProject = typed;
+      } else if (name && makeNew) {
+        // Only in quotes: "this is !important" makes no project.
+        newProject = name;
         project = undefined;
-        use(typed.length, 'project');
+        use(name.length, 'project');
       }
-    } else if (marker === '!') {
+    } else if (marker === AREA_MARKER) {
       const found = whole(knownAt(target, ctx.areas, (a) => a.name));
       if (found) {
         area = found.item;

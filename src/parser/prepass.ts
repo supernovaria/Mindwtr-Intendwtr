@@ -6,11 +6,13 @@
 //   ` !1`..` !4`        removed here; applied as priority after core runs
 //   `[label](url)`      replaced by the label (escaped, so it stays plain text)
 //   bare `start:`/`due:`/`review:` get the leading `/` core expects
+//   `!Project`/`!!Area`  become core's `+Project`/`!Area`; a typed `+` and an unknown
+//                       `!name` are escaped (plain text)
 //   date shorthands (`due:td`, `due:tmrw`) are spelled out for core
 
 import type { TaskPriority } from '../../vendor/mindwtr-core/src/types';
 import { parseQuickAddDateCommands } from '../../vendor/mindwtr-core/src/quick-add';
-import { ESCAPE_CHARS, commandValueEnd, maskEscapes } from './text';
+import { AREA_MARKER, ESCAPE_CHARS, PROJECT_MARKER, commandValueEnd, maskEscapes, normalizeName, unescapeText } from './text';
 
 /** Short date values for start:/due:/review:, spelled out before core reads them. */
 export const DATE_ALIASES: Record<string, string> = {
@@ -47,12 +49,24 @@ export interface MarkdownLink {
     textEnd: number;
 }
 
+/** The markers core itself reads. */
+export const CORE_MARKERS = { area: '!', project: '+' } as const;
+
+export interface NameMark {
+    kind: 'area' | 'project';
+    rawStart: number;
+    /** The first word after the marker. */
+    word: string;
+}
+
 export interface PrepassResult {
     text: string;
     /** map[i] = raw index of text[i]; map[text.length] = raw.length. */
     map: number[];
     markdownLinks: MarkdownLink[];
     priority?: { rawStart: number; rawEnd: number; value: TaskPriority };
+    /** Every area/project token handed to core with core's marker. */
+    nameMarks: NameMark[];
     bareStart?: { rawStart: number };
     bareDue?: { rawStart: number };
     bareReview?: { rawStart: number };
@@ -84,7 +98,7 @@ function labelChars(raw: string, start: number, end: number): OutChar[] {
     return out;
 }
 
-export function prepass(raw: string, options: PrepassOptions, now: Date): PrepassResult {
+export function prepass(raw: string, options: PrepassOptions, now: Date, projectTitles: readonly string[]): PrepassResult {
     const masked = maskEscapes(raw);
     const edits: Edit[] = [];
     const markdownLinks: MarkdownLink[] = [];
@@ -211,14 +225,90 @@ export function prepass(raw: string, options: PrepassOptions, now: Date): Prepas
     // Splitting one command moves its trailing words in front of it, which can
     // land them inside an earlier command's value ("start:X due:Y test" puts
     // "test" after start:X), so repeat until nothing moves.
-    let current = { text, map };
+    const names = translateNames(text, map, markdownLinks, projectTitles);
+    let current = { text: names.text, map: names.map };
     for (let pass = 0; pass < DATE_COMMANDS.length + 1; pass += 1) {
         const before = current.text;
         for (const command of DATE_COMMANDS) current = splitDateCommand(current.text, current.map, command, now, markdownLinks);
         if (current.text === before) break;
     }
 
-    return { text: current.text, map: current.map, markdownLinks, priority, bareStart, bareDue, bareReview };
+    return { text: current.text, map: current.map, markdownLinks, priority, nameMarks: names.marks, bareStart, bareDue, bareReview };
+}
+
+// `!`/`!!` count only right before a name, so "wow !!" and "what !?" stay text.
+const NAME_MARKER_RE = /(?<=^|\s)(?:!!?(?=[^\s!?/.,;:)])|\+)/g;
+const VALUE_COMMAND_RE = /(?:^|\s)\/(?:link|note):/gi;
+/** A closed quoted name, in the quote styles core's matchQuickAddQuotedName accepts. */
+const QUOTED_NAME_RE = /^(?:"(?:\\.|[^"\\])*"|[“”][^"“”]*["“”]|„[^"“”]*["“”]|'[^']*'|[‘’][^’]*’)/u;
+/** The words core would read as a bare project name (its `+Name` pattern). */
+const BARE_NAME_RE = /^[^\s/]+(?:\s+(?![@#+/%])[^/\s]+)*/;
+
+/**
+ * Swap the area and project markers to the ones core knows, and escape what
+ * should stay plain text: a typed `+`, and `!name` when no such project exists
+ * ("this is !important" must not create one; `!"New project"` does). Runs after
+ * the other edits, so slash commands are complete and markdown labels already
+ * escaped.
+ */
+function translateNames(text: string, map: number[], markdownLinks: MarkdownLink[], projectTitles: readonly string[]):
+    { text: string; map: number[]; marks: NameMark[] } {
+    const masked = maskEscapes(text);
+    const titles = projectTitles.map(normalizeName).filter(Boolean);
+    const namesProject = (at: number) => {
+        if (QUOTED_NAME_RE.test(text.slice(at))) return true;
+        const words = BARE_NAME_RE.exec(masked.slice(at))?.[0] ?? '';
+        const typed = normalizeName(unescapeText(text.slice(at, at + words.length)));
+        return titles.some((title) => typed === title || typed.startsWith(`${title} `));
+    };
+    // Notes and links keep their text exactly as typed.
+    const verbatim = Array.from(masked.matchAll(VALUE_COMMAND_RE)).map((m) => {
+        const valueStart = (m.index ?? 0) + m[0].length;
+        return [valueStart, commandValueEnd(masked, valueStart, 0)];
+    });
+    const marks: NameMark[] = [];
+    const nextMap: number[] = [];
+    const newIndexOf: number[] = [];
+    let out = '';
+    let pos = 0;
+    let quotedEnd = 0;
+    const copyTo = (end: number) => {
+        for (; pos < end; pos += 1) {
+            newIndexOf[pos] = out.length;
+            out += text[pos];
+            nextMap.push(map[pos]);
+        }
+    };
+    for (const match of masked.matchAll(NAME_MARKER_RE)) {
+        const at = match.index ?? 0;
+        if (at < quotedEnd) continue; // inside a quoted name
+        const marker = match[0];
+        const nameStart = at + marker.length;
+        // A UTC offset in a date value (`due:2026-10-30 14:00 +0200`) belongs to the date.
+        if (marker === '+' && /^\+\d{2}:?\d{2}(?=\s|$)/.test(masked.slice(at))
+            && /(?:^|\s)\/(?:start|due|review):/i.test(masked.slice(0, at))) continue;
+        copyTo(at);
+        const isName = !verbatim.some(([s, e]) => at >= s && at < e)
+            && (marker === AREA_MARKER || (marker === PROJECT_MARKER && namesProject(nameStart)));
+        if (isName) {
+            const kind = marker === AREA_MARKER ? 'area' : 'project';
+            marks.push({ kind, rawStart: map[at], word: /^\S*/.exec(text.slice(nameStart))![0] });
+            out += CORE_MARKERS[kind];
+            pos = nameStart;
+            quotedEnd = nameStart + (QUOTED_NAME_RE.exec(text.slice(nameStart))?.[0].length ?? 0);
+        } else {
+            out += '\\';
+        }
+        nextMap.push(map[at]);
+    }
+    copyTo(text.length);
+    nextMap.push(map[text.length]);
+    for (const link of markdownLinks) {
+        if (link.textEnd <= link.textStart) continue;
+        link.textEnd = newIndexOf[link.textEnd - 1] + 1;
+        link.textStart = newIndexOf[link.textStart];
+    }
+    return { text: out, map: nextMap, marks };
 }
 
 const DATE_COMMANDS = [
